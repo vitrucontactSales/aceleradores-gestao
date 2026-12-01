@@ -24,8 +24,12 @@
 const $=i=>document.getElementById(i),F=['data','indicador','meta','realizado','problema','causa_raiz','acao','responsavel','prazo','verificacao'];
 const h=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),m=(t,c)=>$('msg').innerHTML=t?`<div class="msg ${c}">${h(t)}</div>`:'',br=d=>d.split('-').reverse().join('/');
 let sb,cur=null,L=[],adm=false,ro=false; // a tela só organiza; quem garante as permissões é o banco (RLS + trigger)
-const campo=v=>{const n=$('pq').children.length+1;if(n>7)return;$('pq').insertAdjacentHTML('beforeend',`<div><label for="p${n}">${n}º por quê?</label><input id="p${n}" maxlength="500" ${n<4?'required':''}></div>`);$('p'+n).value=v||''};
-function carrega(r){cur=r||null;$('f').reset();$('pq').innerHTML='';(r?r.porques:['','','','','']).forEach(campo);while($('pq').children.length<3)campo();
+const PH=['Por que ficou abaixo da meta?','Por que isso aconteceu?','Por que isso aconteceu?'],CAMPOS=[['q','Pergunta','pergunta'],['r','Resposta possível','resposta'],['c','Como comprovar','comprovar'],['i','Impacto','impacto']];
+const campo=v=>{v=typeof v==='string'?{resposta:v}:(v||{});const n=$('pq').children.length+1;if(n>7)return;const rq=n<4?'required':'';
+ $('pq').insertAdjacentHTML('beforeend',`<div class="card" style="margin:8px 0;padding:10px 12px"><b>${n}. Por quê?</b>${CAMPOS.map(([k,l])=>`<label for="p${n}${k}">${l}</label><input id="p${n}${k}" maxlength="500" ${rq} ${k==='q'?`placeholder="${n<4?PH[n-1]:'Por que…?'}"`:''}>`).join('')}</div>`);
+ CAMPOS.forEach(([k,,c])=>$('p'+n+k).value=v[c]||'')};
+const lePq=()=>[...$('pq').children].map(d=>{const [q,r,c,i]=[...d.querySelectorAll('input')].map(x=>x.value.trim());return{pergunta:q,resposta:r,comprovar:c,impacto:i}}).filter(x=>x.pergunta||x.resposta||x.comprovar||x.impacto);
+function carrega(r){cur=r||null;$('f').reset();$('pq').innerHTML='';(r?(r.detalhes||r.porques):['','','','','']).forEach(campo);while($('pq').children.length<3)campo();
  if(r)F.forEach(k=>$(k).value=r[k]??'');else $('data').valueAsDate=new Date();
  const s=r&&r.status,edita=!adm&&(!r||s==='Devolvida'),conclui=!adm&&s==='Aprovada';
  $('cForm').hidden=adm&&!r;$('ttl').textContent=r?`${adm?r.autor_nome+' — ':''}${r.status}`:'Nova análise';
@@ -44,8 +48,9 @@ $('limpar').onclick=()=>carrega();
 $('f').onsubmit=e=>{e.preventDefault();if(adm)return;
  if(cur&&cur.status==='Aprovada'){const v=$('verificacao').value.trim();return v?grava({verificacao:v,status:'Concluída'}):m('Preencha a verificação de eficácia.','er')}
  const r=Object.fromEntries(F.filter(k=>k!=='verificacao').map(k=>[k,$(k).value.trim()]));
- r.porques=[...$('pq').querySelectorAll('input')].map(i=>i.value.trim()).filter(Boolean);
- if(r.porques.length<3)return m('Responda pelo menos 3 porquês.','er');
+ r.detalhes=lePq();
+ if(r.detalhes.length<3||r.detalhes.some(x=>!(x.pergunta&&x.resposta&&x.comprovar&&x.impacto)))return m('Preencha pergunta, resposta, como comprovar e impacto em pelo menos 3 porquês.','er');
+ r.porques=r.detalhes.map(x=>x.resposta);
  r.status='Enviada';grava(r)};
 const revisa=status=>{if(ro)return;const retorno=$('retorno').value.trim();if(status==='Devolvida'&&!retorno)return m('Escreva o que precisa ser ajustado.','er');grava({status,retorno})};
 $('aprovar').onclick=()=>revisa('Aprovada');$('devolver').onclick=()=>revisa('Devolvida');
