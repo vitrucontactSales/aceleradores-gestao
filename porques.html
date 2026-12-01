@@ -23,17 +23,17 @@
 <script src="auth.js"></script><script src="common.js"></script><script>
 const $=i=>document.getElementById(i),F=['data','indicador','meta','realizado','problema','causa_raiz','acao','responsavel','prazo','verificacao'];
 const h=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),m=(t,c)=>$('msg').innerHTML=t?`<div class="msg ${c}">${h(t)}</div>`:'',br=d=>d.split('-').reverse().join('/');
-let sb,cur=null,L=[],adm=false; // a tela só organiza; quem garante as permissões é o banco (RLS + trigger)
+let sb,cur=null,L=[],adm=false,ro=false; // a tela só organiza; quem garante as permissões é o banco (RLS + trigger)
 const campo=v=>{const n=$('pq').children.length+1;if(n>7)return;$('pq').insertAdjacentHTML('beforeend',`<div><label for="p${n}">${n}º por quê?</label><input id="p${n}" maxlength="500" ${n<4?'required':''}></div>`);$('p'+n).value=v||''};
 function carrega(r){cur=r||null;$('f').reset();$('pq').innerHTML='';(r?r.porques:['','','','','']).forEach(campo);while($('pq').children.length<3)campo();
  if(r)F.forEach(k=>$(k).value=r[k]??'');else $('data').valueAsDate=new Date();
  const s=r&&r.status,edita=!adm&&(!r||s==='Devolvida'),conclui=!adm&&s==='Aprovada';
  $('cForm').hidden=adm&&!r;$('ttl').textContent=r?`${adm?r.autor_nome+' — ':''}${r.status}`:'Nova análise';
  [...$('fs').elements].forEach(e=>e.disabled=e.id==='verificacao'?!conclui:!edita);
- $('boxRet').hidden=!adm&&!(r&&r.retorno);$('retorno').readOnly=!adm;$('retorno').value=r&&r.retorno||'';
- $('enviar').hidden=!(edita||conclui);$('enviar').textContent=conclui?'Concluir':r?'Reenviar':'Enviar';$('aprovar').hidden=$('devolver').hidden=!adm;m()}
+ $('boxRet').hidden=!adm&&!(r&&r.retorno);$('retorno').readOnly=!adm||ro;$('retorno').value=r&&r.retorno||'';
+ $('enviar').hidden=!(edita||conclui);$('enviar').textContent=conclui?'Concluir':r?'Reenviar':'Enviar';$('aprovar').hidden=$('devolver').hidden=!adm||ro;m()}
 async function lista(){if(sb){const a=await sb.from('portal_porques').select('*').order('criado_em',{ascending:false}).limit(500);if(a.error)return m(a.error.message,'er');L=a.data}
- $('tl').textContent=adm?`Respostas dos gestores — ${L.filter(r=>r.status==='Enviada').length} aguardando você`:'Minhas análises';
+ $('tl').textContent=adm?`Respostas dos gestores — ${L.filter(r=>r.status==='Enviada').length} aguardando ${ro?'revisão':'você'}`:'Minhas análises';
  $('lista').innerHTML=L.length?`<div style="overflow-x:auto"><table><tr><th>Data</th>${adm?'<th>Gestor</th>':''}<th>Problema</th><th>Prazo</th><th>Status</th><th>Retorno</th><th></th></tr>${L.map((r,i)=>`<tr><td>${h(br(r.data))}</td>${adm?`<td>${h(r.autor_nome)}</td>`:''}<td>${h(r.problema)}</td><td>${h(br(r.prazo))}</td><td>${h(r.status)}</td><td>${h(r.retorno||'—')}</td><td><button class="sec" data-i="${i}">Abrir</button></td></tr>`).join('')}</table></div>`:'<span class="mut">Nenhuma análise.</span>'}
 async function grava(r){if(sb){const q=sb.from('portal_porques'),a=await(cur?q.update(r).eq('id',cur.id):q.insert(r)).select('id');if(a.error||!a.data.length)return m(a.error?a.error.message:'Sem permissão.','er')}
  else if(cur)Object.assign(cur,r);else L.unshift({...r,id:Date.now(),autor_nome:'Gestor de demonstração'});
@@ -47,10 +47,10 @@ $('f').onsubmit=e=>{e.preventDefault();if(adm)return;
  r.porques=[...$('pq').querySelectorAll('input')].map(i=>i.value.trim()).filter(Boolean);
  if(r.porques.length<3)return m('Responda pelo menos 3 porquês.','er');
  r.status='Enviada';grava(r)};
-const revisa=status=>{const retorno=$('retorno').value.trim();if(status==='Devolvida'&&!retorno)return m('Escreva o que precisa ser ajustado.','er');grava({status,retorno})};
+const revisa=status=>{if(ro)return;const retorno=$('retorno').value.trim();if(status==='Devolvida'&&!retorno)return m('Escreva o que precisa ser ajustado.','er');grava({status,retorno})};
 $('aprovar').onclick=()=>revisa('Aprovada');$('devolver').onclick=()=>revisa('Devolvida');
-if(window.Auth)Auth.ready.then(()=>{const u=Auth.require(['admin','gestor']);if(!['admin','gestor','supervisor'].includes(u.cargo))return location.replace('index.html');
- adm=u.cargo==='admin';topo(u,'porques.html');sb=Auth.client;carrega();lista()});
+if(window.Auth)Auth.ready.then(()=>{const u=Auth.require(['admin','gestor']);if(!['admin','gestor','supervisor','analista'].includes(u.cargo))return location.replace('index.html');
+ ro=u.ro;adm=u.cargo==='admin'||ro; /* analista vê todas as respostas, sem alterar */topo(u,'porques.html');sb=Auth.client;carrega();lista()});
 else{document.querySelector('.proto').insertAdjacentHTML('beforeend',' Ver como: <select id="como" style="width:auto"><option>Gestor</option><option>Admin</option></select>');
  $('como').onchange=e=>{adm=e.target.value==='Admin';carrega();lista()};carrega();lista()}
 </script></body></html>
