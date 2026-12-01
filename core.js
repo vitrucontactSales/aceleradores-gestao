@@ -49,7 +49,7 @@ const Core = (() => {
     for (const o of objs) {
       const c = o['CONSULTOR(A)'] ?? o['CONSULTOR'] ?? o['CONSULTOR (A)'];
       if (!c) { bad++; continue; }
-      rows.push({ consultor: c, reg: o['REGISTRADO EM'], gestor: String(o['GESTOR'] ?? '').trim() });
+      rows.push({ consultor: c, reg: o['REGISTRADO EM'], gestor: String(o['GESTOR'] ?? '').trim(), cand: String(o['CANDIDATO'] ?? '').trim() });
     }
     return finishAcel(rows, bad);
   }
@@ -58,7 +58,7 @@ const Core = (() => {
     for (const r of rows) {
       const date = regToKey(r.reg);
       if (!date) { bad++; continue; }
-      out.push({ chave: norm(r.consultor), date, gestor: typeof gestorNome === 'function' ? gestorNome(r.gestor) : r.gestor });
+      out.push({ chave: norm(r.consultor), date, cand: r.cand || '', gestor: typeof gestorNome === 'function' ? gestorNome(r.gestor) : r.gestor });
     }
     return { rows: out, bad };
   }
@@ -177,8 +177,10 @@ const Core = (() => {
     const get = k => { if (!C.has(k)) C.set(k, { chave: k, ac: new Map(), tp: new Map(), qual: 0, qp: new Map(), g: new Map() }); return C.get(k); };
     const inc = (m, k) => m.set(k, (m.get(k) || 0) + 1);
     for (const r of P.acel) { const c = get(r.chave); if (inP(r.date)) { inc(c.ac, r.date); if (r.gestor) inc(c.g, r.gestor); } if (r.gestor && (!c.last || r.date > c.last.d)) c.last = { d: r.date, g: r.gestor }; }
-    let semConsAtivas = 0, semConsPend = 0;
-    for (const r of topo) {
+    const jaAc = new Set(P.acel.map(r => r.cand).filter(Boolean)); // mesmo candidato no Acelerador e no Topo = 1 venda só (fica a do Acelerador)
+    let semConsAtivas = 0, semConsPend = 0, dupTopo = 0;
+    for (let r of topo) {
+      if (r.mat && jaAc.has(String(r.id).trim())) { if (r.date && inP(r.date)) dupTopo++; r = { ...r, mat: 0 }; }
       const k = P.alias[r.nome] || r.nome;
       if (k === '-' || k === '') { if (r.mat && r.date && inP(r.date)) semConsAtivas++; if (r.qual && !r.mat) semConsPend++; continue; }
       const c = get(k);
@@ -233,7 +235,7 @@ const Core = (() => {
     const soTopo = [...un].map(([nome, n]) => ({ nome, n })).sort((a, b) => b.n - a.n);
 
     const vistos = new Set([...acelNames, ...topo.map(r => P.alias[r.nome] || r.nome)]), semArquivo = [...J.keys()].filter(k => !vistos.has(k)).sort();
-    return { rows, totals, weeks, days, nDays, metaPer, gestores, soTopo, semArquivo, excl };
+    return { rows, totals, weeks, days, nDays, metaPer, gestores, soTopo, semArquivo, excl, dupTopo };
   }
   /* Filtro por gestor e/ou consultor: recalcula totais e resumo por gestor só com as linhas visíveis */
   function view(res, fg, fc, _hideNoG, fe) { // _hideNoG: sem uso (sem gestor já sai em compute)
