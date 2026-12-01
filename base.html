@@ -151,6 +151,8 @@ header.menu .tag{font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="core.js"></script>
 <script src="idb.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+<script src="omniagg.js"></script>
 <script>(() => {
   const $ = id => document.getElementById(id);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -181,6 +183,17 @@ header.menu .tag{font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;
     const r = Core.parseAceleradorObjs(Core.matrixToObjs(mx, det.h));
     return { tipo: 'acel', rows: r.rows, bad: r.bad };
   }
+  // CSV de conversas do OmniChat (mais de 100 MB): lido em partes; só os totais vão ao banco, para a aba OmniChat do Relatório
+  async function publicarOmni(f) {
+    if (Auth.current().cargo !== 'admin') throw new Error('somente o administrador envia as conversas do OmniChat.');
+    status('stAtend', 'lendo as conversas do OmniChat… pode levar alguns minutos', true);
+    try {
+      const { data, error } = await SB.from('portal_painel_dados').select('valor').eq('chave', 'omni').maybeSingle(); if (error) throw error;
+      const r = await OmniAgg.ler(f, data?.valor), n = v => v.toLocaleString('pt-BR');
+      const { error: e2 } = await SB.from('portal_painel_dados').upsert({ chave: 'omni', valor: r.dados, atualizado_por: meuNome() || 'admin', atualizado_em: new Date().toISOString() }); if (e2) throw e2;
+      status('stAtend', `✓ OmniChat: ${n(r.conversas)} conversas · ${n(r.vendas)} vendas até ${quando(r.ate.replace(' ', 'T'))} · totais salvos para todos (ver Relatório)`, true);
+    } catch (e) { status('stAtend', 'OmniChat não foi salvo.', false); throw e; }
+  }
   async function mesclarPublicar(tipo, r, f, em) {
     const chave = tipo, stId = tipo === 'topo' ? 'stTopo' : 'stInsc';
     const mk = x => tipo === 'topo' ? { id: x.id, nome: x.nome, qual: x.qual, mat: x.mat, date: x.date, dq: x.dq } : { id: x.id, date: x.date, nome: x.nome }; // só estes campos: nada de CPF
@@ -207,6 +220,7 @@ header.menu .tag{font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;
     $('stGeral').textContent = ''; const erros = [];
     for (const f of files) {
       try {
+        if (await OmniAgg.eh(f)) { await publicarOmni(f); continue; }
         const r = await classify(f);
         if (!r.rows.length) throw new Error('tipo reconhecido, mas sem linhas válidas.');
         const txt = `✓ ${r.rows.length.toLocaleString('pt-BR')} ${r.tipo === 'acel' ? 'registros' : r.tipo === 'atend' ? 'atendimentos' : r.tipo === 'insc' ? 'inscritos' : 'candidatos'}` + (r.bad ? ` (${r.bad} ignorados)` : '') + ` · ${f.name.length > 24 ? f.name.slice(0, 22) + '…' : f.name} · ainda não publicado`;
