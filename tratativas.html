@@ -14,6 +14,9 @@ td .acts{display:flex;gap:6px;white-space:nowrap}td button{padding:5px 10px;font
 dialog{border:1px solid var(--line);border-radius:var(--r);padding:22px;max-width:420px;width:92vw}dialog::backdrop{background:rgba(15,31,77,.35)}
 .ro .acts{display:none}</style></head><body><main>
 <h1>Aprovação de matrículas</h1><p class="mut" id="sub">Carregando…</p><div id="msg"></div>
+<section class="card" id="pg" hidden aria-label="Progresso da varredura" style="margin:12px 0"><b>Varredura de comprovantes (OmniChat)</b> <span class="mut" id="pgt"></span>
+<div style="margin-top:8px"><small>Ciclo atual (out–dez/2026)</small><div style="background:#e6e9f2;border-radius:8px;height:22px;overflow:hidden"><div id="pb1" style="height:100%;width:0;background:#2e9d5b;color:#fff;font:600 13px/22px sans-serif;text-align:center;white-space:nowrap;transition:width .6s">0%</div></div></div>
+<div style="margin-top:8px"><small>Todos os registros com link do OmniChat</small><div style="background:#e6e9f2;border-radius:8px;height:22px;overflow:hidden"><div id="pb2" style="height:100%;width:0;background:#3b6fd4;color:#fff;font:600 13px/22px sans-serif;text-align:center;white-space:nowrap;transition:width .6s">0%</div></div></div></section>
 <section class="card bar-f" aria-label="Filtros">
 <div><label for="fg">Gestor</label><select id="fg"><option value="">Todos</option></select></div>
 <div><label for="fc">Consultor</label><select id="fc"><option value="">Todos</option></select></div>
@@ -128,4 +131,14 @@ Auth.ready.then(async()=>{me=Auth.require(['gestor','admin']);topo(me,'tratativa
  $('sub').textContent=(me.perfil==='gestor'?'Equipe de '+me.nome+' · ':'')+'Fonte: banco protegido · aprovação, CPF e matrícula ficam gravados no banco';
  try{const sb=await Dados.sb();for(let o=0;;o+=1000){const{data,error}=await sb.from('aceleradores_comprovantes').select('registro_id,arquivo_nome,mime,storage_path,atendente_omni').order('extraido_em').range(o,o+999);if(error||!data.length)break;data.forEach(x=>(CDB[x.registro_id]=CDB[x.registro_id]||[]).push(x));if(data.length<1000)break}for(let o=0;;o+=1000){const{data,error}=await sb.from('aceleradores_comprovantes_varredura').select('registro_id,atendentes').order('registro_id').range(o,o+999);if(error||!data.length)break;data.forEach(x=>VDB[x.registro_id]=x.atendentes||'');if(data.length<1000)break}}catch(e){}
  opcoes();filtrar()});
+</script>
+<script>
+Auth.ready.then(()=>{const u=Auth.require(['gestor','admin']);if(!u||u.cargo!=='admin'&&u.perfil!=='admin')return;const $=i=>document.getElementById(i);$('pg').hidden=false;let t0,n0;
+async function ids(sb,t,c,f){const a=[];for(let o=0;;o+=1000){let q=sb.from(t).select(c).order(c).range(o,o+999);if(f)q=f(q);const{data,error}=await q;if(error)throw error;a.push(...data.map(x=>String(x[c])));if(data.length<1000)break}return a}
+const bar=(id,f,n)=>{const p=n?Math.floor(f/n*1000)/10:0,b=$(id);b.style.width=p+'%';b.textContent=p.toFixed(1)+'%  ('+f+' de '+n+')'};
+async function atu(){try{const sb=await Dados.sb(),L=q=>q.is('excluido_em',null).like('link_conversa','%omni.chat%'),
+[tot,cic,v]=await Promise.all([ids(sb,'aceleradores_matriculas','id',L),ids(sb,'aceleradores_matriculas','id',q=>L(q).gte('registrado_em','2026-10-01')),ids(sb,'aceleradores_comprovantes_varredura','registro_id')]),V=new Set(v),f1=cic.filter(x=>V.has(x)).length,f2=tot.filter(x=>V.has(x)).length;
+bar('pb1',f1,cic.length);bar('pb2',f2,tot.length);if(n0===undefined){n0=f2;t0=Date.now()}const r=(f2-n0)/((Date.now()-t0)/60000),fal=cic.length-f1;
+$('pgt').textContent='· atualizado '+new Date().toLocaleTimeString('pt-BR')+(r>0.2?' · ~'+r.toFixed(1)+' chats/min · falta ~'+Math.round(fal/r/60*10)/10+' h para o ciclo atual':'')}catch(e){$('pgt').textContent='· erro ao atualizar'}}
+atu();setInterval(atu,15000)});
 </script></body></html>
