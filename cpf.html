@@ -1,0 +1,30 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CPF dos candidatos — Portal Aceleradores</title><link rel="stylesheet" href="common.css"></head><body>
+<main><div class="card"><h1>CPF dos candidatos (BI)</h1>
+<p class="mut">Importe as planilhas exportadas do BI (colunas <b>CPF</b> e <b>Candidato</b>). O CPF é dado pessoal: vai para uma tabela restrita (só o administrador grava; administrador e analista leem) e nunca é exibido nesta tela.</p>
+<input id="arq" type="file" accept=".xlsx,.xls,.csv" multiple><p><button id="imp" disabled>Importar</button></p><div id="msg" role="status"></div></div>
+<div class="card"><h2>Cobertura</h2><p class="mut">Conta quantos registros do portal já têm CPF (só números, sem mostrar CPF).</p><div id="cob">—</div><p><button id="cb" class="sec">Atualizar cobertura</button></p></div></main>
+<script src="auth.js"></script><script src="common.js"></script><script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script><script>
+const $=i=>document.getElementById(i),m=(t,c)=>{$('msg').innerHTML='';if(t){const d=document.createElement('div');d.className='msg '+(c||'');d.textContent=t;$('msg').appendChild(d)}};
+let sb;
+// CPF válido: 11 dígitos, não repetidos, com os dois dígitos verificadores corretos
+const cpfOk=c=>{if(!/^\d{11}$/.test(c)||/^(\d)\1{10}$/.test(c))return false;for(const n of [9,10]){let s=0;for(let i=0;i<n;i++)s+=+c[i]*(n+1-i);if((s*10%11)%10!==+c[n])return false}return true};
+async function le(f){const wb=XLSX.read(new Uint8Array(await f.arrayBuffer()),{type:'array'});const out=[];
+ for(const n of wb.SheetNames){const mx=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,defval:''});
+  const h=mx.findIndex(r=>r.some(x=>String(x).trim().toLowerCase()==='cpf')&&r.some(x=>String(x).trim().toLowerCase()==='candidato'));if(h<0)continue;
+  const ic=mx[h].findIndex(x=>String(x).trim().toLowerCase()==='cpf'),ik=mx[h].findIndex(x=>String(x).trim().toLowerCase()==='candidato');
+  for(const r of mx.slice(h+1))out.push([String(r[ik]).trim(),String(r[ic]).replace(/\D/g,'')])}
+ return out}
+$('arq').onchange=()=>$('imp').disabled=!$('arq').files.length;
+$('imp').onclick=async()=>{$('imp').disabled=true;try{const mapa=new Map();let lidas=0,semCpf=0,invalidos=0,conflitos=0;
+ for(const f of $('arq').files)for(const [k,c] of await le(f)){if(!/^\d{8,16}$/.test(k))continue;lidas++;if(!c){semCpf++;continue}if(!cpfOk(c)){invalidos++;continue}if(mapa.has(k)&&mapa.get(k)!==c)conflitos++;mapa.set(k,c)}
+ const L=[...mapa].map(([candidato,cpf])=>({candidato,cpf}));if(!L.length)throw Error('Nenhuma linha com Candidato e CPF válido. Confira se a planilha tem as colunas CPF e Candidato.');
+ for(let i=0;i<L.length;i+=500){m(`Enviando ${Math.min(i+500,L.length)} de ${L.length}…`);const {error}=await sb.from('portal_cpf').upsert(L.slice(i,i+500),{onConflict:'candidato'});if(error)throw Error(error.message)}
+ m(`Importados ${L.length} candidatos com CPF válido. Linhas lidas: ${lidas}; sem CPF: ${semCpf}; CPF inválido: ${invalidos}; candidato com 2 CPFs diferentes: ${conflitos} (vale o último).`,'ok');cob()}
+ catch(e){m(e.message,'er')}$('imp').disabled=!$('arq').files.length};
+async function todos(t,col,filtro){const a=[];for(let o=0;;o+=1000){let q=sb.from(t).select(col).order(col).range(o,o+999);if(filtro)q=filtro(q);const {data,error}=await q;if(error)throw Error(error.message);a.push(...data);if(data.length<1000)break}return a}
+async function cob(){$('cob').textContent='Calculando…';try{const cp=new Set((await todos('portal_cpf','candidato')).map(x=>x.candidato)),mt=await todos('portal_matriculas','candidato',q=>q.is('excluido_em',null));
+ const com=mt.filter(x=>cp.has(String(x.candidato||'').trim())).length;
+ $('cob').textContent=`${cp.size} candidatos com CPF guardado. Registros do portal: ${mt.length}; com CPF: ${com} (${mt.length?Math.round(com/mt.length*100):0}%); sem CPF: ${mt.length-com}.`}catch(e){$('cob').textContent=e.message}}
+$('cb').onclick=cob;
+Auth.ready.then(()=>{const u=Auth.require(['admin']);if(!u||u.cargo!=='admin'&&u.perfil!=='admin')return location.replace('index.html');topo(u,'cpf.html');sb=Auth.client;cob()});
+</script></body></html>
