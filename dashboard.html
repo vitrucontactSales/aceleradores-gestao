@@ -29,6 +29,7 @@ details{margin-top:10px;font-size:.84rem}summary{cursor:pointer;color:var(--ac);
  <div><label for="fonte">Fonte dos dados</label><select id="fonte"><option value="real">Banco real (leitura)</option><option value="amostra">Amostra local</option></select></div>
 </section>
 <div id="msg" aria-live="polite"></div>
+<p id="consol" aria-live="polite"></p>
 <section class="kpis" id="kpis" aria-label="Indicadores"></section>
 <section class="card"><div class="ct"><h2 id="t1">Matrículas por dia</h2><span id="t1s"></span></div><div id="c1"></div>
  <details><summary>Ver dados do gráfico</summary><div id="c1t"></div></details></section>
@@ -43,7 +44,7 @@ details{margin-top:10px;font-size:.84rem}summary{cursor:pointer;color:var(--ac);
 const $=id=>document.getElementById(id),nf=n=>n.toLocaleString('pt-BR'),nd=(n,d=1)=>n.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
 const pad=n=>String(n).padStart(2,'0'),iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const fromIso=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)},addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x},diff=(a,b)=>Math.round((fromIso(b)-fromIso(a))/864e5);
-const DS=['dom','seg','ter','qua','qui','sex','sáb'],br=s=>s.slice(8)+'/'+s.slice(5,7),brY=s=>s.slice(8)+'/'+s.slice(5,7)+'/'+s.slice(0,4),dia=r=>String(r.registrado_em||'').slice(0,10);
+const DS=['dom','seg','ter','qua','qui','sex','sáb'],br=s=>s.slice(8)+'/'+s.slice(5,7),brY=s=>s.slice(8)+'/'+s.slice(5,7)+'/'+s.slice(0,4),dia=r=>diaBR(r.registrado_em);
 const monday=s=>{const d=fromIso(s);return iso(addD(d,-((d.getDay()+6)%7)))};
 let BASE=[],FONTE='',preset='mes',sort={k:'total',dir:-1},ROWS=[];
 function janela(){const h=iso(new Date());let ini,fim=h;
@@ -121,7 +122,7 @@ $('fp').onchange=()=>{const v=$('fp').value;preset=v?'proc':'mes';document.query
 $('fg').onchange=desenhar;$('fc').oninput=desenhar;$('fonte').onchange=carregar;$('atu').onclick=carregar;
 async function carregar(){$('msg').innerHTML='<div class="msg in">Carregando dados…</div>';const r=await Dados.base($('fonte').value);
  const mock=[];
- BASE=r.rows.concat(mock);FONTE=r.fonte;$('fonte').value=r.fonte;const gv=$('fg').value;
+ BASE=r.rows.concat(mock);await Proc.carregar();{const c=Proc.atual(),n=r.rows.filter(x=>c&&dia(x)>=c.ini).length,f=v=>v.toLocaleString('pt-BR');$('consol').textContent=c?`Anteriores: ${f(r.rows.length-n)} · Atual (${c.rot}): ${f(n)} · Total: ${f(r.rows.length)}`:''}FONTE=r.fonte;$('fonte').value=r.fonte;const gv=$('fg').value;
  $('fg').innerHTML='<option value="">Todos</option>'+[...new Set(BASE.map(x=>x.gestor).filter(Boolean))].sort().map(x=>`<option>${esc(x)}</option>`).join('');$('fg').value=gv;
  $('msg').innerHTML=r.aviso?`<div class="msg er">${esc(r.aviso)}</div>`:'';
  $('sub').textContent=`Fonte: ${r.fonte==='real'?'banco protegido':'amostra local'} · ${nf(BASE.length)} registros na base · atualizado às ${new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}`;desenhar()}
