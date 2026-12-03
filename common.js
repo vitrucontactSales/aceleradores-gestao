@@ -35,6 +35,8 @@ function gestorAprender(nomes){const tk=n=>n.toLowerCase().normalize('NFD').repl
   for(const c of u){const a=tk(c),l=u.filter(x=>{const t=tk(x);return t.length>a.length&&t[0]===a[0]&&t.at(-1)===a.at(-1)&&a.every(w=>t.includes(w))}).sort((x,y)=>y.length-x.length)[0];if(l)GESTOR_ALIAS[c]=l}}
 /* fora de TODO o projeto: gestor excluído e registro sem gestor */
 const diaBR=s=>s?new Date(s).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'}):'';
+/* TEMPORÁRIO, só processo 51.2027 (regra do gestor): conta 20275/202620275 e 20265 com pagamento desde 27/10. Fora da janela, cálculo normal. */
+const CONTA_VENDA=r=>{const d=diaBR(r.registrado_em),c=String(r.candidato||'').trim();return d<'2026-10-27'||d>'2027-03-23'||/^(2026)?20275/.test(c)||(/^20265/.test(c)&&r.data_pagamento>='2026-10-27')};
 const GESTORES_FORA=new Set(['Jhonatan Erik Ribeiro Dias']);
 const gestorFora=g=>{const n=String(gestorNome(g||'')||'').trim();return !n||GESTORES_FORA.has(n)};
  
