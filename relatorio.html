@@ -154,9 +154,9 @@ async function carrega(){const sb=Auth.client,um=async c=>{const{data,error}=awa
  const om=await sb.from('portal_painel_dados').select('valor').eq('chave','omni').maybeSingle();if(om.error)throw om.error;OM=om.data?.valor||null;
  gestorAprender(m.map(x=>x.gestor));const cont={},nomes={};for(const x of m){const c=nz(x.consultor),g=String(gestorNome(x.gestor||'')||'').trim();(cont[c]??={})[g]=(cont[c][g]||0)+1;nomes[c]=c}
  const dono=c=>cont[c]&&Object.entries(cont[c]).sort((a,b)=>b[1]-a[1])[0][0];
- const A=m.filter(x=>x.registrado_em&&CONTA_VENDA(x)).map(x=>({d:diaBR(x.registrado_em),g:String(gestorNome(x.gestor||'')||'').trim(),c:nz(x.consultor),ac:1,tp:0}));
+ const eq=equipeAtual(m);const A=m.filter(x=>x.registrado_em&&CONTA_VENDA(x)).map(x=>({d:diaBR(x.registrado_em),g:String(gestorNome(x.gestor||'')||'').trim(),c:nz(x.consultor),ac:1,tp:0}));
  const JA=new Set(m.map(x=>String(x.candidato||'').trim()).filter(Boolean)),B=tp.filter(x=>x.mat&&x.date&&!/^\d{4}[489]/.test(x.id)&&!JA.has(String(x.id).trim())).map(x=>({d:x.date,g:dono(nz(x.nome)),c:nz(x.nome),ac:0,tp:1}));
- D=junta([...A,...B].filter(x=>x.g&&!gestorFora(x.g)));const mx=k=>D.reduce((s,x)=>x[k]&&x.d>s&&x.d<=hojeIso()?x.d:s,'');MAX={ac:mx('ac'),tp:mx('tp')};inicia()}
+ D=junta([...A,...B].map(x=>({...x,g:eq(x.c,x.g,x.d)})).filter(x=>x.g&&!gestorFora(x.g)));const mx=k=>D.reduce((s,x)=>x[k]&&x.d>s&&x.d<=hojeIso()?x.d:s,'');MAX={ac:mx('ac'),tp:mx('tp')};inicia()}
 function demo(){P=[{rot:'54.2026',ini:'2026-08-18',fim:'2026-10-26'},{rot:'51.2027',ini:'2026-10-27',fim:'2027-03-22'}];FER=new Set(['2026-11-02','2026-11-20']);let s=7;const rnd=()=>(s=s*16807%2147483647)/2147483647;
  const f=Array.from({length:18},()=>.4+rnd()*1.5);for(const d of dias('2026-08-18',hojeIso()))f.forEach((w,k)=>D.push({d,g:'Gestor '+'ABC'[k%3],c:'Consultor '+String(k+1).padStart(2,'0'),ac:Math.round(rnd()*w),tp:Math.round(rnd()*w*1.2)}));MAX={ac:hojeIso(),tp:add(hojeIso(),-5)};inicia()}
 if(window.Auth)Auth.ready.then(async()=>{const u=Auth.require(['admin','gestor']);topo(u,'relatorio.html');$('msg').textContent='Carregando…';try{await carrega();$('msg').textContent=''}catch(x){$('msg').innerHTML=`<div class="msg er">${h(x.message)}</div>`}});
