@@ -148,13 +148,13 @@ function inicia(){$('av').onclick=()=>aba('v');$('ao').onclick=()=>aba('o');cons
 const junta=l=>{const M=new Map;for(const x of l){const k=x.d+x.g+x.c,o=M.get(k);o?(o.ac+=x.ac,o.tp+=x.tp):M.set(k,{...x})}return[...M.values()].sort((a,b)=>a.d<b.d?-1:1)};
 async function carrega(){const sb=Auth.client,um=async c=>{const{data,error}=await sb.from('portal_painel_dados').select('valor').eq('chave',c).single();if(error)throw error;return data.valor};
  const cfg=await um('config'),tp=(await um('topo')).rows,m=[];
- for(let o=0;;o+=1000){const{data,error}=await sb.from('portal_matriculas').select('consultor,gestor,registrado_em,candidato').is('excluido_em',null).ilike('tipo_curso','Gradua%').order('id').range(o,o+999);if(error)throw error;m.push(...data);if(data.length<1000)break}
+ for(let o=0;;o+=1000){const{data,error}=await sb.from('portal_matriculas').select('consultor,gestor,registrado_em,candidato,data_pagamento').is('excluido_em',null).ilike('tipo_curso','Gradua%').order('id').range(o,o+999);if(error)throw error;m.push(...data);if(data.length<1000)break}
  P=Object.entries(cfg.ciclos||{}).filter(([,v])=>v[0]&&v[1]&&v[0]<=v[1]&&v[0]<=hojeIso()).map(([n,v])=>({ini:v[0],fim:v[1],rot:/\./.test(n)?n:n+'.'+v[1].slice(0,4)})).sort((a,b)=>a.ini<b.ini?-1:1);
  FER=new Set([...String(cfg.fer||'').matchAll(/(\d{2})\/(\d{2})\/(\d{4})/g)].map(x=>`${x[3]}-${x[2]}-${x[1]}`));
  const om=await sb.from('portal_painel_dados').select('valor').eq('chave','omni').maybeSingle();if(om.error)throw om.error;OM=om.data?.valor||null;
  gestorAprender(m.map(x=>x.gestor));const cont={},nomes={};for(const x of m){const c=nz(x.consultor),g=String(gestorNome(x.gestor||'')||'').trim();(cont[c]??={})[g]=(cont[c][g]||0)+1;nomes[c]=c}
  const dono=c=>cont[c]&&Object.entries(cont[c]).sort((a,b)=>b[1]-a[1])[0][0];
- const A=m.filter(x=>x.registrado_em).map(x=>({d:diaBR(x.registrado_em),g:String(gestorNome(x.gestor||'')||'').trim(),c:nz(x.consultor),ac:1,tp:0}));
+ const A=m.filter(x=>x.registrado_em&&CONTA_VENDA(x)).map(x=>({d:diaBR(x.registrado_em),g:String(gestorNome(x.gestor||'')||'').trim(),c:nz(x.consultor),ac:1,tp:0}));
  const JA=new Set(m.map(x=>String(x.candidato||'').trim()).filter(Boolean)),B=tp.filter(x=>x.mat&&x.date&&!/^\d{4}[489]/.test(x.id)&&!JA.has(String(x.id).trim())).map(x=>({d:x.date,g:dono(nz(x.nome)),c:nz(x.nome),ac:0,tp:1}));
  D=junta([...A,...B].filter(x=>x.g&&!gestorFora(x.g)));const mx=k=>D.reduce((s,x)=>x[k]&&x.d>s&&x.d<=hojeIso()?x.d:s,'');MAX={ac:mx('ac'),tp:mx('tp')};inicia()}
 function demo(){P=[{rot:'54.2026',ini:'2026-08-18',fim:'2026-10-26'},{rot:'51.2027',ini:'2026-10-27',fim:'2027-03-22'}];FER=new Set(['2026-11-02','2026-11-20']);let s=7;const rnd=()=>(s=s*16807%2147483647)/2147483647;
