@@ -32,9 +32,9 @@ function dicas(){const c=Proc.de($('data').value),v=$('candidato').value.trim();
 Auth.ready.then(async()=>{u=Auth.require();topo(u,'formulario.html');await Proc.carregar();PA=Proc.atual();
  $('ttl').textContent='Aceleradores'+(PA?' — '+PA.rot:'');document.title='Aceleradores'+(PA?' — '+PA.rot:'')+'';$('procInfo').textContent=PA?`Registro de matrículas · Processo ${PA.n} · ${brD(PA.ini)} a ${brD(PA.fim)}`:'Registro de matrículas · defina os processos no Painel de Vendas';
  $('data').addEventListener('input',dicas);$('candidato').addEventListener('input',dicas);
- const eq=await Dados.equipe().catch(()=>({pares:[],gestores:[]})),cons=[...new Set(eq.pares.map(p=>p.consultor))].sort(),ges=pode()&&u.perfil==='gestor'?[u.nome]:eq.gestores;
+ const eq=await Dados.equipe().catch(()=>({pares:[],gestores:[]})),cons=[...new Set(eq.pares.map(p=>p.consultor))].sort(),ges=pode()&&u.perfil==='gestor'?[u.nome]:[...new Set(eq.gestores.map(gestorNome))].sort();
  $('consultor').innerHTML=(u.perfil==='consultor'?[u.nome]:cons).map(n=>`<option>${esc(n)}</option>`).join('');
  $('gestor').innerHTML=ges.map(n=>`<option>${esc(n)}</option>`).join('');
- if(u.perfil==='consultor'){const p=eq.pares.find(p=>p.gestor);if(p)$('gestor').value=p.gestor}
+ if(u.perfil==='consultor'){const p=eq.pares.find(p=>p.gestor);if(p)$('gestor').value=gestorNome(p.gestor)}
  $('data').valueAsDate=new Date();dicas();lista()});
 </script></body></html>
