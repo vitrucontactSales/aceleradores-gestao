@@ -120,7 +120,7 @@ document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{preset=b.dataset
 $('fp').onchange=()=>{const v=$('fp').value;preset=v?'proc':'mes';document.querySelectorAll('[data-p]').forEach(x=>x.setAttribute('aria-pressed',!v&&x.dataset.p==='mes'));desenhar()};
 ['de','ate'].forEach(i=>$(i).onchange=()=>{preset='custom';$('fp').value='';document.querySelectorAll('[data-p]').forEach(x=>x.setAttribute('aria-pressed',false));desenhar()});
 $('fg').onchange=desenhar;$('fc').oninput=desenhar;$('fonte').onchange=carregar;$('atu').onclick=carregar;
-async function carregar(){$('msg').innerHTML='<div class="msg in">Carregando dados…</div>';const r=await Dados.base($('fonte').value);
+async function carregar(){$('msg').innerHTML='<div class="msg in">Carregando dados…</div>';const r=await Dados.base($('fonte').value);r.rows=r.rows.filter(CONTA_VENDA);
  const mock=[];
  BASE=r.rows.concat(mock);await Proc.carregar();{const c=Proc.atual(),n=r.rows.filter(x=>c&&dia(x)>=c.ini).length,f=v=>v.toLocaleString('pt-BR');$('consol').textContent=c?`Anteriores: ${f(r.rows.length-n)} · Atual (${c.rot}): ${f(n)} · Total: ${f(r.rows.length)}`:''}FONTE=r.fonte;$('fonte').value=r.fonte;const gv=$('fg').value;
  $('fg').innerHTML='<option value="">Todos</option>'+[...new Set(BASE.map(x=>x.gestor).filter(Boolean))].sort().map(x=>`<option>${esc(x)}</option>`).join('');$('fg').value=gv;
