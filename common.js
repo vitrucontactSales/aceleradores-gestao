@@ -37,6 +37,10 @@ function gestorAprender(nomes){const tk=n=>n.toLowerCase().normalize('NFD').repl
 const diaBR=s=>s?new Date(s).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'}):'';
 /* TEMPORÁRIO, só processo 51.2027 (regra do gestor): conta 20275/202620275 e 20265 com pagamento desde 27/10. Fora da janela, cálculo normal. */
 const CONTA_VENDA=r=>{const d=diaBR(r.registrado_em),c=String(r.candidato||'').trim();return d<'2026-10-27'||d>'2027-03-23'||/^(2026)?20275/.test(c)||(/^20265/.test(c)&&r.data_pagamento>='2026-10-27')};
+/* 51.2027: equipe do consultor = gestor da maioria das matrículas dele no processo (vale para Acelerador e Topo; sem gestor = fora). ponytail: troca de equipe exige corrigir os registros no banco. */
+const equipeAtual=rows=>{const k=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase(),n=new Map();
+  for(const r of rows){const d=diaBR(r.registrado_em);if(d<'2026-10-27'||d>'2027-03-23')continue;const g=String(gestorNome(r.gestor||'')||'').trim(),o=n.get(k(r.consultor))||n.set(k(r.consultor),{}).get(k(r.consultor));o[g]=(o[g]||0)+1}
+  return(c,g,d)=>{const o=n.get(k(c));return !o||d<'2026-10-27'||d>'2027-03-23'?g:Object.entries(o).sort((a,b)=>b[1]-a[1])[0][0]}};
 const GESTORES_FORA=new Set(['Jhonatan Erik Ribeiro Dias']);
 const gestorFora=g=>{const n=String(gestorNome(g||'')||'').trim();return !n||GESTORES_FORA.has(n)};
  
