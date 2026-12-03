@@ -1192,7 +1192,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       if (error) throw error; all = all.concat(data); if (data.length < PAGE) break; from += PAGE;
     }
     gestorAprender(all.map(d => d.gestor));
-    const r = Core.parseAceleradorObjs(all.filter(CONTA_VENDA).map(d => ({ 'CONSULTOR(A)': d.consultor, 'REGISTRADO EM': d.registrado_em, 'GESTOR': gestorNome(d.gestor), 'CANDIDATO': d.candidato })));
+    const r = Core.parseAceleradorObjs(all.filter(CONTA_VENDA).map((eq=>d => ({ 'CONSULTOR(A)': d.consultor, 'REGISTRADO EM': d.registrado_em, 'GESTOR': eq(d.consultor, gestorNome(d.gestor), diaBR(d.registrado_em)), 'CANDIDATO': d.candidato }))(equipeAtual(all))));
     S.acel = r.rows; status('stAcel', `✓ ${r.rows.length.toLocaleString('pt-BR')} registros · banco (Supabase)` + (r.bad ? ` (${r.bad} ignorados)` : ''), true);
     autoPeriod(); run();
   }
