@@ -33,7 +33,7 @@ const nz=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUppe
 const pg=async u=>{let o=[],f=0;for(;;){const r=await fetch(SB+u,{headers:{...H,Range:f+'-'+(f+999)}});if(!r.ok)throw 0;const j=await r.json();o=o.concat(j);if(j.length<1000)return o;f+=1000}};
 const DS={};
 async function dados(k){if(DS[k])return DS[k];if(k==='soma')return DS[k]=(await dados('acel')).concat(await dados('topo'));let ds;
-if(k==='acel'){const rw=(await pg('portal_matriculas?select=data_pagamento,gestor&order=id&excluido_em=is.null&tipo_curso=ilike.Gradua*&data_pagamento=gte.'+PA[0].ini+'&data_pagamento=lte.'+PA[PA.length-1].fim));if(typeof gestorAprender==='function')gestorAprender(rw.map(x=>x.gestor));ds=rw.map(x=>[x.data_pagamento,gn(x.gestor)]);}
+if(k==='acel'){const rw=(await pg('portal_matriculas?select=registrado_em,gestor&order=id&excluido_em=is.null&tipo_curso=ilike.Gradua*&registrado_em=gte.'+PA[0].ini+'T03:00:00Z'));if(typeof gestorAprender==='function')gestorAprender(rw.map(x=>x.gestor));ds=rw.map(x=>[diaBR(x.registrado_em),gn(x.gestor)]).filter(([d])=>d<=PA[PA.length-1].fim);}
 else{const tp=(await(await fetch(SB+'portal_painel_dados?chave=eq.topo&select=valor',{headers:H})).json())[0].valor.rows,cn={},gm={};
 (await pg('portal_matriculas?select=consultor,gestor&order=id&excluido_em=is.null&tipo_curso=ilike.Gradua*')).forEach(x=>{const c=nz(x.consultor),g=gn(x.gestor);(cn[c]??={})[g]=(cn[c][g]||0)+1});
 for(const c in cn)gm[c]=Object.entries(cn[c]).sort((a,b)=>b[1]-a[1])[0][0];
