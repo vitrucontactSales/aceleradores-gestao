@@ -432,7 +432,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   }
   function fillCons() {
     const g = $('fGestor').value, sel = $('fCons'), cur = sel.value;
-    const cs = S.full.rows.filter(r => (!$('hideNoG').checked || r.gestor || r.rost) && (!g || (r.gestor || '(Sem gestor)') === g) && (!$('fEquipe').value || r.eq === $('fEquipe').value)).map(r => r.chave).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const cs = S.full.rows.filter(r => (!$('hideNoG').checked || r.gestor || r.rost) && (!g || (r.gestor || '(Sem gestor)') === g || r.acG[g]) && (!$('fEquipe').value || r.eq === $('fEquipe').value)).map(r => r.chave).sort((a, b) => a.localeCompare(b, 'pt-BR'));
     sel.replaceChildren(new Option('Todos os consultores', '')); cs.forEach(v => sel.append(new Option(v, v))); sel.value = cs.includes(cur) ? cur : '';
   }
   function applyView() {
@@ -529,8 +529,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     if (rg.ini < S.mdMin) rg.ini = S.mdMin; if (rg.fim > S.mdMax) rg.fim = S.mdMax; // não conta dias sem dados (futuros) na média
     if (rg.ini > rg.fim) return null;
     const act = new Set(S.full.rows.filter(r => r.ativo).map(r => r.chave)), gOf = new Map(S.full.rows.map(r => [r.chave, r.gestor])), fg = $('fGestor').value, hide = $('hideNoG').checked, fe = $('fEquipe').value;
-    const f = Core.compute({ ...S.p, ini: rg.ini, fim: rg.fim, forcar: new Map(S.full.rows.filter(r => r.ativo).map(r => [r.chave, r.gestor])) }), v = Core.view(f, '', $('fCons').value, false), n = f.nDays; // gestor = o do período principal, não o do dia
-    const L = v.rows.map(r => ({ ...r, gestor: gOf.get(r.chave) || r.gestor || '' })).filter(r => (r.tot || act.has(r.chave) || r.rost) && (!hide || r.gestor || r.rost) && (!fg || (r.gestor || '(Sem gestor)') === fg) && (!fe || r.eq === fe)), md = x => n ? x / n : null, d1 = x => x.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+    const f = Core.compute({ ...S.p, ini: rg.ini, fim: rg.fim, forcar: new Map(S.full.rows.filter(r => r.ativo).map(r => [r.chave, r.gestor])) }), v = Core.view(f, fg, $('fCons').value, false), n = f.nDays; // gestor = o do período principal, não o do dia
+    const L = v.rows.map(r => ({ ...r, gestor: fg || gOf.get(r.chave) || r.gestor || '' })).filter(r => (r.tot || act.has(r.chave) || r.rost) && (!hide || r.gestor || r.rost) && (!fg || (r.gestor || '(Sem gestor)') === fg) && (!fe || r.eq === fe)), md = x => n ? x / n : null, d1 = x => x.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
     const gs = new Map(); L.forEach(r => { const g = r.gestor || '(Sem gestor)', o = gs.get(g) || gs.set(g, { t: 0, n: 0 }).get(g); o.t += r.tot; o.n++; });
     const tot = L.reduce((a, r) => a + r.tot, 0), rows = L.slice().sort((a, b) => b.tot - a.tot || a.chave.localeCompare(b.chave, 'pt-BR')).map(r => [C(r.chave), C(r.gestor || '(Sem gestor)'), N(r.ac), N(r.tp), N(r.tot, 'b'), N(n), C(md(r.tot), n ? d1(md(r.tot)) : '', 'b', 'n')]);
     return { head: ['Consultor', 'Gestor', 'Acelerador', 'Topo', 'Total vendas', 'Dias úteis', 'Média por dia'], rows,
@@ -565,9 +565,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   }
   function mGestor() {
     const r = S.res;
-    const head = ['Gestor (principal no Acelerador)', 'Consultores ativos', 'Acelerador', 'Topo', 'Total vendas', 'Qualificados no período', 'Qualificados (falta pagar)', 'Meta', '% meta', 'Falta'];
+    const head = ['Gestor', 'Consultores ativos', 'Acelerador', 'Topo', 'Total vendas', 'Qualificados no período', 'Qualificados (falta pagar)', 'Meta', '% meta', 'Falta'];
     const rows = r.gestores.map(g => [C(g.gestor), N(g.ativos), N(g.ac), N(g.tp), N(g.tot, 'b'), N(g.qp), N(g.qual, 'dim'), N(g.meta), P(g.pct), N(g.falta)]);
-    return { head, rows, foot: null, note: 'Consultores que só aparecem no Topo não têm gestor nos dados; ficam em "(Sem gestor)". Consultor que mudou de gestor conta no gestor em que mais vendeu.' };
+    return { head, rows, foot: null, note: 'Consultores que só aparecem no Topo não têm gestor nos dados; ficam em "(Sem gestor)". Acelerador conta no gestor gravado em cada venda; Topo, qualificados, meta e consultores ativos no gestor em que o consultor mais vendeu.' };
   }
   function mCiclos_() {
     const cs = getCic().filter(c => !c.invalid), head = ['Consultor', 'Gestor (Acelerador)'], groups = [], map = new Map();
