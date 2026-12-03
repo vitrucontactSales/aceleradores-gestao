@@ -19,7 +19,7 @@ const Core = (() => {
     const s = String(v).trim();
     let m = s.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})/);
     if (m) {
-      if (/Z$/.test(s)) return fromT(Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]) - 3 * 36e5);
+      if (/(Z|\+00(:?00)?)$/.test(s)) return fromT(Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]) - 3 * 36e5);
       return mk(m[1], m[2], m[3]);
     }
     m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return mk(m[1], m[2], m[3]);
@@ -120,7 +120,8 @@ const Core = (() => {
     const G = new Map();
     for (const r of rows) {
       const g = r.gestor || '(Sem gestor)'; if (!G.has(g)) G.set(g, { gestor: g, tot: 0, ac: 0, tp: 0, qual: 0, qp: 0, ativos: 0, meta: 0 });
-      const x = G.get(g); x.tot += r.tot; x.ac += r.ac; x.tp += r.tp; x.qual += r.qual; x.qp += r.qp; x.ativos += r.ativo; x.meta += r.meta;
+      const x = G.get(g); x.tot += r.tp; x.tp += r.tp; x.qual += r.qual; x.qp += r.qp; x.ativos += r.ativo; x.meta += r.meta;
+      for (const [ga, n] of Object.entries(r.acG)) { if (!G.has(ga)) G.set(ga, { gestor: ga, tot: 0, ac: 0, tp: 0, qual: 0, qp: 0, ativos: 0, meta: 0 }); const y = G.get(ga); y.ac += n; y.tot += n; }
     }
     const gestores = [...G.values()].map(g => ({ ...g, pct: g.meta ? g.tot / g.meta : null, falta: Math.max(0, g.meta - g.tot) })).sort((a, b) => b.tot - a.tot);
     return { totals, gestores };
@@ -174,9 +175,9 @@ const Core = (() => {
     const days = []; for (let k = P.ini; k <= P.fim; k = addDays(k, 1)) if (work(k)) days.push(k);
 
     const C = new Map();
-    const get = k => { if (!C.has(k)) C.set(k, { chave: k, ac: new Map(), tp: new Map(), qual: 0, qp: new Map(), g: new Map() }); return C.get(k); };
+    const get = k => { if (!C.has(k)) C.set(k, { chave: k, ac: new Map(), tp: new Map(), qual: 0, qp: new Map(), g: new Map(), acg: new Map() }); return C.get(k); };
     const inc = (m, k) => m.set(k, (m.get(k) || 0) + 1);
-    for (const r of P.acel) { const c = get(r.chave); if (inP(r.date)) { inc(c.ac, r.date); if (r.gestor) inc(c.g, r.gestor); } if (r.gestor && (!c.last || r.date > c.last.d)) c.last = { d: r.date, g: r.gestor }; }
+    for (const r of P.acel) { const c = get(r.chave); if (inP(r.date) && r.gestor && !FORA.has(r.gestor)) { inc(c.ac, r.date); inc(c.g, r.gestor); inc(c.acg.get(r.gestor) || c.acg.set(r.gestor, new Map()).get(r.gestor), r.date); } if (r.gestor && (!c.last || r.date > c.last.d)) c.last = { d: r.date, g: r.gestor }; }
     const jaAc = new Set(P.acel.map(r => r.cand).filter(Boolean)); // mesmo candidato no Acelerador e no Topo = 1 venda só (fica a do Acelerador)
     let semConsAtivas = 0, semConsPend = 0, dupTopo = 0;
     for (let r of topo) {
@@ -194,14 +195,20 @@ const Core = (() => {
 
     let rows = [];
     for (const c of C.values()) {
+      let gestor = ''; let best = 0; for (const [g, n] of c.g) if (n > best) { best = n; gestor = g; } // principal: só para Topo, meta e consultores ativos
+      if (!gestor && c.last) gestor = c.last.g; // sem venda no Acelerador no período: usa o gestor do registro mais recente dele
+      const so = P.soGestor, meu = !so || gestor === so;
+      if (so) { // filtro de gestor: Acelerador = só as vendas gravadas com ele
+        c.ac = c.acg.get(so) || new Map(); c.g = new Map(c.ac.size ? [[so, sum(c.ac, P.ini, P.fim)]] : []);
+        if (!meu) { if (!c.ac.size) continue; c.tp = new Map(); c.qp = new Map(); c.qual = 0; gestor = so; }
+      }
+      const acG = Object.fromEntries([...(so ? [so].filter(g => c.acg.has(g)) : c.acg.keys())].map(g => [g, sum(c.acg.get(g), P.ini, P.fim)]));
       const ac = sum(c.ac, P.ini, P.fim), tp = sum(c.tp, P.ini, P.fim), tot = ac + tp;
       const qp = sum(c.qp, P.ini, P.fim);
       const fg = (P.forcar && P.forcar.has(c.chave)) || J.has(c.chave);
       if (tot === 0 && c.qual === 0 && qp === 0 && !fg) continue;
-      const ativo = tot > 0 ? 1 : 0, meta = ativo * metaPer;
-      let gestor = ''; let best = 0; for (const [g, n] of c.g) if (n > best) { best = n; gestor = g; }
-      if (!gestor && c.last) gestor = c.last.g; // sem venda no Acelerador no período: usa o gestor do registro mais recente dele
-      rows.push({ chave: c.chave, gestor, ac, tp, tot, qual: c.qual, qp, pot: tot + c.qual, ativo, meta, j: J.get(c.chave) || null, eq: equipe(J.get(c.chave)), rost: J.has(c.chave), semDados: tot === 0 && c.qual === 0 && qp === 0,
+      const ativo = meu && tot > 0 ? 1 : 0, meta = ativo * metaPer;
+      rows.push({ chave: c.chave, gestor, acG, ac, tp, tot, qual: c.qual, qp, pot: tot + c.qual, ativo, meta, j: J.get(c.chave) || null, eq: equipe(J.get(c.chave)), rost: J.has(c.chave), semDados: tot === 0 && c.qual === 0 && qp === 0,
         pct: meta ? tot / meta : null, falta: Math.max(0, meta - tot), pctPot: meta ? (tot + c.qual) / meta : null,
         faltaPot: Math.max(0, meta - tot - c.qual), _c: c });
     }
@@ -235,10 +242,11 @@ const Core = (() => {
     const soTopo = [...un].map(([nome, n]) => ({ nome, n })).sort((a, b) => b.n - a.n);
 
     const vistos = new Set([...acelNames, ...topo.map(r => P.alias[r.nome] || r.nome)]), semArquivo = [...J.keys()].filter(k => !vistos.has(k)).sort();
-    return { rows, totals, weeks, days, nDays, metaPer, gestores, soTopo, semArquivo, excl, dupTopo };
+    return { P, rows, totals, weeks, days, nDays, metaPer, gestores, soTopo, semArquivo, excl, dupTopo };
   }
   /* Filtro por gestor e/ou consultor: recalcula totais e resumo por gestor só com as linhas visíveis */
   function view(res, fg, fc, _hideNoG, fe) { // _hideNoG: sem uso (sem gestor já sai em compute)
+    if (fg && res.P.soGestor !== fg) res = compute({ ...res.P, soGestor: fg });
     const rows = res.rows.filter(r => (!fg || r.gestor === fg) && (!fc || r.chave === fc) && (!fe || r.eq === fe));
     return { ...res, rows, ...summarize(rows, res.totals.semCons) };
   }
