@@ -5,23 +5,15 @@
 .card{padding:12px;margin:0;border-top:3px solid var(--navy)}.card small{color:var(--mut);text-transform:uppercase;font-size:.7rem}.card b{display:block;font-size:1.5rem}
 .box{background:var(--surf);border:1px solid var(--line);border-radius:var(--r);padding:12px;margin-bottom:12px;overflow-x:auto}
 th,td{padding:7px 8px;text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}tr.tot td{font-weight:700;border-top:2px solid var(--navy)}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}.er{color:var(--er)}.ok{color:var(--ok)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}.deck{display:block;width:100%;height:max(320px,min(calc(100vh - 220px),calc((100vw - 40px)*9/16 + 56px)));border:0;margin-bottom:12px}.er{color:var(--er)}.ok{color:var(--ok)}
 </style></head><body>
 <main><div id="aviso" role="status"></div><div id="main"></div></main>
-<script src="auth.js"></script><script src="common.js"></script>
+<script src="auth.js"></script><script src="common.js"></script><script src="terceira.js"></script>
 <script>
 const FERIADOS='2026-11-02, 2026-11-20, 2026-12-25, 2027-01-01';
 const vazio=()=>({processo:'51.2027',inicio:'2026-10-27',fim:'2027-03-23',feriados:FERIADOS,porDia:3,metaTotal:0,hcTerceira:0,diaTerceira:3,
   inicioNovos:'2026-12-01',dataReal:'2026-12-04',ck1:'2026-12-21',ck2:'2027-01-29',equipes:[]});
 /* cálculo */
-function diasUteis(ini,fim,feriados){
-  const out=[],f=new Set(String(feriados).split(/[,;\s]+/));
-  for(let t=Date.parse(ini),e=Date.parse(fim);t<=e;t+=864e5){
-    const d=new Date(t),iso=d.toISOString().slice(0,10);
-    if(d.getUTCDay()%6&&!f.has(iso))out.push(iso);
-  }
-  return out;
-}
 function calcula(c){
   const dias=diasUteis(c.inicio,c.fim,c.feriados),n=dias.length,porHC=n*c.porDia;
   const nNovos=dias.filter(d=>d>=c.inicioNovos).length;
@@ -71,11 +63,29 @@ const card=(t,v,cls='')=>`<div class="card"><small>${t}</small><b class="${cls}"
 const soma=(a,f)=>a.reduce((s,x)=>s+f(x),0);
 const nomeMes=m=>new Date(m+'-15').toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
 
+function terceiraReal(c){
+  if(!c.terceiraReal)return '';
+  const {t,L,n,hc,porHC,esp,vendas,ck,meta}=terceiraCalc(c),data=d=>d.split('-').reverse().join('/');
+  const pct=(a,b)=>b?fmt(a/b*100,1)+'%':'—',dia=(falta,rest,n)=>rest&&n?fmt(falta/rest/n,1):'—';
+  return `<h2>Terceira · realizado de ${esc(data(c.inicio))} até ${esc(data(t.data))}</h2><p class="sub">Processo ${esc(c.processo)}${t.atualizado?' · atualizado em '+esc(t.atualizado):''}</p><div class="cards">${card('Meta Terceira',fmt(meta))}${card('Vendas',fmt(vendas))}${
+    card('Esperado até a data',fmt(esp*hc))}${card('% do esperado',pct(vendas,esp*hc),vendas<esp*hc?'er':'ok')}</div>
+  <div class="cards">${card('Dias úteis',n)}${card('Por consultor / dia',fmt(c.diaTerceira,1))}${card('Por consultor / semana',fmt(c.diaTerceira*5,1))}${card('Por consultor / processo',fmt(porHC))}${card('Operação / dia',fmt(hc*c.diaTerceira))}</div>
+  <div class="box">${tabela(['Checkpoint','Data','Meta','Falta','Por consultor / dia'],
+    ck.map(k=>[k.p*100+'%',esc(data(k.ate)),fmt(k.meta),fmt(k.falta),dia(k.falta,k.rest,hc)]))}</div>
+  <div class="box"><h3>Por consultor</h3>${tabela(['Consultor','Vendas','Esperado','% esperado','Falta 30%','Por dia até '+esc(data(c.ck1))],
+    L.map(([nome,v])=>{const falta=Math.max(0,ck[0].cada-v);return [esc(nome),fmt(v),fmt(esp),pct(v,esp),fmt(falta),dia(falta,ck[0].rest,1)]}),
+    ['Total',fmt(vendas),fmt(esp*L.length),pct(vendas,esp*L.length),'',''])}</div>`;
+}
+
 function terceira(){
   const linhas=SISTEMAS[bandeira].filter(m=>m!=='Terceira').map(m=>{
     const c=cfg(bandeira+'|'+m),r=calcula(c);
     return {nome:m,hc:c.hcTerceira,dia:c.hcTerceira*c.diaTerceira,n:r.n,meta:r.terceira};
   });
+  const e=cfg(bandeira+'|EAD');
+  if(e.terceiraReal)return `<h1>${bandeira} · Terceira</h1><p class="sub">Processo ${esc(e.processo)}</p>
+    <iframe class="deck" src="apresentacao.html?embed=1&k=${encodeURIComponent(atual)}" title="Apresentação da Terceira" allow="fullscreen"></iframe>${terceiraReal(e)}
+    <div class="box"><h3>Meta por mês</h3>${tabela(['Mês','Dias úteis','Meta'],Object.entries(terceiraCalc(e).meses).map(([m,v])=>[nomeMes(m),v.dias,fmt(v.meta)]))}</div>`;
   return `<h1>${bandeira} · Terceira</h1><p class="sub">HC da Terceira × meta por dia × dias úteis. O HC é informado na Configuração de cada modalidade.</p><div class="box">${
     tabela(['Modalidade','HC','Por dia','Por semana','Dias úteis','Processo'],
       linhas.map(l=>[l.nome,fmt(l.hc),fmt(l.dia),fmt(l.dia*5),l.n,fmt(l.meta)]),
@@ -96,7 +106,7 @@ function resultados(c){
     ['Supervisor','HC','Meta','Vendas','Esperado','% esperado','Falta 30%','HC/dia','Falta 60%','HC/dia','Falta 100%','HC/dia'],
     L.map(l=>[esc(l.nome),l.hc,fmt(l.meta),fmt(l.vendas),fmt(l.esperado),l.esperado?fmt(l.vendas/l.esperado*100,1)+'%':'—',...l.ck.flatMap(k=>[fmt(k.falta),fmt(k.hcDia,1)])]),
     ['Total',r.hc,fmt(r.interna),fmt(vendas),fmt(soma(L,l=>l.esperado)),soma(L,l=>l.esperado)?fmt(vendas/soma(L,l=>l.esperado)*100,1)+'%':'—',
-      ...[0,1,2].flatMap(i=>[fmt(soma(L,l=>l.ck[i].falta)),''])]):'Sem equipes cadastradas. Adicione em Configuração.'}</div>`;
+      ...[0,1,2].flatMap(i=>[fmt(soma(L,l=>l.ck[i].falta)),''])]):'Sem equipes cadastradas. Adicione em Configuração.'}</div>${terceiraReal(c)}`;
 }
 
 const campo=(rot,k,tipo,c)=>`<div><label for="${k}">${rot}</label><input id="${k}" data-c="${k}" type="${tipo}" ${tipo==='number'?'min="0" step="any"':''} value="${esc(c[k])}"></div>`;
@@ -117,7 +127,7 @@ function render(){
   const c=cfg(atual);
   $('#main').innerHTML=`<h1>${bandeira} · ${modalidade}</h1><p class="sub">Processo ${esc(c.processo)}${c.slides?` · <a href="apresentacao.html?k=${encodeURIComponent(atual)}">Ver apresentação</a>`:''}</p>
     <div class="tabs"><button data-aba="res" class="${aba==='res'?'on':''}">Resultados</button>${edita?`<button data-aba="cfg" class="${aba==='cfg'?'on':''}">Configuração</button>`:''}</div>${
-    aba==='res'?resultados(c):config(c)}`;
+    aba==='res'?(c.slides?`<iframe class="deck" src="apresentacao.html?embed=1&k=${encodeURIComponent(atual)}" title="Apresentação das metas" allow="fullscreen"></iframe>`:'')+resultados(c):config(c)}`;
 }
 
 $('#main').addEventListener('click',ev=>{
