@@ -178,7 +178,7 @@ const Core = (() => {
     const get = k => { if (!C.has(k)) C.set(k, { chave: k, ac: new Map(), tp: new Map(), qual: 0, qp: new Map(), g: new Map(), acg: new Map() }); return C.get(k); };
     const inc = (m, k) => m.set(k, (m.get(k) || 0) + 1);
     for (const r of P.acel) { const c = get(r.chave); if (inP(r.date) && r.gestor && !FORA.has(r.gestor)) { inc(c.ac, r.date); inc(c.g, r.gestor); inc(c.acg.get(r.gestor) || c.acg.set(r.gestor, new Map()).get(r.gestor), r.date); } if (r.gestor && (!c.last || r.date > c.last.d)) c.last = { d: r.date, g: r.gestor }; }
-    const jaAc = new Set(P.acel.map(r => r.cand).filter(Boolean)); // mesmo candidato no Acelerador e no Topo = 1 venda só (fica a do Acelerador)
+    const jaAc = new Set([...P.acel.map(r => r.cand), ...(globalThis.PORTAL_JA || [])].filter(Boolean)); // mesmo candidato no Acelerador e no Topo = 1 venda só (fica a do Acelerador)
     let semConsAtivas = 0, semConsPend = 0, dupTopo = 0;
     for (let r of topo) {
       if (r.mat && jaAc.has(String(r.id).trim())) { if (r.date && inP(r.date)) dupTopo++; r = { ...r, mat: 0 }; }
@@ -198,6 +198,7 @@ const Core = (() => {
       let gestor = ''; let best = 0; for (const [g, n] of c.g) if (n > best) { best = n; gestor = g; } // principal: só para Topo, meta e consultores ativos
       if (!gestor && c.last) gestor = c.last.g; // sem venda no Acelerador no período: usa o gestor do registro mais recente dele
       if (!gestor) gestor = globalThis.EQUIPE_FIXA?.[c.chave] || '';
+      if (P.ini >= '2026-10-27' && globalThis.PORTAL_SEM_GESTOR?.has(c.chave)) gestor = '';
       const so = P.soGestor, meu = !so || gestor === so;
       if (so) { // filtro de gestor: Acelerador = só as vendas gravadas com ele
         c.ac = c.acg.get(so) || new Map(); c.g = new Map(c.ac.size ? [[so, sum(c.ac, P.ini, P.fim)]] : []);
@@ -208,7 +209,7 @@ const Core = (() => {
       const qp = sum(c.qp, P.ini, P.fim);
       const fg = (P.forcar && P.forcar.has(c.chave)) || J.has(c.chave);
       if (tot === 0 && c.qual === 0 && qp === 0 && !fg) continue;
-      const ativo = meu && tot > 0 ? 1 : 0, meta = ativo * metaPer;
+      const ativo = meu && tot > 0 ? 1 : 0, meta = ativo * workDays(globalThis.aPartirDe?.(c.chave, P.ini) || P.ini, P.fim) * P.metaDia;
       rows.push({ chave: c.chave, gestor, acG, ac, tp, tot, qual: c.qual, qp, pot: tot + c.qual, ativo, meta, j: J.get(c.chave) || null, eq: equipe(J.get(c.chave)), rost: J.has(c.chave), semDados: tot === 0 && c.qual === 0 && qp === 0,
         pct: meta ? tot / meta : null, falta: Math.max(0, meta - tot), pctPot: meta ? (tot + c.qual) / meta : null,
         faltaPot: Math.max(0, meta - tot - c.qual), _c: c });
@@ -229,7 +230,7 @@ const Core = (() => {
     }
     for (const r of rows) {
       r.weeks = weeks.map(w => {
-        const ac = sum(r._c.ac, w.ini, w.fim), tp = sum(r._c.tp, w.ini, w.fim), qp = sum(r._c.qp, w.ini, w.fim), tot = ac + tp, meta = r.ativo * w.wd * P.metaDia;
+        const ac = sum(r._c.ac, w.ini, w.fim), tp = sum(r._c.tp, w.ini, w.fim), qp = sum(r._c.qp, w.ini, w.fim), tot = ac + tp, meta = r.ativo * workDays(globalThis.aPartirDe?.(r.chave, w.ini) || w.ini, w.fim) * P.metaDia;
         return { ac, tp, qp, tot, meta, pct: meta ? tot / meta : null, falta: Math.max(0, meta - tot),
           ho: r.ativo || r.rost ? (tot >= P.ho ? 0 : P.ho - tot) : null, fo: r.ativo || r.rost ? (tot >= P.folga ? 0 : P.folga - tot) : null };
       });
