@@ -115,7 +115,7 @@ function config(c){
 function render(){
   if(modalidade==='Terceira'){$('#main').innerHTML=terceira();return}
   const c=cfg(atual);
-  $('#main').innerHTML=`<h1>${bandeira} · ${modalidade}</h1><p class="sub">Processo ${esc(c.processo)}</p>
+  $('#main').innerHTML=`<h1>${bandeira} · ${modalidade}</h1><p class="sub">Processo ${esc(c.processo)}${c.slides?` · <a href="apresentacao.html?k=${encodeURIComponent(atual)}">Ver apresentação</a>`:''}</p>
     <div class="tabs"><button data-aba="res" class="${aba==='res'?'on':''}">Resultados</button>${edita?`<button data-aba="cfg" class="${aba==='cfg'?'on':''}">Configuração</button>`:''}</div>${
     aba==='res'?resultados(c):config(c)}`;
 }

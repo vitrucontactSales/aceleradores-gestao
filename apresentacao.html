@@ -1,0 +1,38 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Apresentação — Portal Aceleradores</title><link rel="stylesheet" href="common.css">
+<style>#palco{position:relative;aspect-ratio:16/9;max-width:calc((100vh - 190px)*16/9);margin:auto;overflow:hidden;background:#0e3043}#palco iframe{position:absolute;top:50%;left:50%;width:1920px;height:1080px;border:0;pointer-events:none}
+#palco:fullscreen{max-width:none}.nav{display:flex;gap:8px;justify-content:center;align-items:center;margin-top:10px}.nav button{flex:0;white-space:nowrap}</style></head><body>
+<main><div id="aviso" role="status"></div><div id="palco"><iframe id="tela" sandbox="" title="Slide"></iframe></div>
+<div class="nav"><button id="ant">← Anterior</button><span id="num" aria-live="polite"></span><button id="prox">Próximo →</button><button id="cheia">Tela cheia</button></div></main>
+<script src="auth.js"></script><script src="common.js"></script>
+<script>
+/* Só o visual fica aqui. O conteúdo dos slides (dados internos) vem do banco, protegido por login (RLS). */
+const CSS=`section{padding:128px 128px 160px;background:#f4f6f7;color:#0e3043;font-family:'Onest',Arial,sans-serif;display:flex;flex-direction:column}h1,h2,h3,p{margin:0}h1{font-size:112px;line-height:1.05;font-weight:800}h2{font-size:64px;line-height:1.1;font-weight:800}h3{font-size:32px;font-weight:700}p{font-size:32px;line-height:1.35}.dark{background:#0e3043;color:#f4f6f7}.acc{background:#f1d600;color:#0e3043}.eye{font-size:24px;font-weight:700;letter-spacing:4px;color:#124e78;margin-bottom:12px}.dark .eye{color:#f1d600}.acc .eye{color:#0e3043}.row{display:flex;gap:32px;margin-top:56px}.card{flex:1;background:#ffffff;border-top:8px solid #124e78;border-radius:12px;padding:44px 40px;display:flex;flex-direction:column;gap:12px}.card.hi{background:#0e3043;color:#f4f6f7;border-top-color:#f1d600}.num{font-size:112px;font-weight:800;line-height:1}.mid{font-size:64px;font-weight:800;line-height:1.1}.soft{color:#4a5d6b}.dark .soft,.card.hi .soft{color:#bcd0de}.nota{font-size:32px;margin-top:48px}table{width:100%;border-collapse:collapse;margin-top:56px;font-size:32px;background:#ffffff}th{background:#0e3043;color:#f4f6f7;font-size:24px;text-align:right;padding:22px 24px}td{padding:24px;text-align:right;border-bottom:2px solid #dde3e6}th:first-child,td:first-child{text-align:left}.tot td{font-weight:800;background:#fdf6bf}.foot{position:absolute;left:128px;bottom:64px;width:1664px;font-size:24px;color:#4a5d6b}.dark .foot{color:#bcd0de}@keyframes sobe{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}.card{animation:sobe .5s ease both}.card:nth-child(2){animation-delay:.12s}.card:nth-child(3){animation-delay:.24s}@keyframes cresce{from{transform:scaleY(0)}to{transform:scaleY(1)}}.barras{display:flex;gap:40px;align-items:flex-end;height:520px;margin-top:64px}.col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:16px}.bar{width:100%;background:#124e78;border-radius:10px 10px 0 0;transform-origin:bottom;animation:cresce .6s ease both}section{width:1920px;height:1080px;box-sizing:border-box;position:relative;overflow:hidden}*{box-sizing:border-box}body{margin:0}.dark img{filter:brightness(0) invert(1)}`;
+const u=Auth.require(['admin','gestor']);
+topo(u,'metas.html');
+const $=s=>document.querySelector(s),palco=$('#palco'),tela=$('#tela');
+const LOGO=new URL('logo-unicesumar.svg',location.href).href;
+let slides=[],i=0;
+const ajusta=()=>tela.style.transform=`translate(-50%,-50%) scale(${Math.min(palco.clientWidth/1920,palco.clientHeight/1080)})`;
+function mostra(n){
+  if(!slides.length)return;
+  i=Math.max(0,Math.min(slides.length-1,n));
+  tela.srcdoc=`<!DOCTYPE html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline' https://fonts.googleapis.com;font-src https://fonts.gstatic.com;img-src ${LOGO}"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400..800&display=swap"><style>${CSS}</style>${slides[i].replaceAll('LOGO',LOGO)}`;
+  $('#num').textContent=`${i+1} / ${slides.length}`;
+}
+$('#ant').onclick=()=>mostra(i-1);
+$('#prox').onclick=()=>mostra(i+1);
+$('#cheia').onclick=()=>palco.requestFullscreen();
+palco.onclick=()=>mostra(i+1);
+addEventListener('keydown',e=>{
+  if(['ArrowRight','PageDown',' '].includes(e.key)){e.preventDefault();mostra(i+1)}
+  if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();mostra(i-1)}
+});
+new ResizeObserver(ajusta).observe(palco);
+Auth.ready.then(async()=>{
+  const {data,error}=await Auth.client.from('portal_metas').select('dados').eq('chave',sistemaAtual()).maybeSingle();
+  if(error||!data?.dados.slides){$('#aviso').innerHTML=`<div class="msg er">${esc(error?'Não foi possível abrir: '+error.message:'Ainda não há apresentação para este sistema.')}</div>`;return}
+  slides=data.dados.slides;
+  mostra(0);
+});
+</script>
+</body></html>
