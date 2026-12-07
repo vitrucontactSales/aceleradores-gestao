@@ -51,7 +51,7 @@ const Auth={
   current(){if(!localStorage.getItem(SK))return null;const p=ler(CK);return p&&p.status==='ativo'?limpo(p):null},
   // guarda de rota: sem sessão → login; perfil errado → início
   require(perfis){const u=this.current(); if(!u){location.replace('login.html');throw new Error('sem sessão')}
-    if(perfis&&!perfis.includes(u.perfil)||u.ro&&!/(\/|index\.html|dashboard\.html|painel\.html|tratativas\.html|relatorio\.html|porques\.html|metas\.html)$/.test(location.pathname)){location.replace('index.html');throw new Error('sem permissão')} return u},
+    if(perfis&&!perfis.includes(u.perfil)||u.ro&&!/(\/|index\.html|dashboard\.html|painel\.html|tratativas\.html|relatorio\.html|porques\.html|metas\.html|sistemas\.html)$/.test(location.pathname)){location.replace('index.html');throw new Error('sem permissão')} return u},
   // quem gerencia quem (o banco aplica a mesma regra em portal_set_user / portal_del_user)
   gerencia(me,alvo){return !!me&&(GER[me.cargo]||[]).includes(alvo)},
   async listUsers(){await this.ready;const me=this.current(); if(!me||me.ro||!['admin','gestor'].includes(me.perfil)) throw new Error('Sem permissão.');

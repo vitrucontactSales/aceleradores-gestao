@@ -11,8 +11,8 @@
 const $=id=>document.getElementById(id),m=(t,c)=>$('msg').innerHTML=t?`<div class="msg ${c}">${t}</div>`:'';
 function aba(c){$('fEnt').classList.toggle('hide',c);$('fCad').classList.toggle('hide',!c);$('tEnt').className=c?'sec':'';$('tCad').className=c?'':'sec';m('')}
 $('tEnt').onclick=()=>aba(false);$('tCad').onclick=()=>aba(true);
-$('fEnt').onsubmit=async e=>{e.preventDefault();try{await Auth.signIn($('eEmail').value,$('eSenha').value);location.href='index.html'}catch(x){m(x.message,'er')}};
+$('fEnt').onsubmit=async e=>{e.preventDefault();try{await Auth.signIn($('eEmail').value,$('eSenha').value);location.href='sistemas.html'}catch(x){m(x.message,'er')}};
 $('fCad').onsubmit=async e=>{e.preventDefault();if($('cSenha').value!==$('cSenha2').value)return m('As senhas não conferem.','er');
  try{await Auth.signUp({email:$('cEmail').value,senha:$('cSenha').value,nome:$('cNome').value,perfilSolicitado:$('cPerfil').value});$('fCad').reset();aba(false);m('Cadastro enviado. Aguarde a aprovação de um administrador para entrar.','ok')}catch(x){m(x.message,'er')}};
-Auth.ready.then(()=>{if(Auth.current())location.replace('index.html')});
+Auth.ready.then(()=>{if(Auth.current())location.replace('sistemas.html')});
 </script></body></html>
