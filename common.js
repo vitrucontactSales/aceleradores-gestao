@@ -43,6 +43,8 @@ const CONTA_VENDA=r=>{const d=diaBR(r.registrado_em),c=String(r.candidato||'').t
 const equipeAtual=rows=>{const k=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase(),n=new Map();
   for(const r of rows){const d=diaBR(r.registrado_em);if(d<'2026-10-27'||d>'2027-03-23')continue;const g=String(gestorNome(r.gestor||'')||'').trim(),o=n.get(k(r.consultor))||n.set(k(r.consultor),{}).get(k(r.consultor));o[g]=(o[g]||0)+1}
   return(c,g,d)=>{const o=n.get(k(c));return !o||d<'2026-10-27'||d>'2027-03-23'?g:Object.entries(o).sort((a,b)=>b[1]-a[1])[0][0]}};
+/* consultor ainda sem matrícula no Acelerador: gestor informado à mão (chave = nome em maiúsculas, sem acento) */
+var EQUIPE_FIXA={'VICTOR HUGO LOPES PAIVA':'Claudenice Maria Sales Ribeiro Barros'};
 const GESTORES_FORA=new Set(['Jhonatan Erik Ribeiro Dias']);
 const gestorFora=g=>{const n=String(gestorNome(g||'')||'').trim();return !n||GESTORES_FORA.has(n)};
  
