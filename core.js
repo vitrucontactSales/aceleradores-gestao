@@ -197,6 +197,7 @@ const Core = (() => {
     for (const c of C.values()) {
       let gestor = ''; let best = 0; for (const [g, n] of c.g) if (n > best) { best = n; gestor = g; } // principal: só para Topo, meta e consultores ativos
       if (!gestor && c.last) gestor = c.last.g; // sem venda no Acelerador no período: usa o gestor do registro mais recente dele
+      if (!gestor) gestor = globalThis.EQUIPE_FIXA?.[c.chave] || '';
       const so = P.soGestor, meu = !so || gestor === so;
       if (so) { // filtro de gestor: Acelerador = só as vendas gravadas com ele
         c.ac = c.acg.get(so) || new Map(); c.g = new Map(c.ac.size ? [[so, sum(c.ac, P.ini, P.fim)]] : []);
