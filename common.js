@@ -42,9 +42,22 @@ const CONTA_VENDA=r=>{const d=diaBR(r.registrado_em),c=String(r.candidato||'').t
 /* 51.2027: equipe do consultor = gestor da maioria das matrículas dele no processo (vale para Acelerador e Topo; sem gestor = fora). ponytail: troca de equipe exige corrigir os registros no banco. */
 const equipeAtual=rows=>{const k=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase(),n=new Map();
   for(const r of rows){const d=diaBR(r.registrado_em);if(d<'2026-10-27'||d>'2027-03-23')continue;const g=String(gestorNome(r.gestor||'')||'').trim(),o=n.get(k(r.consultor))||n.set(k(r.consultor),{}).get(k(r.consultor));o[g]=(o[g]||0)+1}
+  /* o Painel (core.js) lê isto para seguir as mesmas regras do Relatório */
+  globalThis.PORTAL_JA=rows.map(r=>String(r.candidato||'').trim()).filter(Boolean);
+  globalThis.PORTAL_SEM_GESTOR=new Set([...n].filter(([,o])=>Object.entries(o).sort((a,b)=>b[1]-a[1])[0][0]==='').map(([c])=>c.replace(/\s+/g,' ')));
   return(c,g,d)=>{const o=n.get(k(c));return !o||d<'2026-10-27'||d>'2027-03-23'?g:Object.entries(o).sort((a,b)=>b[1]-a[1])[0][0]}};
 /* consultor ainda sem matrícula no Acelerador: gestor informado à mão (chave = nome em maiúsculas, sem acento) */
 var EQUIPE_FIXA={'VICTOR HUGO LOPES PAIVA':'Claudenice Maria Sales Ribeiro Barros'};
+/* consultor novo: a meta conta só a partir da data de início (chave = nome em maiúsculas, sem acento) */
+var INICIO_CONSULTOR={'VICTOR HUGO LOPES PAIVA':'2026-12-01','DANIEL GODINHO DE SOUZA':'2026-12-01','LEONARDO NEVES DOS SANTOS':'2026-12-01'};
+var aPartirDe=(c,i)=>INICIO_CONSULTOR[c]>i?INICIO_CONSULTOR[c]:i;
+/* base única de vendas (Relatório e Início): [{d,g,c,ac,tp}] */
+var vendasPortal=(m,tp,alias)=>{const nz=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/\s+/g,' ').trim(),G=g=>String(gestorNome(g||'')||'').trim(),casa=aliasTopo(alias),cont={};
+  gestorAprender(m.map(x=>x.gestor));for(const x of m){const c=nz(x.consultor),g=G(x.gestor);(cont[c]??={})[g]=(cont[c][g]||0)+1}
+  const dono=c=>cont[c]&&Object.entries(cont[c]).sort((a,b)=>b[1]-a[1])[0][0],eq=equipeAtual(m),JA=new Set(m.map(x=>String(x.candidato||'').trim()).filter(Boolean));
+  const A=m.filter(x=>x.registrado_em&&CONTA_VENDA(x)).map(x=>({d:diaBR(x.registrado_em),g:G(x.gestor),c:nz(x.consultor),ac:1,tp:0}));
+  const B=tp.filter(x=>x.mat&&x.date&&!/^\d{4}[489]/.test(x.id)&&!JA.has(String(x.id).trim())).map(x=>{const c=casa(x.nome);return{d:x.date,g:dono(c)||EQUIPE_FIXA[c],c,ac:0,tp:1}});
+  return[...A,...B].map(x=>({...x,g:eq(x.c,x.g,x.d)})).filter(x=>x.g&&!gestorFora(x.g))};
 const GESTORES_FORA=new Set(['Jhonatan Erik Ribeiro Dias']);
 const gestorFora=g=>{const n=String(gestorNome(g||'')||'').trim();return !n||GESTORES_FORA.has(n)};
  
