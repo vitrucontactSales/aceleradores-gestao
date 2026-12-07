@@ -156,7 +156,7 @@ async function carrega(){const sb=Auth.client,um=async c=>{const{data,error}=awa
  const dono=c=>cont[c]&&Object.entries(cont[c]).sort((a,b)=>b[1]-a[1])[0][0];
  const eq=equipeAtual(m);const A=m.filter(x=>x.registrado_em&&CONTA_VENDA(x)).map(x=>({d:diaBR(x.registrado_em),g:String(gestorNome(x.gestor||'')||'').trim(),c:nz(x.consultor),ac:1,tp:0}));
  const casa=aliasTopo(cfg.alias);
- const JA=new Set(m.map(x=>String(x.candidato||'').trim()).filter(Boolean)),B=tp.filter(x=>x.mat&&x.date&&!/^\d{4}[489]/.test(x.id)&&!JA.has(String(x.id).trim())).map(x=>{const c=casa(x.nome);return{d:x.date,g:dono(c),c,ac:0,tp:1}});
+ const JA=new Set(m.map(x=>String(x.candidato||'').trim()).filter(Boolean)),B=tp.filter(x=>x.mat&&x.date&&!/^\d{4}[489]/.test(x.id)&&!JA.has(String(x.id).trim())).map(x=>{const c=casa(x.nome);return{d:x.date,g:dono(c)||self.EQUIPE_FIXA?.[c],c,ac:0,tp:1}});
  D=junta([...A,...B].map(x=>({...x,g:eq(x.c,x.g,x.d)})).filter(x=>x.g&&!gestorFora(x.g)));const mx=k=>D.reduce((s,x)=>x[k]&&x.d>s&&x.d<=hojeIso()?x.d:s,'');MAX={ac:mx('ac'),tp:mx('tp')};inicia()}
 function demo(){P=[{rot:'54.2026',ini:'2026-08-18',fim:'2026-10-26'},{rot:'51.2027',ini:'2026-10-27',fim:'2027-03-22'}];FER=new Set(['2026-11-02','2026-11-20']);let s=7;const rnd=()=>(s=s*16807%2147483647)/2147483647;
  const f=Array.from({length:18},()=>.4+rnd()*1.5);for(const d of dias('2026-08-18',hojeIso()))f.forEach((w,k)=>D.push({d,g:'Gestor '+'ABC'[k%3],c:'Consultor '+String(k+1).padStart(2,'0'),ac:Math.round(rnd()*w),tp:Math.round(rnd()*w*1.2)}));MAX={ac:hojeIso(),tp:add(hojeIso(),-5)};inicia()}
