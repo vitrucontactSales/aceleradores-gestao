@@ -8,7 +8,7 @@
 <li>Conferir de trás para frente: causa → <b>portanto</b> → efeito.</li>
 <li>Toda causa raiz tem ação, responsável e prazo.</li>
 <li>Só concluir depois de verificar se o problema deixou de ocorrer.</li></ol><p class="mut">Fluxo: Enviada → Aprovada → Concluída (com a verificação); ou o avaliador edita, critica e reencaminha (Reencaminhada) ou pede para refazer (Devolvida), e o autor ajusta e reenvia. Cada gestor e cada analista preenche a própria análise; analistas avaliam as dos gestores e o administrador avalia todas.</p></div>
-<div class="card" id="cForm"><h1 id="ttl">Nova análise</h1><div id="msg" role="status"></div><form id="f"><fieldset id="fs" style="border:0;padding:0;margin:0">
+<div class="card" id="cForm"><h1 id="ttl">Nova análise</h1><div id="msg" role="status"></div><form id="f"><div class="row"><div><label for="quemG">Quem está fazendo</label><select id="quemG"><option value="gestor">Gestor</option><option value="analista">Analista</option></select></div><div><label for="quemN">Nome</label><select id="quemN"></select></div></div><fieldset id="fs" style="border:0;padding:0;margin:0">
 <div class="row"><div><label for="data">Data</label><input id="data" type="date" required></div><div><label for="indicador">Indicador afetado</label><input id="indicador" maxlength="120" placeholder="ex.: matrículas por dia útil" required></div></div>
 <div class="row"><div><label for="meta">Meta</label><input id="meta" maxlength="60" required></div><div><label for="realizado">Realizado</label><input id="realizado" maxlength="60" required></div></div>
 <label for="problema">Problema (fato)</label><textarea id="problema" rows="2" maxlength="1000" required></textarea>
@@ -25,7 +25,7 @@
 <script src="auth.js"></script><script src="common.js"></script><script>
 const $=i=>document.getElementById(i),F=['data','indicador','meta','realizado','problema','causa_raiz','acao','responsavel','prazo','verificacao'];
 const h=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),m=(t,c)=>$('msg').innerHTML=t?`<div class="msg ${c}">${h(t)}</div>`:'',br=d=>d.split('-').reverse().join('/');
-let sb,cur=null,L=[],u,adm=false,an=false,av=false; // a tela só organiza; quem garante as permissões é o banco (RLS + trigger)
+let sb,cur=null,L=[],P=[],u,adm=false,an=false,av=false; // a tela só organiza; quem garante as permissões é o banco (RLS + trigger)
 const grupo=r=>r.autor_cargo==='analista'?'analista':'gestor',minha=r=>r?r.autor===u.id:!adm,avalia=r=>!!r&&!minha(r)&&(adm||an&&grupo(r)==='gestor');
 const PH=['Por que ficou abaixo da meta?','Por que isso aconteceu?','Por que isso aconteceu?'],CAMPOS=[['q','Pergunta','pergunta'],['r','Resposta possível','resposta'],['c','Como comprovar','comprovar'],['i','Impacto','impacto']];
 const campo=v=>{v=typeof v==='string'?{resposta:v}:(v||{});const n=$('pq').children.length+1;if(n>7)return;const rq=n<4?'required':'';
@@ -36,14 +36,19 @@ const orig=o=>{const dd=o.detalhes||(o.porques||[]).map(x=>({resposta:x}));retur
 const EX={indicador:'Matrículas por semana',meta:'18',realizado:'10',problema:'Na semana de 03 a 08/12 o consultor fez 10 matrículas contra a meta de 18 (3 por dia × 6 dias úteis).',causa_raiz:'Equipe sem rotina definida de retorno aos candidatos.',acao:'Reservar 1 h por dia na agenda para retornos e acompanhar no painel.',responsavel:'Gestor da equipe',prazo:'2026-12-15'},EXP=[['Por que ficou abaixo da meta?','Converteu poucos atendimentos','Vendas ÷ conversas','Faltaram 8 matrículas (56% da meta feita)'],['Por que converteu pouco?','Conversas pararam após a proposta','Amostra de conversas','Propostas ficam sem fechamento'],['Por que pararam?','Não houve retorno ao candidato','Histórico de contatos','Candidato esfria ou procura concorrente'],['Por que não houve retorno?','Sem horário reservado para retornos','Agenda do consultor','Oportunidades abertas sem contato'],['Por que não há horário?','Equipe sem rotina definida de retorno (causa raiz)','Regra atual da equipe','A perda se repete toda semana']];
 // nome salvo que não está mais na lista (ou texto antigo) continua aparecendo
 const poe=(k,v)=>{const e=$(k);if(k==='responsavel'&&v&&![...e.options].some(o=>o.value===v))e.add(new Option(v,v));e.value=v};
-async function pessoas(){const a=await sb.rpc('portal_porques_pessoas');if(a.error)return m(a.error.message,'er');const g={};
- a.data.forEach(p=>(g[p.grupo]||(g[p.grupo]=$('responsavel').appendChild(Object.assign(document.createElement('optgroup'),{label:p.grupo})))).append(new Option(p.nome,p.nome)))}
+async function pessoas(){const a=await sb.rpc('portal_porques_pessoas');if(a.error)return m(a.error.message,'er');const g={};P=a.data;
+ P.forEach(p=>(g[p.grupo]||(g[p.grupo]=$('responsavel').appendChild(Object.assign(document.createElement('optgroup'),{label:p.grupo})))).append(new Option(p.nome,p.nome)))}
+// identificação: vem do login e fica travada; só o admin, na visualização, navega pelas listas
+const quem=(g,n)=>{$('quemG').value=g;const N=P.filter(p=>p.grupo===(g==='analista'?'Analistas':'Gestores')).map(p=>p.nome);if(n&&!N.includes(n))N.push(n);
+ $('quemN').replaceChildren(new Option('Selecione…',''),...N.map(x=>new Option(x,x)));$('quemN').value=n||''};
+$('quemG').onchange=e=>quem(e.target.value);
 function exemplo(){$('pq').innerHTML='';EXP.forEach(e=>campo({pergunta:e[0],resposta:e[1],comprovar:e[2],impacto:e[3]}));$('data').valueAsDate=new Date();for(const k in EX)poe(k,EX[k])}
 function carrega(r){cur=r||null;av=avalia(r);$('f').reset();$('pq').innerHTML='';(r?(r.detalhes||r.porques):['','','','','']).forEach((d,i)=>campo({...(typeof d==='string'?{resposta:d}:d),comentario:r&&(r.comentarios||[])[i]||''}));while($('pq').children.length<3)campo();
  if(r)F.forEach(k=>poe(k,r[k]??''));else $('data').valueAsDate=new Date();
  const s=r&&r.status,meu=minha(r),edita=meu&&(!r||s==='Devolvida'||s==='Reencaminhada'),conclui=meu&&s==='Aprovada',aedita=av&&(s==='Enviada'||s==='Reencaminhada'),rev=av&&['Enviada','Reencaminhada','Aprovada'].includes(s);
  $('cForm').hidden=false;$('ttl').textContent=r?`${meu?'':r.autor_nome+' ('+grupo(r)+') — '}${r.status}`:adm?'Formulário (visualização com exemplo fictício)':'Nova análise';
  if(adm&&!r)exemplo();
+ quem(r?grupo(r):an?'analista':'gestor',r?r.autor_nome:adm?'':u.nome);$('quemG').disabled=$('quemN').disabled=!(adm&&!r);
  [...$('fs').elements].forEach(e=>e.disabled=e.id==='verificacao'?!conclui:/^p\dx$/.test(e.id)?!aedita:!(edita||aedita));
  $('orig').hidden=!(r&&r.versao_gestor);if(r&&r.versao_gestor)$('orig').innerHTML=orig(r.versao_gestor);
  $('boxRet').hidden=!(av||r&&r.retorno);$('retorno').readOnly=!av;$('retorno').value=r&&r.retorno||'';
