@@ -37,7 +37,7 @@ if(k==='acel'){const rw=(await pg('portal_matriculas?select=registrado_em,gestor
 else{const casa=aliasTopo((await(await fetch(SB+'portal_painel_dados?chave=eq.config&select=valor',{headers:H})).json())[0].valor.alias),tp=(await(await fetch(SB+'portal_painel_dados?chave=eq.topo&select=valor',{headers:H})).json())[0].valor.rows,cn={},gm={};
 (await pg('portal_matriculas?select=consultor,gestor&order=id&excluido_em=is.null&tipo_curso=ilike.Gradua*')).forEach(x=>{const c=nz(x.consultor),g=gn(x.gestor);(cn[c]??={})[g]=(cn[c][g]||0)+1});
 for(const c in cn)gm[c]=Object.entries(cn[c]).sort((a,b)=>b[1]-a[1])[0][0];
-ds=tp.filter(x=>x.mat&&!/^\d{4}[489]/.test(x.id)&&x.date>=PA[0].ini&&x.date<=PA[PA.length-1].fim).map(x=>[x.date,gm[casa(x.nome)]||'Sem gestor'])}
+ds=tp.filter(x=>x.mat&&!/^\d{4}[489]/.test(x.id)&&x.date>=PA[0].ini&&x.date<=PA[PA.length-1].fim).map(x=>[x.date,gm[casa(x.nome)]||self.EQUIPE_FIXA?.[casa(x.nome)]||'Sem gestor'])}
 return DS[k]=ds.filter(([d,g])=>g!=='Sem gestor'&&!GESTORES_FORA.has(g))} // sem gestor e Jhonatan fora
 const cum=c=>{let a=0;return c.map(v=>a+=v)};
 PA.forEach((p,i)=>{p.atual=hoje>=p.ini&&hoje<=p.fim;p.len=p.atual?idx(p.ini,hoje)+1:p.dias;p.u=cum(Array.from({length:p.len},(_,k)=>{const d=new Date(U(p.ini)+k*864e5);return d.getUTCDay()===0||fer.has(d.toISOString().slice(0,10))?0:1}));p.col=p.atual?AZ:COR[i%COR.length]});
