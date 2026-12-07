@@ -11,7 +11,7 @@
 </div>
 <p class="mut" style="font-size:.8rem;margin:10px 0 0">Como ler: passe o mouse (ou o dedo) no gráfico para ver o valor de cada linha naquele dia. Linha mais alta = mais matrículas acumuladas no mesmo dia do processo. No gráfico por gestor, a coluna "vs anteriores" compara o gestor com a média dele nos processos anteriores, no mesmo dia e por dia útil.</p></div>
 </section></main>
-<script src="auth.js"></script><script src="common.js"></script><script>
+<script src="auth.js"></script><script src="common.js?v=2"></script><script>
 Auth.ready.then(()=>{const u=Auth.require();topo(u,'index.html');document.getElementById('ola').textContent='Olá, '+u.nome.split(' ')[0];
 const C={formulario:['Registrar matrícula','Formulário de registro com validação do número do candidato.','formulario.html'],dash:['Dashboard','Visão consolidada por gestor e consultor.','dashboard.html'],trat:['Aprovações','Aprovar ou reprovar matrículas; CPF do aluno e matrícula.','tratativas.html'],painel:['Painel de Vendas','Acelerador + Topo, metas e ciclos.','painel.html'],adm:[u.perfil==='gestor'?'Consultores':'Usuários',u.perfil==='gestor'?'Cadastrar e excluir consultores.':'Cadastrar, aprovar e excluir usuários.','admin.html'],porques:['5 Porquês','Análise de causa raiz: envio, retorno e conclusão.','porques.html'],rel:['Relatório de Vendas','Processo, mês e semana; exporta Excel e PowerPoint.','relatorio.html']};
 const v={consultor:['formulario'],gestor:['formulario','dash','painel','rel','trat','adm','porques'],admin:['formulario','dash','painel','rel','trat','adm','porques']}[u.perfil].filter(k=>!(k==='porques'&&u.cargo==='gerente')).filter(k=>!u.ro||k==='dash'||k==='painel'||k==='trat');
@@ -34,10 +34,10 @@ const pg=async u=>{let o=[],f=0;for(;;){const r=await fetch(SB+u,{headers:{...H,
 const DS={};
 async function dados(k){if(DS[k])return DS[k];if(k==='soma')return DS[k]=(await dados('acel')).concat(await dados('topo'));let ds;
 if(k==='acel'){const rw=(await pg('portal_matriculas?select=registrado_em,gestor&order=id&excluido_em=is.null&tipo_curso=ilike.Gradua*&registrado_em=gte.'+PA[0].ini+'T03:00:00Z'));if(typeof gestorAprender==='function')gestorAprender(rw.map(x=>x.gestor));ds=rw.map(x=>[diaBR(x.registrado_em),gn(x.gestor)]).filter(([d])=>d<=PA[PA.length-1].fim);}
-else{const tp=(await(await fetch(SB+'portal_painel_dados?chave=eq.topo&select=valor',{headers:H})).json())[0].valor.rows,cn={},gm={};
+else{const casa=aliasTopo((await(await fetch(SB+'portal_painel_dados?chave=eq.config&select=valor',{headers:H})).json())[0].valor.alias),tp=(await(await fetch(SB+'portal_painel_dados?chave=eq.topo&select=valor',{headers:H})).json())[0].valor.rows,cn={},gm={};
 (await pg('portal_matriculas?select=consultor,gestor&order=id&excluido_em=is.null&tipo_curso=ilike.Gradua*')).forEach(x=>{const c=nz(x.consultor),g=gn(x.gestor);(cn[c]??={})[g]=(cn[c][g]||0)+1});
 for(const c in cn)gm[c]=Object.entries(cn[c]).sort((a,b)=>b[1]-a[1])[0][0];
-ds=tp.filter(x=>x.mat&&!/^\d{4}[489]/.test(x.id)&&x.date>=PA[0].ini&&x.date<=PA[PA.length-1].fim).map(x=>[x.date,gm[nz(x.nome)]||'Sem gestor'])}
+ds=tp.filter(x=>x.mat&&!/^\d{4}[489]/.test(x.id)&&x.date>=PA[0].ini&&x.date<=PA[PA.length-1].fim).map(x=>[x.date,gm[casa(x.nome)]||'Sem gestor'])}
 return DS[k]=ds.filter(([d,g])=>g!=='Sem gestor'&&!GESTORES_FORA.has(g))} // sem gestor e Jhonatan fora
 const cum=c=>{let a=0;return c.map(v=>a+=v)};
 PA.forEach((p,i)=>{p.atual=hoje>=p.ini&&hoje<=p.fim;p.len=p.atual?idx(p.ini,hoje)+1:p.dias;p.u=cum(Array.from({length:p.len},(_,k)=>{const d=new Date(U(p.ini)+k*864e5);return d.getUTCDay()===0||fer.has(d.toISOString().slice(0,10))?0:1}));p.col=p.atual?AZ:COR[i%COR.length]});
