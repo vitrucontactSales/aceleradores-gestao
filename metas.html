@@ -1,0 +1,148 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Metas — Portal Aceleradores</title><link rel="stylesheet" href="common.css">
+<style>
+.tabs button{flex:0;background:#fff;color:var(--ink);border-color:#cfd5df}.tabs button:hover{background:#f6f7fa}.tabs button.on{background:var(--ac);color:#fff}
+.sub{color:var(--mut);margin:0 0 12px}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px}
+.card{padding:12px;margin:0;border-top:3px solid var(--navy)}.card small{color:var(--mut);text-transform:uppercase;font-size:.7rem}.card b{display:block;font-size:1.5rem}
+.box{background:var(--surf);border:1px solid var(--line);border-radius:var(--r);padding:12px;margin-bottom:12px;overflow-x:auto}
+th,td{padding:7px 8px;text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}tr.tot td{font-weight:700;border-top:2px solid var(--navy)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}.er{color:var(--er)}.ok{color:var(--ok)}
+</style></head><body>
+<main><div id="aviso" role="status"></div><div id="main"></div></main>
+<script src="auth.js"></script><script src="common.js"></script>
+<script>
+const FERIADOS='2026-11-02, 2026-11-20, 2026-12-25, 2027-01-01';
+const vazio=()=>({processo:'51.2027',inicio:'2026-10-27',fim:'2027-03-23',feriados:FERIADOS,porDia:3,metaTotal:0,hcTerceira:0,diaTerceira:3,
+  inicioNovos:'2026-12-01',dataReal:'2026-12-04',ck1:'2026-12-21',ck2:'2027-01-29',equipes:[]});
+/* cálculo */
+function diasUteis(ini,fim,feriados){
+  const out=[],f=new Set(String(feriados).split(/[,;\s]+/));
+  for(let t=Date.parse(ini),e=Date.parse(fim);t<=e;t+=864e5){
+    const d=new Date(t),iso=d.toISOString().slice(0,10);
+    if(d.getUTCDay()%6&&!f.has(iso))out.push(iso);
+  }
+  return out;
+}
+function calcula(c){
+  const dias=diasUteis(c.inicio,c.fim,c.feriados),n=dias.length,porHC=n*c.porDia;
+  const nNovos=dias.filter(d=>d>=c.inicioNovos).length;
+  const ate=x=>dias.filter(d=>d<=x).length;
+  const linhas=c.equipes.map(e=>{
+    const antigos=e.hc-e.novos,desconto=(n-nNovos)*c.porDia;
+    const ck=[[.3,c.ck1],[.6,c.ck2],[1,c.fim]].map(([p,data])=>{
+      const cheio=Math.ceil(porHC*p-1e-9),meta=antigos*cheio+e.novos*Math.max(0,cheio-desconto);
+      const rest=dias.filter(d=>d>c.dataReal&&d<=data).length,falta=Math.max(0,meta-e.vendas);
+      return {meta,falta,hcDia:rest&&e.hc?falta/rest/e.hc:null};
+    });
+    const esperado=c.porDia*(antigos*ate(c.dataReal)+e.novos*dias.filter(d=>d>=c.inicioNovos&&d<=c.dataReal).length);
+    return {...e,meta:ck[2].meta,ck,esperado};
+  });
+  const interna=linhas.reduce((s,l)=>s+l.meta,0),terceira=c.hcTerceira*c.diaTerceira*n;
+  const meses={};
+  dias.forEach(d=>{
+    const m=meses[d.slice(0,7)]??={dias:0,interna:0,terceira:0};
+    m.dias++;
+    m.terceira+=c.hcTerceira*c.diaTerceira;
+    m.interna+=c.porDia*c.equipes.reduce((s,e)=>s+e.hc-(d<c.inicioNovos?e.novos:0),0);
+  });
+  return {dias,n,porHC,linhas,interna,terceira,meses,hc:c.equipes.reduce((s,e)=>s+e.hc,0),saldo:c.metaTotal-interna-terceira};
+}
+
+/* interface */
+if(typeof document!=='undefined'){
+const $=s=>document.querySelector(s);
+const fmt=(v,d=0)=>v==null?'—':v.toLocaleString('pt-BR',{maximumFractionDigits:d});
+const u=Auth.require(['admin','gestor']),edita=u.cargo==='admin';
+topo(u,'metas.html');
+const guardado={};
+const cfg=k=>guardado[k]??=vazio();
+const aviso=(t,c='er')=>$('#aviso').innerHTML=t?`<div class="msg ${c}">${esc(t)}</div>`:'';
+async function salva(){
+  if(!edita)return;
+  const {error}=await Auth.client.from('portal_metas').upsert({chave:atual,dados:cfg(atual)});
+  aviso(error?'Não salvou: '+error.message:'Configuração salva.',error?'er':'ok');
+}
+const atual=sistemaAtual(),[bandeira,modalidade]=atual.split('|');
+let aba='res';
+
+const tabela=(cab,linhas,total)=>`<table><thead><tr>${cab.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${
+  linhas.map(l=>`<tr>${l.map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')}${
+  total?`<tr class="tot">${total.map(v=>`<td>${v}</td>`).join('')}</tr>`:''}</tbody></table>`;
+const card=(t,v,cls='')=>`<div class="card"><small>${t}</small><b class="${cls}">${v}</b></div>`;
+const soma=(a,f)=>a.reduce((s,x)=>s+f(x),0);
+const nomeMes=m=>new Date(m+'-15').toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+
+function terceira(){
+  const linhas=SISTEMAS[bandeira].filter(m=>m!=='Terceira').map(m=>{
+    const c=cfg(bandeira+'|'+m),r=calcula(c);
+    return {nome:m,hc:c.hcTerceira,dia:c.hcTerceira*c.diaTerceira,n:r.n,meta:r.terceira};
+  });
+  return `<h1>${bandeira} · Terceira</h1><p class="sub">HC da Terceira × meta por dia × dias úteis. O HC é informado na Configuração de cada modalidade.</p><div class="box">${
+    tabela(['Modalidade','HC','Por dia','Por semana','Dias úteis','Processo'],
+      linhas.map(l=>[l.nome,fmt(l.hc),fmt(l.dia),fmt(l.dia*5),l.n,fmt(l.meta)]),
+      ['Total',fmt(soma(linhas,l=>l.hc)),fmt(soma(linhas,l=>l.dia)),fmt(soma(linhas,l=>l.dia)*5),'',fmt(soma(linhas,l=>l.meta))])}</div>`;
+}
+
+function resultados(c){
+  const r=calcula(c),L=r.linhas,vendas=soma(L,l=>l.vendas),porDia=r.hc*c.porDia+c.hcTerceira*c.diaTerceira;
+  if(!r.n)return '<div class="box er">Período sem dias úteis. Revise as datas na Configuração.</div>';
+  return `<div class="cards">${card('Meta total do processo',fmt(c.metaTotal))}${card('Meta interna',fmt(r.interna))}${card('Meta Terceira',fmt(r.terceira))}${
+    card(r.saldo>0?'Sem cobertura (total − capacidade)':'Folga sobre a meta total',fmt(Math.abs(r.saldo)),r.saldo>0?'er':'ok')}</div>
+  <div class="cards">${card('Dias úteis',r.n)}${card('Por consultor / dia',fmt(c.porDia,1))}${card('Por consultor / semana',fmt(c.porDia*5,1))}${
+    card('Por consultor / processo',fmt(r.porHC))}${card('Operação / dia',fmt(porDia))}${card('Necessário / dia p/ meta total',fmt(c.metaTotal/r.n,1))}</div>
+  <div class="box"><h3>Meta por mês</h3>${tabela(['Mês','Dias úteis','Interna','Terceira','Capacidade','Meta total rateada'],
+    Object.entries(r.meses).map(([m,v])=>[nomeMes(m),v.dias,fmt(v.interna),fmt(v.terceira),fmt(v.interna+v.terceira),fmt(c.metaTotal*v.dias/r.n)]),
+    ['Processo',r.n,fmt(r.interna),fmt(r.terceira),fmt(r.interna+r.terceira),fmt(c.metaTotal)])}</div>
+  <div class="box"><h3>Por supervisor (realizado até ${esc(c.dataReal.split('-').reverse().join('/'))}, sem Terceira)</h3>${L.length?tabela(
+    ['Supervisor','HC','Meta','Vendas','Esperado','% esperado','Falta 30%','HC/dia','Falta 60%','HC/dia','Falta 100%','HC/dia'],
+    L.map(l=>[esc(l.nome),l.hc,fmt(l.meta),fmt(l.vendas),fmt(l.esperado),l.esperado?fmt(l.vendas/l.esperado*100,1)+'%':'—',...l.ck.flatMap(k=>[fmt(k.falta),fmt(k.hcDia,1)])]),
+    ['Total',r.hc,fmt(r.interna),fmt(vendas),fmt(soma(L,l=>l.esperado)),soma(L,l=>l.esperado)?fmt(vendas/soma(L,l=>l.esperado)*100,1)+'%':'—',
+      ...[0,1,2].flatMap(i=>[fmt(soma(L,l=>l.ck[i].falta)),''])]):'Sem equipes cadastradas. Adicione em Configuração.'}</div>`;
+}
+
+const campo=(rot,k,tipo,c)=>`<div><label for="${k}">${rot}</label><input id="${k}" data-c="${k}" type="${tipo}" ${tipo==='number'?'min="0" step="any"':''} value="${esc(c[k])}"></div>`;
+function config(c){
+  return `<div class="box"><h3>Processo</h3><div class="grid">${campo('Processo','processo','text',c)}${campo('Início','inicio','date',c)}${campo('Fim','fim','date',c)}
+    ${campo('Fim do ciclo 1 (30%)','ck1','date',c)}${campo('Fim do ciclo 2 (60%)','ck2','date',c)}</div>
+    <label for="feriados">Feriados (AAAA-MM-DD, separados por vírgula)</label><textarea id="feriados" data-c="feriados">${esc(c.feriados)}</textarea></div>
+  <div class="box"><h3>Metas</h3><div class="grid">${campo('Meta total do processo','metaTotal','number',c)}${campo('Meta por consultor / dia','porDia','number',c)}
+    ${campo('HC da Terceira','hcTerceira','number',c)}${campo('Terceira: meta por consultor / dia','diaTerceira','number',c)}
+    ${campo('Início dos HC novos','inicioNovos','date',c)}${campo('Data do realizado','dataReal','date',c)}</div></div>
+  <div class="box"><h3>Equipes</h3><table><thead><tr><th>Supervisor</th><th>HC total</th><th>Dos quais novos</th><th>Vendas</th><th></th></tr></thead><tbody>${
+    c.equipes.map((e,i)=>`<tr>${['nome','hc','novos','vendas'].map(k=>`<td><input aria-label="${k}" data-e="${i}" data-c="${k}" type="${k==='nome'?'text':'number'}" min="0" value="${esc(e[k])}"></td>`).join('')}<td><button data-del="${i}">Excluir</button></td></tr>`).join('')}</tbody></table>
+    <p><button id="add">+ Equipe</button></p></div>`;
+}
+
+function render(){
+  if(modalidade==='Terceira'){$('#main').innerHTML=terceira();return}
+  const c=cfg(atual);
+  $('#main').innerHTML=`<h1>${bandeira} · ${modalidade}</h1><p class="sub">Processo ${esc(c.processo)}</p>
+    <div class="tabs"><button data-aba="res" class="${aba==='res'?'on':''}">Resultados</button>${edita?`<button data-aba="cfg" class="${aba==='cfg'?'on':''}">Configuração</button>`:''}</div>${
+    aba==='res'?resultados(c):config(c)}`;
+}
+
+$('#main').addEventListener('click',ev=>{
+  const b=ev.target.closest('button');
+  if(!b)return;
+  if(b.dataset.aba)aba=b.dataset.aba;
+  else if(b.dataset.del){cfg(atual).equipes.splice(+b.dataset.del,1);salva()}
+  else if(b.id==='add')cfg(atual).equipes.push({nome:'',hc:0,novos:0,vendas:0});
+  else return;
+  render();
+});
+document.addEventListener('change',ev=>{
+  const {c:k,e:i}=ev.target.dataset;
+  if(!k)return;
+  const alvo=i===undefined?cfg(atual):cfg(atual).equipes[i];
+  alvo[k]=ev.target.type==='number'?Math.max(0,+ev.target.value||0):ev.target.value.trim();
+  if(i!==undefined)alvo.novos=Math.min(alvo.novos,alvo.hc);
+  salva();
+});
+Auth.ready.then(async()=>{
+  const {data,error}=await Auth.client.from('portal_metas').select('chave,dados');
+  if(error)aviso('Não foi possível ler as metas: '+error.message);
+  else data.forEach(r=>guardado[r.chave]={...vazio(),...r.dados});
+  render();
+});
+}
+</script>
+</body></html>
