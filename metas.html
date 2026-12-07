@@ -1,5 +1,6 @@
 <!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Metas — Portal Aceleradores</title><link rel="stylesheet" href="common.css">
 <style>
+td.s0{background:#f8d3d0;color:#7a160e}td.s1{background:#fbe5bd;color:#6b3d00}td.s2{background:#cfe9da;color:#0b4a2b}td.s3{background:#157347;color:#fff}.rola{overflow-x:auto}
 .tabs button{flex:0;background:#fff;color:var(--ink);border-color:#cfd5df}.tabs button:hover{background:#f6f7fa}.tabs button.on{background:var(--ac);color:#fff}
 .sub{color:var(--mut);margin:0 0 12px}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px}
 .card{padding:12px;margin:0;border-top:3px solid var(--navy)}.card small{color:var(--mut);text-transform:uppercase;font-size:.7rem}.card b{display:block;font-size:1.5rem}
@@ -8,7 +9,7 @@ th,td{padding:7px 8px;text-align:right;white-space:nowrap}th:first-child,td:firs
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}.deck{display:block;width:100%;height:max(320px,min(calc(100vh - 220px),calc((100vw - 40px)*9/16 + 56px)));border:0;margin-bottom:12px}.er{color:var(--er)}.ok{color:var(--ok)}.am{color:var(--hi)}td input{min-width:80px}
 </style></head><body>
 <main><div id="aviso" role="status"></div><div id="main"></div></main>
-<script src="auth.js"></script><script src="common.js"></script><script src="terceira.js"></script>
+<script src="auth.js"></script><script src="common.js"></script><script src="terceira.js?v=2"></script>
 <script>
 const FERIADOS='2026-11-02, 2026-11-20, 2026-12-25, 2027-01-01';
 const vazio=()=>({processo:'51.2027',inicio:'2026-10-27',fim:'2027-03-23',feriados:FERIADOS,porDia:3,metaTotal:0,hcTerceira:0,diaTerceira:3,
@@ -58,10 +59,11 @@ topo(u,'metas.html');
 const guardado={};
 const cfg=k=>guardado[k]??=vazio();
 const aviso=(t,c='er')=>$('#aviso').innerHTML=t?`<div class="msg ${c}">${esc(t)}</div>`:'';
-async function salva(){
+async function salva(chave=atual,ok='Configuração salva.'){
   if(!edita)return;
-  const {error}=await Auth.client.from('portal_metas').upsert({chave:atual,dados:cfg(atual)});
-  aviso(error?'Não salvou: '+error.message:'Configuração salva.',error?'er':'ok');
+  const {error}=await Auth.client.from('portal_metas').upsert({chave,dados:cfg(chave)});
+  aviso(error?'Não salvou: '+error.message:ok,error?'er':'ok');
+  return !error;
 }
 const atual=sistemaAtual(),[bandeira,modalidade]=atual.split('|');
 let aba='res';
@@ -87,6 +89,53 @@ function terceiraReal(c){
     ['Total',fmt(vendas),fmt(esp*L.length),pct(vendas,esp*L.length),'',''])}</div>`;
 }
 
+function semanasTerceira(c){
+  const t=c.terceiraReal;
+  if(!t.diario)return '';
+  const seg=d=>{const x=new Date(d);x.setUTCDate(x.getUTCDate()-(x.getUTCDay()+6)%7);return x.toISOString().slice(0,10)};
+  const du={},v={};
+  diasUteis(c.inicio,t.data,c.feriados).forEach(d=>du[seg(d)]=(du[seg(d)]||0)+1);
+  t.diario.forEach(([d,n,q])=>{const o=v[n]??={};o[seg(d)]=(o[seg(d)]||0)+q});
+  const S=Object.keys(du),cel=(q,dias)=>{const r=q/dias;return `<td class="s${r<1.5?0:r<2.4?1:r<3?2:3}">${fmt(q)}</td>`},n=S.reduce((a,s)=>a+du[s],0);
+  const linhas=Object.entries(v).map(([nome,o])=>({nome,o,tot:S.reduce((a,s)=>a+(o[s]||0),0)})).sort((a,b)=>b.tot-a.tot);
+  return `<div class="box rola"><h3>Semana a semana</h3><p class="sub">Cor pela média por dia útil: abaixo de 1,5 · 1,5 a 2,3 · 2,4 a 2,9 · ${fmt(c.diaTerceira,1)} ou mais. * data em que a semana começa</p><table><thead><tr><th>Consultor</th>${S.map(s=>`<th>${s.slice(8)}/${s.slice(5,7)}*</th>`).join('')}<th>Total</th><th>Média/dia</th></tr></thead><tbody>${
+    linhas.map(l=>`<tr><td>${esc(l.nome)}</td>${S.map(s=>cel(l.o[s]||0,du[s])).join('')}<td>${fmt(l.tot)}</td><td>${fmt(l.tot/n,1)}</td></tr>`).join('')}<tr class="tot"><td>Total</td>${
+    S.map(s=>`<td>${fmt(soma(linhas,l=>l.o[s]||0))}</td>`).join('')}<td>${fmt(soma(linhas,l=>l.tot))}</td><td>${fmt(soma(linhas,l=>l.tot)/n,1)}</td></tr></tbody></table></div>`;
+}
+
+function conferencia(t){
+  const k=t?.conf;
+  if(!k)return '';
+  const br=d=>d.split('-').reverse().join('/'),conta=k.linhas-k.repetida-k.interna;
+  return `<div class="box rola"><h3>Conferência: planilha × BI × OmniChat (até ${esc(br(t.data))})</h3>
+  <p class="sub">Vendas declaradas pela terceira. Saem só as duplicadas (candidato repetido na planilha ou já contado para consultor interno). BI até ${esc(br(k.biAte||''))}.</p>
+  <div class="cards">${card('Linhas na planilha',fmt(k.linhas))}${card('Repetidas (fora)',fmt(k.repetida))}${card('De consultor interno (fora)',fmt(k.interna))}${card('Contabilizadas',fmt(conta))}${card('Confirmadas no BI',fmt(k.bi),'ok')}${card('Não achadas no BI',fmt(k.nao),'er')}${card('Nº de candidato inválido',fmt(k.inval),'er')}</div>
+  ${tabela(['Consultor','Planilha','Repetidas','Interno','Contabilizadas','No BI','Não achadas','Nº inválido','OmniChat graduação'],
+    k.cons.map(x=>[esc(x.nome),x.planilha,x.repetida,x.interna,x.planilha-x.repetida-x.interna,x.bi,x.nao,x.inval,x.omni??'sem login']))}
+  <details><summary>Duplicadas para conferir (${k.dup.length})</summary>${tabela(['Data','Consultor da terceira','Candidato','Motivo','Também em'],
+    k.dup.map(([d,n,id,tipo,outro])=>[esc(br(d)),esc(n),esc(id),tipo==='repetida'?'Repetida na planilha':'Consultor interno',esc(outro)]))}</details></div>`;
+}
+
+let novo=null;
+function importar(e){
+  if(!edita||u.ro||bandeira!=='UniCesumar')return '';
+  return `<div class="box"><h3>Atualizar pela planilha da terceira</h3><p class="sub">No Google Planilhas: Arquivo → Fazer download → .xlsx. O arquivo é lido só neste computador: CPF, telefone e nome do candidato não são enviados.</p>
+  <input id="arq" type="file" accept=".xlsx" aria-label="Planilha da terceira">${novo?`<p>Prévia: <b>${fmt(soma(novo.consultores,x=>x[1]))}</b> contabilizadas (hoje no portal: ${fmt(soma(e.terceiraReal.consultores,x=>x[1]))}). Nada foi gravado ainda.</p><button id="grava">Gravar no portal</button> <button id="descarta" class="sec">Descartar</button>${conferencia(novo)}`:''}</div>`;
+}
+
+const lib=()=>window.XLSX?Promise.resolve():new Promise((ok,er)=>{const s=document.createElement('script');s.src='https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';s.onload=ok;s.onerror=()=>er(new Error('Não foi possível carregar o leitor de Excel.'));document.head.appendChild(s)});
+async function confere(arquivo){
+  if(!/\.xlsx$/i.test(arquivo.name)||arquivo.size>15e6)throw new Error('Envie um arquivo .xlsx de até 15 MB.');
+  await lib();
+  const wb=XLSX.read(await arquivo.arrayBuffer()),abas=Object.fromEntries(wb.SheetNames.map(n=>[n,XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:''})]));
+  const sb=Auth.client,um=async c=>{const{data,error}=await sb.from('portal_painel_dados').select('valor').eq('chave',c).maybeSingle();if(error)throw error;return data?.valor};
+  const m=[];
+  for(let o=0;;o+=1000){const{data,error}=await sb.from('portal_matriculas').select('consultor,gestor,candidato').is('excluido_em',null).ilike('tipo_curso','Gradua%').order('id').range(o,o+999);if(error)throw error;m.push(...data);if(data.length<1000)break}
+  const [cf,tp,om]=await Promise.all(['config','topo','omni'].map(um)),casa=aliasTopo(cf?.alias);
+  if(!tp?.rows?.length||!m.length)throw new Error('Sem BI ou Acelerador para conferir. Atualize a Base de dados.');
+  return conferirTerceira(lerTerceira(abas),m,tp.rows.map(r=>({...r,nome:casa(r.nome)})),om?.linhas||[],cfg(bandeira+'|EAD'));
+}
+
 function terceira(){
   const linhas=SISTEMAS[bandeira].filter(m=>m!=='Terceira').map(m=>{
     const c=cfg(bandeira+'|'+m),r=calcula(c);
@@ -94,7 +143,7 @@ function terceira(){
   });
   const e=cfg(bandeira+'|EAD');
   if(e.terceiraReal)return `<h1>${bandeira} · Terceira</h1><p class="sub">Processo ${esc(e.processo)}</p>
-    <iframe class="deck" src="apresentacao.html?embed=1&k=${encodeURIComponent(atual)}" title="Apresentação da Terceira" allow="fullscreen"></iframe>${terceiraReal(e)}
+    <iframe class="deck" src="apresentacao.html?embed=1&k=${encodeURIComponent(atual)}" title="Apresentação da Terceira" allow="fullscreen"></iframe>${importar(e)}${terceiraReal(e)}${semanasTerceira(e)}${conferencia(e.terceiraReal)}
     <div class="box"><h3>Meta por mês</h3>${tabela(['Mês','Dias úteis','Meta'],Object.entries(terceiraCalc(e).meses).map(([m,v])=>[nomeMes(m),v.dias,fmt(v.meta)]))}</div>`;
   return `<h1>${bandeira} · Terceira</h1><p class="sub">HC da Terceira × meta por dia × dias úteis. O HC é informado na Configuração de cada modalidade.</p><div class="box">${
     tabela(['Modalidade','HC','Por dia','Por semana','Dias úteis','Processo'],
@@ -162,10 +211,23 @@ function render(){
     aba==='res'?(c.slides?`<iframe class="deck" src="apresentacao.html?embed=1&k=${encodeURIComponent(atual)}" title="Apresentação das metas" allow="fullscreen"></iframe>`:'')+resultados(c):aba==='cap'?capacity(c):config(c)}`;
 }
 
-$('#main').addEventListener('click',ev=>{
+$('#main').addEventListener('change',async ev=>{
+  if(ev.target.id!=='arq'||!ev.target.files[0])return;
+  aviso('Conferindo...','ok');
+  try{novo=await confere(ev.target.files[0]);aviso('')}catch(e){novo=null;aviso(e.message)}
+  render();
+});
+$('#main').addEventListener('click',async ev=>{
   const b=ev.target.closest('button');
   if(!b)return;
-  if(b.dataset.aba)aba=b.dataset.aba;
+  if(b.id==='grava'&&novo){
+    b.disabled=true;
+    const k=bandeira+'|EAD',antes=cfg(k).terceiraReal;
+    cfg(k).terceiraReal={...novo,atualizado:brD(hojeIso())};
+    if(await salva(k,'Terceira atualizada no portal.'))novo=null;else cfg(k).terceiraReal=antes;
+  }
+  else if(b.id==='descarta')novo=null;
+  else if(b.dataset.aba)aba=b.dataset.aba;
   else if(b.dataset.del){cfg(atual).equipes.splice(+b.dataset.del,1);salva()}
   else if(b.id==='add')cfg(atual).equipes.push({nome:'',hc:0,novos:0,vendas:0});
   else return;
