@@ -1191,6 +1191,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       const { data, error } = await SB.from('portal_matriculas').select('consultor,registrado_em,gestor,candidato,data_pagamento').is('excluido_em', null).ilike('tipo_curso', 'Gradua%').order('id').range(from, from + PAGE - 1);
       if (error) throw error; all = all.concat(data); if (data.length < PAGE) break; from += PAGE;
     }
+    await Auth.ready; // equipes da página Usuários
     gestorAprender(all.map(d => d.gestor));
     const r = Core.parseAceleradorObjs(all.filter(CONTA_VENDA).map((eq=>d => ({ 'CONSULTOR(A)': d.consultor, 'REGISTRADO EM': d.registrado_em, 'GESTOR': eq(d.consultor, gestorNome(d.gestor), diaBR(d.registrado_em)), 'CANDIDATO': d.candidato }))(equipeAtual(all))));
     S.acel = r.rows; status('stAcel', `✓ ${r.rows.length.toLocaleString('pt-BR')} registros · banco (Supabase)` + (r.bad ? ` (${r.bad} ignorados)` : ''), true);
