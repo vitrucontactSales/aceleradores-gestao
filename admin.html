@@ -10,7 +10,7 @@
 <div><button type="submit">Cadastrar</button></div></form></div>
 <div class="card" id="cPend"><h1>Cadastros pendentes</h1><div id="pend"></div></div>
 </section>
-<section data-sec="eqp" hidden><div class="card"><h1>Equipes</h1><label for="fEq">Equipe</label><select id="fEq" class="filtro"></select><p id="eqRes" class="mut"></p><div id="eq" class="rola"></div></div></section>
+<section data-sec="eqp" hidden><div class="card"><h1>Equipes</h1><label for="fEq">Equipe</label><select id="fEq" class="filtro"></select> <button id="xls" type="button">Exportar Excel</button><p id="eqRes" class="mut"></p><div id="eq" class="rola"></div></div></section>
 <section data-sec="usr" hidden><div class="card"><h1 id="tTodos">Todos os usuários</h1><div id="todos" class="rola"></div></div></section>
 <section data-sec="cnv" hidden><div class="card" id="cConv" hidden><h1>Convites de acesso</h1>
 <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end"><div><label for="cvB">Plataforma</label><select id="cvB"><option>UNICESUMAR-EAD</option><option>UNICESUMAR-PRESENCIAL</option><option>UNIASSELVI</option></select></div><div id="cvInfo" class="mut"></div></div>
@@ -33,11 +33,12 @@ async function draw(){let us;try{us=await Auth.listUsers()}catch(x){return m(x.m
  $('todos').innerHTML=GRP.map(([pf,t])=>{const g=l.filter(u=>u.perfil===pf);return g.length?`<h2 style="margin:18px 0 6px">${t} (${g.length})</h2><table><tr><th>Nome</th><th>E-mail</th>${pf==='consultor'?'<th>Gestor</th>':''}<th>Perfil</th><th>Status</th><th></th></tr>${g.map(row).join('')}</table>`:''}).join('')||'<span class="mut">Nenhum usuário.</span>';
  await drawEq(us);if(ADM)await drawConv(us)}
 let US=[],STA={},semTab=false;
-const SIT={ativo:'Ativo (trabalhando)',folga:'Folga (campanha)',atestado:'Atestado',ferias:'Férias'},brd=d=>d.split('-').reverse().join('/');
-async function drawEq(us){US=us;const r=await Auth.client.from('portal_consultor_status').select('email,status,inicio,fim');
+const SIT={ativo:'Ativo (trabalhando)',folga:'Folga (campanha)',atestado:'Atestado',ferias:'Férias',falta:'Falta'},brd=d=>d.split('-').reverse().join('/');
+async function drawEq(us){US=us;const r=await Auth.client.from('portal_consultor_status').select('*');
  semTab=!!r.error;STA=Object.fromEntries((r.data||[]).map(x=>[x.email,x]));pintaEq()}
 /* situação que vale hoje: período encerrado volta a ativo */
 const hojeSt=e=>{const x=STA[e];return x&&x.status!=='ativo'&&x.inicio<=hojeIso()&&x.fim>=hojeIso()?x.status:'ativo'};
+let VIS=[],GES=e=>e;
 function pintaEq(){const alto=me.cargo!=='gestor'&&me.cargo!=='supervisor',vis=MB.filter(b=>alto||b.perfil==='consultor'&&(!b.gestor_email||b.gestor_email===me.email)),
  lid=alto?US.filter(u=>['gestor','supervisor'].includes(u.perfil)&&u.status==='ativo'):[{email:me.email,nome:me.nome}],
  nome=e=>(US.find(u=>u.email===e)||{}).nome||e,gs=[...new Set([...lid.map(g=>g.email),...vis.map(b=>b.gestor_email).filter(Boolean)])];
@@ -45,18 +46,42 @@ function pintaEq(){const alto=me.cargo!=='gestor'&&me.cargo!=='supervisor',vis=M
  f.innerHTML=[['*','Todas as equipes'],...gs.map(g=>[g,nome(g)]),['-','Sem equipe'],['x','Saíram da equipe']].map(([k,t])=>`<option value="${esc(k)}">${esc(t)} (${vis.filter(b=>doFiltro(b,k)).length})</option>`).join('');
  f.value=v;if(!f.value)f.value='*';
  const L=vis.filter(b=>doFiltro(b,f.value)),n=k=>L.filter(b=>hojeSt(b.email)===k).length;
- $('eqRes').textContent=semTab?'A situação do consultor ainda não está ligada: falta criar a tabela no banco (equipes-status.sql).':`Hoje: ${n('ativo')} ativos · ${n('folga')} de folga · ${n('atestado')} de atestado · ${n('ferias')} de férias`;
+ VIS=L;GES=nome;
+ $('eqRes').textContent=semTab?'A situação do consultor ainda não está ligada: falta criar a tabela no banco (equipes-status.sql).':`Hoje: ${n('ativo')} ativos · ${n('folga')} de folga · ${n('atestado')} de atestado · ${n('ferias')} de férias · ${n('falta')} com falta`;
  const linha=b=>{const e=esc(b.email),x=STA[b.email],vale=x&&x.status!=='ativo'&&x.fim>=hojeIso(),s=vale?x.status:'ativo',off=semTab||!b.ativo?'disabled':'',
   opt=(b.gestor_email?'':'<option value="">— escolher —</option>')+gs.map(g=>`<option value="${esc(g)}" ${g===b.gestor_email?'selected':''}>${esc(nome(g))}</option>`).join('');
   return `<tr data-e="${e}"><td>${esc(b.nome)}${b.perfil==='consultor'?'':` <span class="mut">(${esc(b.perfil)})</span>`}</td><td><select aria-label="Gestor de ${esc(b.nome)}" data-gestor ${b.ativo?'':'disabled'}>${opt}</select></td>
   <td><select aria-label="Situação de ${esc(b.nome)}" data-sit ${off}>${Object.entries(SIT).map(([k,t])=>`<option value="${k}" ${k===s?'selected':''}>${t}</option>`).join('')}</select></td>
-  <td><span data-datas ${s==='ativo'?'hidden':''}><input type="date" data-ini aria-label="Início" value="${vale?esc(x.inicio):''}"> a <input type="date" data-fim aria-label="Fim" value="${vale?esc(x.fim):''}"> <button data-salvast>Salvar</button></span>${x&&x.status!=='ativo'&&x.fim<hojeIso()?`<span class="mut">voltou após ${esc(brd(x.fim))}</span>`:''}</td>
+  <td><span data-datas ${s==='ativo'?'hidden':''}><input type="date" data-ini aria-label="Início" value="${vale?esc(x.inicio):''}"> a <input type="date" data-fim aria-label="Fim" value="${vale?esc(x.fim):''}"> <input data-mot maxlength="300" aria-label="Motivo da falta" placeholder="Motivo (sem doença ou CID)" value="${vale?esc(x.motivo||''):''}" ${s==='falta'?'':'hidden'}> <button data-salvast>Salvar</button></span>${x&&x.status!=='ativo'&&x.fim<hojeIso()?`<span class="mut">voltou após ${esc(brd(x.fim))}</span>`:''}</td>
   <td>${b.ativo?(b.gestor_email?'<button class="sec" data-tirar>Tirar da equipe</button>':''):'<button class="sec" data-volta>Readmitir</button>'}</td></tr>`};
  $('eq').innerHTML=L.length?`<table><tr><th>Consultor</th><th>Gestor</th><th>Situação</th><th>Período</th><th></th></tr>${L.map(linha).join('')}</table>`:'<span class="mut">Ninguém neste filtro.</span>'}
 function doFiltro(b,k){return k==='x'?!b.ativo:b.ativo&&(k==='*'||(k==='-'?!b.gestor_email:b.gestor_email===k))}
-async function salvaSt(email,status,inicio,fim){
- const r=await Auth.client.from('portal_consultor_status').upsert({email,status,inicio:inicio||null,fim:fim||null,atualizado_em:new Date().toISOString()});
+async function salvaSt(email,status,inicio,fim,motivo){
+ const r=await Auth.client.from('portal_consultor_status').upsert({email,status,inicio:inicio||null,fim:fim||null,atualizado_em:new Date().toISOString(),...(status==='falta'&&{motivo})});
  if(r.error)throw new Error(r.error.message)}
+const EXC='https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+const diasSemana=(a,b)=>{let n=0;for(let t=Date.parse(a);t<=Date.parse(b);t+=864e5)if(new Date(t).getUTCDay()%6)n++;return n};
+async function exportar(){
+ const H=[];
+ for(let o=0;;o+=1000){const r=await Auth.client.from('portal_consultor_historico').select('email,status,inicio,fim,motivo').order('inicio').order('email').range(o,o+999);
+  if(r.error)throw new Error('O histórico ainda não existe: rode equipes-historico.sql no Supabase.');H.push(...r.data);if(r.data.length<1000)break}
+ if(!window.ExcelJS)await new Promise((ok,er)=>{const s=document.createElement('script');s.src=EXC;s.onload=ok;s.onerror=()=>er(new Error('Não foi possível carregar o gerador de Excel.'));document.head.appendChild(s)});
+ const P=Object.fromEntries(VIS.map(b=>[b.email,b])),R=H.filter(x=>P[x.email]),gest=b=>b.gestor_email?GES(b.gestor_email):'Sem equipe';
+ const wb=new ExcelJS.Workbook(),sub=`${$('fEq').selectedOptions[0].text} · gerado em ${brd(hojeIso())}`,fino={style:'thin',color:{argb:'FFDDE3E6'}};
+ const aba=(nome,titulo,cab,larg)=>{const w=wb.addWorksheet(nome,{views:[{state:'frozen',ySplit:4,showGridLines:false}],pageSetup:{orientation:'landscape',fitToPage:true,fitToHeight:0,paperSize:9}});
+  w.columns=larg.map(width=>({width}));w.getCell('A1').value=titulo;w.getCell('A1').font={size:16,bold:true,color:{argb:'FF0E3043'}};w.getCell('A2').value=sub;w.getCell('A2').font={color:{argb:'FF55636B'}};
+  w.getRow(4).values=cab;w.getRow(4).eachCell(c=>{c.font={bold:true,color:{argb:'FFFFFFFF'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF0E3043'}};c.alignment={vertical:'middle'}});w.getRow(4).height=20;
+  w.autoFilter={from:{row:4,column:1},to:{row:4,column:cab.length}};return w};
+ const borda=(w,l,n)=>{for(let c=1;c<=n;c++)l.getCell(c).border={bottom:fino}};
+ const tipos=['falta','atestado','folga','ferias'],res=aba('Resumo','Ausências por consultor (dias de segunda a sexta)',['Consultor','Gestor','Situação hoje',...tipos.map(k=>SIT[k]==='Folga (campanha)'?'Folga':SIT[k]),'Total'],[42,40,22,12,12,12,12,12]);
+ const reg=aba('Registros','Registros de ausência',['Consultor','Gestor','Tipo','Início','Fim','Dias (seg a sex)','Motivo da falta'],[42,40,14,13,13,16,60]),fimR=4+Math.max(R.length,1);
+ R.forEach((x,i)=>{const b=P[x.email],n=5+i,l=reg.getRow(n);l.values=[b.nome,gest(b),x.status==='folga'?'Folga':SIT[x.status],new Date(x.inicio),new Date(x.fim),{formula:`NETWORKDAYS(D${n},E${n})`,result:diasSemana(x.inicio,x.fim)},x.motivo||''];
+  l.getCell(4).numFmt=l.getCell(5).numFmt='dd/mm/yyyy';l.getCell(7).alignment={wrapText:true,vertical:'top'};borda(reg,l,7)});
+ const L=[...VIS].sort((a,b)=>gest(a).localeCompare(gest(b))||a.nome.localeCompare(b.nome)),col='DEFG';
+ L.forEach((b,i)=>{const n=5+i,l=res.getRow(n),soma=k=>R.filter(x=>x.email===b.email&&x.status===k).reduce((a,x)=>a+diasSemana(x.inicio,x.fim),0);
+  l.values=[b.nome,gest(b),SIT[hojeSt(b.email)],...tipos.map((k,j)=>({formula:`SUMIFS(Registros!$F$5:$F$${fimR},Registros!$A$5:$A$${fimR},$A${n},Registros!$C$5:$C$${fimR},${col[j]}$4)`,result:soma(k)})),{formula:`SUM(D${n}:G${n})`,result:tipos.reduce((a,k)=>a+soma(k),0)}];borda(res,l,8)});
+ if(L.length){const n=5+L.length,l=res.getRow(n);l.getCell(1).value='Total';for(const c of 'DEFGH')l.getCell(c).value={formula:`SUM(${c}5:${c}${n-1})`};l.font={bold:true}}
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download=`ausencias_${hojeIso()}.xlsx`;a.click();URL.revokeObjectURL(a.href)}
 let CV=[];const LINK=location.href.replace(/[^/]*$/,'login.html').split('?')[0],dm=d=>new Date(d).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}),
  corpo=(n,e)=>`Olá${n?', '+n.split(' ')[0]:''}!\n\nSeu acesso ao Portal Aceleradores já está preparado.\n\n1) Abra: ${LINK}\n2) Clique em "Criar cadastro"\n3) Informe ${e?'este e-mail ('+e+') e o nome '+n:'o seu e-mail corporativo e o seu nome completo'}\n4) Crie uma senha com no mínimo 8 caracteres\n\nDepois é só entrar com o e-mail e a senha. Seu perfil já está definido${e?'':' no portal'}; alguns perfis são liberados após a aprovação do administrador.\n\nQualquer dúvida, é só responder este e-mail.`,
  ASSU='Acesso ao Portal Aceleradores',mt=(para,bcc,n,e)=>'mailto:'+encodeURIComponent(para||'').replace('%40','@')+'?'+(bcc?'bcc='+bcc.map(x=>x).join(',')+'&':'')+'subject='+encodeURIComponent(ASSU)+'&body='+encodeURIComponent(corpo(n,e));
@@ -74,18 +99,19 @@ $('fNovo').onsubmit=e=>{e.preventDefault();run(async()=>{await Auth.createUser({
 document.addEventListener('click',async e=>{const t=e.target;
  if(t.dataset.conv){const c=CV.find(x=>x.email===t.dataset.conv);location.href=mt(c.email,null,c.nome,c.email);await Auth.marcarConvites([c.email]).catch(x=>m(x.message,'er'));draw()}
  if(t.dataset.lote){const l=JSON.parse($('cvLotes').dataset.l)[+t.dataset.lote];if(!confirm('Abrir o e-mail com '+l.length+' destinatários em cópia oculta?\nDepois de aberto, eles ficam marcados como "convite aberto".'))return;location.href=mt('',l,null,null);await Auth.marcarConvites(l).catch(x=>m(x.message,'er'));draw()}
+ if(t.id==='xls'){t.disabled=true;exportar().catch(x=>m(x.message,'er')).finally(()=>t.disabled=false)}
  if(t.dataset.aba){document.querySelectorAll('[data-aba]').forEach(b=>b.classList.toggle('on',b===t));document.querySelectorAll('[data-sec]').forEach(x=>x.hidden=x.dataset.sec!==t.dataset.aba);m('')}
  const tr=t.closest('#eq tr[data-e]'),em=tr&&tr.dataset.e;
  if(tr&&'tirar' in t.dataset&&confirm('Tirar '+tr.cells[0].textContent+' da equipe?'))run(()=>MBapi.set(em,null,false),'Retirado da equipe.');
  if(tr&&'volta' in t.dataset)run(()=>MBapi.set(em,null,true),'Consultor readmitido.');
- if(tr&&'salvast' in t.dataset){const[st,ini,fim]=['sit','ini','fim'].map(k=>tr.querySelector('[data-'+k+']').value);if(st!=='ativo'&&!(ini&&fim&&fim>=ini))m('Informe início e fim (o fim não pode ser antes do início).','er');else run(()=>salvaSt(em,st,ini,fim),'Situação salva.')}
+ if(tr&&'salvast' in t.dataset){const[st,ini,fim,mot]=['sit','ini','fim','mot'].map(k=>tr.querySelector('[data-'+k+']').value.trim());if(st!=='ativo'&&!(ini&&fim&&fim>=ini))m('Informe início e fim (o fim não pode ser antes do início).','er');else if(st==='falta'&&mot.length<3)m('Descreva o motivo da falta.','er');else run(()=>salvaSt(em,st,ini,fim,mot),'Situação salva.')}
  if(t.dataset.ok){const id=t.dataset.ok,tr=t.closest('tr');run(()=>Auth.setUser(id,{perfil:tr.querySelector('select').value,status:'ativo',nome:tr.querySelector('input').value}))}
  if(t.dataset.no)run(()=>Auth.setUser(t.dataset.no,{status:'bloqueado'}));
  if(t.dataset.del&&confirm('Excluir '+t.dataset.nome+'? O acesso é removido e isso não pode ser desfeito.'))run(()=>Auth.deleteUser(t.dataset.del),'Usuário excluído.')});
 document.addEventListener('change',e=>{const t=e.target,tr=t.closest('#eq tr[data-e]');
  if(t.id==='fEq')return pintaEq();
  if(tr&&'gestor' in t.dataset){if(t.value)run(()=>MBapi.set(tr.dataset.e,t.value,true),'Gestor alterado.');return}
- if(tr&&'sit' in t.dataset){tr.querySelector('[data-datas]').hidden=t.value==='ativo';if(t.value==='ativo')run(()=>salvaSt(tr.dataset.e,'ativo'),'Situação salva.');return}
+ if(tr&&'sit' in t.dataset){tr.querySelector('[data-datas]').hidden=t.value==='ativo';tr.querySelector('[data-mot]').hidden=t.value!=='falta';if(t.value==='ativo')run(()=>salvaSt(tr.dataset.e,'ativo'),'Situação salva.');return}
  if(t.dataset.k&&!t.closest('#pend'))run(()=>Auth.setUser(t.dataset.id,{[t.dataset.k]:t.value}))});
 Auth.ready.then(()=>{me=Auth.require(['admin','gestor']);ADM=me.perfil==='admin';topo(me,'admin.html');
  $('nPerfil').innerHTML=PF.filter(o=>Auth.gerencia(me,o)).map(o=>`<option>${o}</option>`).join('');
