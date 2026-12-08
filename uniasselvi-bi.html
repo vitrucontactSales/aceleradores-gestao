@@ -22,18 +22,29 @@ const ABAS = ['Resumo_Executivo', 'Evolucao_Diaria', 'Analise_Horaria', 'Filas_S
 const TAB = 'uniasselvi_painel', $ = id => document.getElementById(id);
 const el = (tag, texto, classe) => Object.assign(document.createElement(tag), {textContent: texto ?? '', className: classe || ''});
 
+// Tempos são guardados em minutos e exibidos como hh:mm:ss.
+const MIN = /\((m|min)\)$/;
+function hms(v) {
+  if (!/^[\d.]+(,\d+)?$/.test(v)) return v;
+  const s = Math.round(v.replace(/\./g, '').replace(',', '.') * 60);
+  return [s / 3600, s / 60 % 60, s % 60].map(x => String(Math.floor(x)).padStart(2, '0')).join(':');
+}
+
 function desenhar(dados) {
   const botoes = dados.abas.map(a => el('button', a.nome.replace(/_/g, ' ')));
   const abrir = i => {
     botoes.forEach((b, j) => b.classList.toggle('on', i === j));
     document.querySelector('main').replaceChildren(...dados.abas[i].blocos.flatMap(b => {
-      const nos = b.titulos.map(t => el('p', t, 't'));
+      const nos = b.titulos.map(t => el('p', t.replace(' em min,', ' em hh:mm:ss,'), 't'));
       if (b.linhas.length) {
         const t = document.createElement('table');
         b.linhas.forEach((l, k) => {
           const tr = t.insertRow();
           if (k && /^(TOTAL|SUBTOTAL)/.test(l[0])) tr.className = 's';
-          l.forEach(v => tr.appendChild(el(k ? 'td' : 'th', v)));
+          l.forEach((v, j) => {
+            if (MIN.test(b.linhas[0][j])) v = k ? hms(v) : v.replace(MIN, '(hh:mm:ss)');
+            tr.appendChild(el(k ? 'td' : 'th', v));
+          });
         });
         const r = el('div', '', 'r'); r.append(t); nos.push(r);
       }
