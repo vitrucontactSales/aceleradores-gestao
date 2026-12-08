@@ -21,12 +21,13 @@ document.addEventListener('scroll',esconder,true);
 /* cabeçalho/menus por perfil */
 const SISTEMAS={UniCesumar:['EAD','Semipresencial','Presencial','Terceira'],Uniasselvi:['EAD','Semipresencial','Presencial','Terceira']};
 const PRONTO='UniCesumar|EAD';
+const PRONTOS={[PRONTO]:'index.html','Uniasselvi|EAD':'uniasselvi.html'};
 /* divisão escolhida (?k=), validada contra a lista; sem parâmetro = portal pronto */
 const sistemaAtual=()=>{const k=new URLSearchParams(location.search).get('k')||'',[b,m]=k.split('|');return SISTEMAS[b]?.includes(m)?k:PRONTO};
-const linkSistema=k=>k===PRONTO?'index.html':'metas.html?k='+encodeURIComponent(k);
+const linkSistema=k=>PRONTOS[k]||'metas.html?k='+encodeURIComponent(k);
 function menuLateral(atual){
   document.head.insertAdjacentHTML('beforeend','<style>#lateral{margin:0;height:100%;max-height:100%;width:250px;border:0;border-right:1px solid var(--line);padding:12px;background:var(--surf);color:var(--ink)}#lateral::backdrop{background:rgba(14,48,67,.45)}#lateral h3{font-size:.72rem;text-transform:uppercase;color:var(--mut);margin:16px 8px 4px}#lateral a{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:6px;color:var(--ink);text-decoration:none}#lateral a:hover{background:#f6f7fa}#lateral a.on{background:var(--ac);color:#fff}#lateral small{opacity:.65}header.menu a{padding-left:9px;padding-right:9px}header #abre{background:transparent;border-color:rgba(255,255,255,.35);padding:5px 10px;margin-right:6px}</style>');
-  document.body.insertAdjacentHTML('beforeend',`<dialog id="lateral" aria-label="Sistemas"><form method="dialog"><button class="sec" autofocus>✕ Fechar</button></form><h3>Portal</h3><a href="sistemas.html">Página inicial</a>${Object.entries(SISTEMAS).map(([b,ms])=>`<h3>${b}</h3>${ms.map(m=>{const k=b+'|'+m,ok=k===PRONTO;
+  document.body.insertAdjacentHTML('beforeend',`<dialog id="lateral" aria-label="Sistemas"><form method="dialog"><button class="sec" autofocus>✕ Fechar</button></form><h3>Portal</h3><a href="sistemas.html">Página inicial</a>${Object.entries(SISTEMAS).map(([b,ms])=>`<h3>${b}</h3>${ms.map(m=>{const k=b+'|'+m,ok=k in PRONTOS;
     return `<a class="${k===atual?'on':''}" href="${linkSistema(k)}">${m}${ok?'':'<small>em construção</small>'}</a>`}).join('')}`).join('')}</dialog>`);
   const d=document.getElementById('lateral');
   document.getElementById('abre').onclick=()=>d.showModal();

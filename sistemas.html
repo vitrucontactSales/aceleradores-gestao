@@ -17,7 +17,7 @@ Auth.ready.then(()=>{
   document.getElementById('nome').textContent=u.nome;
   document.getElementById('sair').onclick=e=>{e.preventDefault();Auth.signOut();location.href='login.html'};
   document.getElementById('marcas').innerHTML=Object.entries(SISTEMAS).map(([b,ms])=>`<section class="card ${b}"><h2><img src="logo-${b.toLowerCase()}.svg" alt="${b}"></h2><nav aria-label="${b}">${ms.map(m=>{
-    const k=b+'|'+m,ok=k===PRONTO;
+    const k=b+'|'+m,ok=k in PRONTOS;
     return `<a class="${ok?'pronto':''}" href="${linkSistema(k)}">${m}<small>${ok?'disponível':'em construção'}</small></a>`}).join('')}</nav></section>`).join('');
 });
 </script></body></html>

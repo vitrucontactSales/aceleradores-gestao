@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- rede liberada só para o login do portal (biblioteca e banco Supabase) -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; connect-src https://*.supabase.co; form-action 'none'">
+<title>Uniasselvi EAD — Início</title>
+<style>
+:root{--a:#ffea00;--p:#111;--f:#f4f4f1;--l:#ddd;--m:#666}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 system-ui,sans-serif;background:var(--f);color:var(--p)}
+header{background:var(--a);border-bottom:5px solid var(--p);padding:14px 20px}
+h1{margin:0;font-size:22px;letter-spacing:.5px}
+h2{font-size:16px;margin:0 0 10px;border-left:5px solid var(--a);padding-left:8px}
+.barra{background:var(--p);color:#fff;padding:10px 20px;display:flex;flex-wrap:wrap;gap:16px;align-items:center}
+.barra input[type=date]{margin-left:4px}
+main{padding:16px 20px;display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr))}
+section{background:#fff;border:1px solid var(--l);border-radius:8px;padding:14px;overflow-x:auto}
+.cheio{grid-column:1/-1}
+#kpis{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.kpi{border-top:4px solid var(--a);background:#fafaf8;padding:10px}
+.kpi small{color:var(--m);display:block}
+.kpi b{font-size:26px}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{padding:5px 6px;border-bottom:1px solid var(--l);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+th{background:var(--p);color:#fff;font-weight:600}
+td.pct{background:linear-gradient(90deg,#fff3a0 var(--w),transparent var(--w));min-width:80px}
+p.nota{color:var(--m);font-size:12px;margin:8px 0 0}
+#erro{color:#b00020;background:#fff;padding:0 4px}
+#erro:empty{display:none}
+</style>
+</head>
+<body hidden>
+<header><a href="sistemas.html" style="float:right;color:inherit">← Sistemas</a><h1>UNIASSELVI EAD</h1>Início — inscrições e matrículas</header>
+<div class="barra">
+  <label>CSV "Dados Inscritos" <input type="file" id="arq" accept=".csv"></label>
+  <label><input type="checkbox" id="semLote" checked> Excluir reinscrições em lote de</label>
+  <input type="date" id="diaLote" value="2026-11-23" aria-label="Dia do lote">
+  <span id="info" role="status">Escolha o arquivo.</span>
+  <span id="erro" role="alert"></span>
+</div>
+<main hidden>
+  <section class="cheio"><div id="kpis"></div>
+    <p class="nota">"Matrícula" = campo Matriculou = S do Gioconda. Não confirma pagamento (a regra oficial de matrícula efetiva é status Pago).</p></section>
+  <section><h2>Semana (segunda a sábado)</h2><div id="semana"></div></section>
+  <section><h2>Dias entre inscrição e matrícula</h2><div id="prazo"></div>
+    <h2 style="margin-top:16px">Carteira aberta por idade da inscrição</h2><div id="carteira"></div></section>
+  <section><h2>Forma de entrada</h2><div id="entrada"></div></section>
+  <section><h2>Cupom</h2><div id="cupom"></div></section>
+  <section><h2>Cursos (20 maiores)</h2><div id="curso"></div></section>
+  <section><h2>Polos (20 maiores)</h2><div id="polo"></div></section>
+  <section class="cheio"><h2>Estados</h2><div id="uf"></div></section>
+</main>
+<script src="auth.js"></script>
+<script>
+'use strict';
+// guarda de tela; a página não tem dados embutidos
+Auth.ready.then(() => { Auth.require(['admin','gestor']); document.body.hidden = false; });
+const $ = id => document.getElementById(id);
+const num = n => n.toLocaleString('pt-BR');
+const pct = (a, b) => b ? (a / b * 100).toFixed(1).replace('.', ',') + '%' : 'n/d';
+// Só estas colunas são lidas; nome, CPF, nascimento, telefones e e-mail são descartados.
+const COLUNAS = {data:'Data Inscrição', curso:'Nome Curso', polo:'Nome Polo', entrada:'Entrada que aluno escolheu',
+  tipo:'Inscrito', cupom:'Cupom', matriculou:'Matriculou', dataMat:'Data Matrícula'};
+let base = [];
+
+function lerCSV(texto) {
+  const re = /("(?:[^"]|"")*"|[^;\r\n]*)(;|\r\n|\n|$)/g;
+  let linha = [], idx = null, saida = [], m;
+  while ((m = re.exec(texto))) {
+    const v = m[1];
+    linha.push(v[0] === '"' ? v.slice(1, -1).replace(/""/g, '"') : v);
+    if (m[2] !== ';') {
+      if (linha.length > 1) {
+        if (!idx) {
+          idx = Object.entries(COLUNAS).map(([k, nome]) => [k, linha.indexOf(nome)]);
+          const falta = idx.filter(([, i]) => i < 0).map(([k]) => COLUNAS[k]);
+          if (falta.length) throw new Error('Colunas ausentes: ' + falta.join(', '));
+        } else {
+          saida.push(Object.fromEntries(idx.map(([k, i]) => [k, (linha[i] || '').trim()])));
+        }
+      }
+      linha = [];
+      if (!m[2]) break;
+    }
+  }
+  if (!saida.length) throw new Error('Arquivo sem registros.');
+  return saida;
+}
+
+const dia = s => Date.UTC(+s.slice(0, 4), s.slice(5, 7) - 1, +s.slice(8, 10)) / 864e5;
+const br = d => new Date(d * 864e5).toISOString().slice(0, 10).split('-').reverse().slice(0, 2).join('/');
+
+function tabela(id, cab, linhas, colPct) {
+  const t = document.createElement('table');
+  [cab, ...linhas].forEach((l, i) => {
+    const tr = t.insertRow();
+    l.forEach((v, j) => {
+      const c = tr.appendChild(document.createElement(i ? 'td' : 'th'));
+      c.textContent = v;
+      if (i && j === colPct) { c.className = 'pct'; c.style.setProperty('--w', (parseFloat(v.replace(',', '.')) || 0) + '%'); }
+    });
+  });
+  $(id).replaceChildren(t);
+}
+
+function agrupar(dados, chave) {
+  const g = new Map();
+  for (const r of dados) {
+    const k = chave(r);
+    const x = g.get(k) || g.set(k, [0, 0]).get(k);
+    x[0]++; x[1] += r.matriculou === 'S';
+  }
+  return [...g];
+}
+
+const funil = (id, titulo, dados, chave, top) => tabela(id, [titulo, 'Inscritos', 'Matrículas', 'Conversão'],
+  agrupar(dados, chave).sort((a, b) => b[1][0] - a[1][0]).slice(0, top)
+    .map(([k, [i, m]]) => [k, num(i), num(m), pct(m, i)]), 3);
+
+function faixas(id, titulo, valores, limites) {
+  const total = valores.length;
+  let ant = -1;
+  tabela(id, [titulo, 'Qtde', '% do total'], limites.map(([rotulo, ate]) => {
+    const de = ant; ant = ate;
+    const n = valores.filter(v => v > de && v <= ate).length;
+    return [rotulo, num(n), pct(n, total)];
+  }), 2);
+}
+
+function desenhar() {
+  const lote = $('diaLote').value;
+  const dados = $('semLote').checked
+    ? base.filter(r => !(r.tipo === 'Reinscrito' && r.data.startsWith(lote)))
+    : base;
+  const mats = dados.filter(r => r.matriculou === 'S');
+  const ultimo = base.reduce((a, r) => Math.max(a, dia(r.data) || 0), 0);
+
+  $('info').textContent = `${num(base.length)} linhas lidas, ${num(base.length - dados.length)} fora pelo filtro. Última inscrição: ${br(ultimo)}.`;
+  $('kpis').replaceChildren(...[['Inscritos', num(dados.length)], ['Matrículas', num(mats.length)],
+    ['Conversão', pct(mats.length, dados.length)], ['Carteira aberta', num(dados.length - mats.length)]]
+    .map(([r, v]) => {
+      const d = document.createElement('div'); d.className = 'kpi';
+      d.append(Object.assign(document.createElement('small'), {textContent: r}),
+               Object.assign(document.createElement('b'), {textContent: v}));
+      return d;
+    }));
+
+  // Semana Uniasselvi: segunda a sábado; domingo reportado à parte. Cada evento conta na própria data.
+  const sem = new Map();
+  const somar = (s, col) => {
+    const d = dia(s), dow = (d + 4) % 7, seg = d - (dow + 6) % 7;
+    const x = sem.get(seg) || sem.set(seg, [0, 0, 0, 0]).get(seg);
+    x[col + (dow === 0 ? 2 : 0)]++;
+  };
+  dados.forEach(r => somar(r.data, 0));
+  mats.forEach(r => r.dataMat && somar(r.dataMat, 1));
+  tabela('semana', ['Semana', 'Inscrições', 'Matrículas', 'Dom. inscr.', 'Dom. matr.'],
+    [...sem].sort((a, b) => a[0] - b[0]).map(([s, v]) => [`${br(s)} a ${br(s + 5)}`, ...v.map(num)]));
+
+  faixas('prazo', 'Prazo', mats.filter(r => r.dataMat).map(r => dia(r.dataMat) - dia(r.data)),
+    [['Mesmo dia', 0], ['1 dia', 1], ['2 a 7 dias', 7], ['8 dias ou mais', Infinity]]);
+  faixas('carteira', 'Idade', dados.filter(r => r.matriculou !== 'S').map(r => ultimo - dia(r.data)),
+    [['Até 2 dias', 2], ['3 a 7 dias', 7], ['8 a 15 dias', 15], ['16 dias ou mais', Infinity]]);
+
+  funil('entrada', 'Entrada', dados, r => r.entrada || '(vazio)', 10);
+  funil('cupom', 'Cupom', dados, r => r.cupom || '(sem cupom)', 10);
+  funil('curso', 'Curso', dados, r => r.curso || '(vazio)', 20);
+  funil('polo', 'Polo', dados, r => r.polo || '(vazio)', 20);
+  funil('uf', 'UF', dados, r => (r.polo.match(/\/([A-Z]{2})\b/) || [, 'Não identificada'])[1], 30);
+}
+
+$('arq').addEventListener('change', async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  $('erro').textContent = '';
+  $('info').textContent = 'Lendo…';
+  try {
+    base = lerCSV(new TextDecoder('latin1').decode(await f.arrayBuffer()));
+    document.querySelector('main').hidden = false;
+    desenhar();
+  } catch (err) {
+    document.querySelector('main').hidden = true;
+    $('info').textContent = '';
+    $('erro').textContent = err.message;
+  }
+});
+['semLote', 'diaLote'].forEach(id => $(id).addEventListener('change', () => base.length && desenhar()));
+</script>
+</body>
+</html>
