@@ -1,0 +1,149 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https://avatars.githubusercontent.com; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdn.sheetjs.com; connect-src https://*.supabase.co; form-action 'none'">
+<link rel="icon" href="https://avatars.githubusercontent.com/u/269792220?s=64"><title>Uniasselvi — Base analítica</title><style>
+[hidden]{display:none!important}body{margin:0;font:14px/1.4 system-ui,sans-serif;background:#f4f4f1;color:#111}
+header{background:#ffea00;border-bottom:5px solid #111;padding:12px 18px}h1{margin:0;font-size:20px}header a{float:right;color:inherit}
+nav,.barra{background:#111;color:#fff;padding:8px 18px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{background:#fff;color:#111;border:0;border-radius:5px;padding:7px 12px;cursor:pointer;font:inherit}button.on{background:#ffea00;font-weight:700}
+main{padding:10px 18px}.r{overflow-x:auto;background:#fff;margin-bottom:18px}
+table{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid #ddd;padding:5px 7px;text-align:right;vertical-align:top}th{background:#111;color:#fff}
+td:first-child,th:first-child{text-align:left;min-width:150px}tr.s{background:#fff3a0;font-weight:700}
+.t{font-weight:700;margin:14px 0 6px;border-left:5px solid #ffea00;padding-left:8px}
+</style></head><body hidden>
+<header><a href="uniasselvi.html">← Inscritos (Gioconda)</a><h1>UNIASSELVI — Base analítica do BI</h1>Conversas, inscritos e não inscritos (Databricks/BLiP)</header>
+<div class="barra"><label id="envio" hidden>Atualizar com a planilha <input type="file" id="arq" accept=".xlsx"></label><span id="info" role="status">Carregando…</span></div>
+<nav id="abas"></nav><main></main>
+<script src="auth.js"></script>
+<script>
+'use strict';
+// A página não tem dados embutidos: só totais, lidos do banco. Quem lê e grava é decidido pelo banco (RLS).
+const ABAS = ['Resumo_Executivo', 'Evolucao_Diaria', 'Analise_Horaria', 'Filas_Status_e_Tags', 'Modalidade_e_Cursos'];
+const TAB = 'uniasselvi_painel', $ = id => document.getElementById(id);
+const el = (tag, texto, classe) => Object.assign(document.createElement(tag), {textContent: texto ?? '', className: classe || ''});
+
+function desenhar(dados) {
+  const botoes = dados.abas.map(a => el('button', a.nome.replace(/_/g, ' ')));
+  const abrir = i => {
+    botoes.forEach((b, j) => b.classList.toggle('on', i === j));
+    document.querySelector('main').replaceChildren(...dados.abas[i].blocos.flatMap(b => {
+      const nos = b.titulos.map(t => el('p', t, 't'));
+      if (b.linhas.length) {
+        const t = document.createElement('table');
+        b.linhas.forEach((l, k) => {
+          const tr = t.insertRow();
+          if (k && /^(TOTAL|SUBTOTAL)/.test(l[0])) tr.className = 's';
+          l.forEach(v => tr.appendChild(el(k ? 'td' : 'th', v)));
+        });
+        const r = el('div', '', 'r'); r.append(t); nos.push(r);
+      }
+      return nos.concat(b.notas.map(t => el('p', t)));
+    }));
+  };
+  botoes.forEach((b, i) => b.onclick = () => abrir(i));
+  $('abas').replaceChildren(...botoes);
+  abrir(0);
+}
+
+// A planilha vem com fórmulas sem valor salvo. Calcula só os formatos que ela usa (soma, média, razão), sem eval.
+function valor(ws, ref) {
+  const c = ws[ref.replace(/\$/g, '')];
+  if (!c) return null;
+  if (!c.f) return c.v ?? null;
+  const num = r => +valor(ws, r) || 0;
+  let f = c.f.replace(/^=/, ''), m = f.match(/^(SUM|AVERAGE)\(([$A-Z\d]+):([$A-Z\d]+)\)$/);
+  if (m) {
+    const a = XLSX.utils.decode_cell(m[2].replace(/\$/g, '')), z = XLSX.utils.decode_cell(m[3].replace(/\$/g, '')), v = [];
+    for (let r = a.r; r <= z.r; r++) for (let k = a.c; k <= z.c; k++) {
+      const x = valor(ws, XLSX.utils.encode_cell({r, c: k}));
+      if (typeof x === 'number') v.push(x);
+    }
+    const s = v.reduce((t, x) => t + x, 0);
+    return m[1] === 'SUM' ? s : s / (v.length || 1);
+  }
+  if (f.startsWith('IF(')) f = f.slice(f.indexOf(',0,') + 3, -1);
+  const [a, b] = f.split('/').map(p => (p.replace(/[()]/g, '').match(/[+-]?[$A-Z\d]+/g) || [])
+    .reduce((t, x) => t + (x[0] === '-' ? -num(x.slice(1)) : num(x.replace('+', ''))), 0));
+  return b === undefined ? a : b ? a / b : 0;
+}
+
+function texto(ws, ref) {
+  const v = valor(ws, ref);
+  if (typeof v !== 'number') return v === null ? '' : String(v);
+  return String(ws[ref].z).includes('%') ? (v * 100).toFixed(1).replace('.', ',') + '%'
+    : v.toLocaleString('pt-BR', {maximumFractionDigits: 1});
+}
+
+function lerAba(ws) {
+  const fim = XLSX.utils.decode_range(ws['!ref']).e, grupos = [[]];
+  for (let r = 0; r <= fim.r; r++) {
+    const l = [];
+    for (let c = 0; c <= fim.c; c++) l.push(texto(ws, XLSX.utils.encode_cell({r, c})));
+    while (l.length && l[l.length - 1] === '') l.pop();
+    if (l.length) grupos[grupos.length - 1].push(l); else if (grupos[grupos.length - 1].length) grupos.push([]);
+  }
+  return grupos.filter(g => g.length).map(g => {
+    const titulos = [], notas = [];
+    while (g.length && g[0].length === 1) titulos.push(g.shift()[0]);
+    while (g.length && g[g.length - 1].length === 1) notas.unshift(g.pop()[0]);
+    return {titulos, notas, linhas: g.map(l => Array.from({length: g[0].length}, (_, i) => l[i] || ''))};
+  });
+}
+
+// A coluna "% c/ 1ª Resp." vem fixa em 100% na planilha: recalcula pela base de conversas.
+function corrigirResposta(blocos, base) {
+  const [cab, ...linhas] = base, iF = cab.indexOf('Fila'), iR = cab.indexOf('Data_Hora_1a_Resposta_BRT');
+  const tab = blocos.map(b => b.linhas).find(l => l[0] && l[0].some(h => h.startsWith('% c/ 1')));
+  if (iF < 0 || iR < 0 || !tab) throw new Error('Não achei as colunas para recalcular a 1ª resposta.');
+  const col = tab[0].findIndex(h => h.startsWith('% c/ 1')), filas = new Map();
+  for (const l of linhas) {
+    const x = filas.get(l[iF]) || filas.set(l[iF], [0, 0]).get(l[iF]);
+    x[0]++; x[1] += /^\d/.test(l[iR] || '');
+  }
+  const nomes = new Set(tab.map(l => l[0]));
+  const somar = filtro => [...filas].filter(([k]) => filtro(k)).reduce((t, [, v]) => [t[0] + v[0], t[1] + v[1]], [0, 0]);
+  tab[0][col] = '% c/ 1ª Resp. (recalculado)';
+  tab.slice(1).forEach(l => {
+    const [n, com] = l[0].startsWith('TOTAL') ? somar(() => true) : l[0].startsWith('Outras Filas') ? somar(k => !nomes.has(k)) : filas.get(l[0]) || [0, 0];
+    l[col] = n ? (com / n * 100).toFixed(1).replace('.', ',') + '%' : 'n/d';
+  });
+}
+
+async function enviar(arquivo) {
+  const pausa = () => new Promise(ok => setTimeout(ok, 50));
+  if (!window.XLSX) await new Promise((ok, erro) => document.head.append(Object.assign(document.createElement('script'),
+    {src: 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js', onload: ok, onerror: () => erro(new Error('Leitor de Excel indisponível.'))})));
+  const bytes = await arquivo.arrayBuffer();
+  $('info').textContent = 'Lendo as abas de resumo…'; await pausa();
+  const wb = XLSX.read(bytes, {sheets: ABAS, cellNF: true, sheetStubs: true});
+  const falta = ABAS.filter(n => !wb.Sheets[n]);
+  if (falta.length) throw new Error('Abas ausentes: ' + falta.join(', '));
+  const dados = {abas: ABAS.map(nome => ({nome, blocos: lerAba(wb.Sheets[nome])}))};
+  $('info').textContent = 'Lendo a base de conversas (pode levar um minuto)…'; await pausa();
+  const base = XLSX.read(bytes, {sheets: ['Base_Conversas_BI'], dense: true}).Sheets.Base_Conversas_BI;
+  if (!base) throw new Error('Aba ausente: Base_Conversas_BI');
+  corrigirResposta(dados.abas[3].blocos, XLSX.utils.sheet_to_json(base, {header: 1, defval: ''}));
+  desenhar(dados);
+  const {error} = await Auth.client.from(TAB).upsert({id: 'bi', dados, atualizado_em: new Date().toISOString()});
+  if (error) throw new Error('Falha ao gravar: ' + error.message);
+  $('info').textContent = 'Totais gravados no banco.';
+}
+
+Auth.ready.then(async () => {
+  Auth.require(['admin', 'gestor']);
+  document.body.hidden = false;
+  $('envio').hidden = Auth.current().cargo !== 'admin';
+  const {data, error} = await Auth.client.from(TAB).select('dados,atualizado_em').eq('id', 'bi').maybeSingle();
+  if (error) $('info').textContent = 'Não foi possível ler o banco: ' + error.message;
+  else if (!data) $('info').textContent = 'Nada gravado ainda.';
+  else if (!$('arq').files.length) { desenhar(data.dados); $('info').textContent = 'Atualizado em ' + new Date(data.atualizado_em).toLocaleString('pt-BR'); }
+});
+
+$('arq').addEventListener('change', async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  e.target.disabled = true;
+  try { await enviar(f); } catch (err) { $('info').textContent = err.message; }
+  e.target.disabled = false;
+});
+</script></body></html>
