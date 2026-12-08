@@ -149,7 +149,7 @@ header.menu .tag{font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="core.js"></script>
+<script src="core.js?v=2"></script>
 <script src="idb.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
 <script src="omniagg.js"></script>
@@ -200,10 +200,11 @@ header.menu .tag{font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;
     for (let tent = 0; ; tent++) { // trava otimista: só grava se ninguém alterou a base desde a leitura
     const { data, error } = await SB.from('portal_painel_dados').select('valor,atualizado_em').eq('chave', chave).maybeSingle(); if (error) throw error;
     const mapa = new Map(((data && data.valor.rows) || []).filter(x => x.id != null).map(x => [String(x.id), x]));
-    let add = 0, upd = 0, igu = 0;
+    let add = 0, upd = 0, igu = 0, rem = 0;
+    if (tipo === 'topo') for (const k of Core.semNumeroObsoletas([...mapa.values()], r.rows)) { mapa.delete(k); rem++; }
     for (const x of r.rows.map(mk)) { const k = String(x.id), a = mapa.get(k); if (!a) add++; else if (JSON.stringify(a) === JSON.stringify(x)) igu++; else upd++; mapa.set(k, x); } // mesmo id = mesma linha (a mais nova vence)
     const rows = [...mapa.values()];
-    if (add || upd || !data) {
+    if (add || upd || rem || !data) {
       const pl = { valor: tipo === 'topo' ? { rows, temDq: !!r.temDq } : { rows }, atualizado_por: meuNome() || 'gestor', atualizado_em: new Date().toISOString() };
       const q = data ? SB.from('portal_painel_dados').update(pl).eq('chave', chave).eq('atualizado_em', data.atualizado_em).select('chave') : SB.from('portal_painel_dados').insert({ chave, ...pl }).select('chave');
       const { data: ok, error: e2 } = await q;
