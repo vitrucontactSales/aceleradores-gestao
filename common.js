@@ -65,12 +65,25 @@ const equipeAtual=rows=>{const k=s=>String(s||'').normalize('NFD').replace(/[\u0
   /* o Painel (core.js) lê isto para seguir as mesmas regras do Relatório */
   globalThis.PORTAL_JA=rows.map(r=>String(r.candidato||'').trim()).filter(Boolean);
   globalThis.PORTAL_SEM_GESTOR=new Set([...n].filter(([,o])=>Object.entries(o).sort((a,b)=>b[1]-a[1])[0][0]==='').map(([c])=>c.replace(/\s+/g,' ')));
-  return(c,g,d)=>{const o=n.get(k(c));return !o||d<'2026-10-27'||d>'2027-03-23'?g:Object.entries(o).sort((a,b)=>b[1]-a[1])[0][0]}};
+  return(c,g,d)=>{if(d<'2026-10-27'||d>'2027-03-23')return g;const o=n.get(k(c)),antes=o?Object.entries(o).sort((a,b)=>b[1]-a[1])[0][0]:g;
+    return gestorFora(antes)?antes:timeDe(c)||antes}};
 /* consultor ainda sem matrícula no Acelerador: gestor informado à mão (chave = nome em maiúsculas, sem acento) */
 var EQUIPE_FIXA={'VICTOR HUGO LOPES PAIVA':'Claudenice Maria Sales Ribeiro Barros'};
 /* consultor novo: a meta conta só a partir da data de início (chave = nome em maiúsculas, sem acento) */
 var INICIO_CONSULTOR={'VICTOR HUGO LOPES PAIVA':'2026-12-01','DANIEL GODINHO DE SOUZA':'2026-12-01','LEONARDO NEVES DOS SANTOS':'2026-12-01'};
 var aPartirDe=(c,i)=>INICIO_CONSULTOR[c]>i?INICIO_CONSULTOR[c]:i;
+/* a página Usuários (portal_membros) manda na equipe: gestor atual e quem saiu. As vendas continuam no total. */
+var SAIU='Saíram da equipe';
+const partesNome=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/\b(DE|DA|DO|DOS|DAS)\b/g,' ').replace(/(.)\1+/g,'$1').trim().split(/\s+/);
+let TIMES=[],timesP;
+function timesDefinir(membros,pessoas){const nome=new Map([...membros,...pessoas].map(x=>[x.email,x.nome]));
+  TIMES=membros.filter(m=>m.perfil==='consultor').map(m=>{const k=partesNome(m.nome);return{k,j:k.join(' '),t:m.ativo===false?SAIU:String(nome.get(m.gestor_email)||'').trim()}})}
+/* nome igual; senão 1º e último nome, só quando apontam para uma única pessoa */
+var timeDe=c=>{const k=partesNome(c),j=k.join(' ');let l=TIMES.filter(x=>x.j===j);
+  if(!l.length){l=TIMES.filter(x=>x.k[0]===k[0]&&x.k.at(-1)===k.at(-1));if(new Set(l.map(x=>x.j)).size>1)return''}
+  return(l.find(x=>x.t&&x.t!==SAIU)||l.find(x=>x.t===SAIU))?.t||''};
+const timesProntos=()=>timesP||=(async()=>{try{const c=Auth.client,[m,p]=await Promise.all([c.from('portal_membros').select('*'),c.from('portal_perfis').select('email,nome')]);timesDefinir(m.data||[],p.data||[])}catch(e){console.warn('equipes',e)}})();
+if(globalThis.Auth?.ready)Auth.ready=Auth.ready.then(timesProntos);
 /* base única de vendas (Relatório e Início): [{d,g,c,ac,tp}] */
 var vendasPortal=(m,tp,alias)=>{const nz=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/\s+/g,' ').trim(),G=g=>String(gestorNome(g||'')||'').trim(),casa=aliasTopo(alias),cont={};
   gestorAprender(m.map(x=>x.gestor));for(const x of m){const c=nz(x.consultor),g=G(x.gestor);(cont[c]??={})[g]=(cont[c][g]||0)+1}
