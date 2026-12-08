@@ -109,6 +109,54 @@ function corrigirResposta(blocos, base) {
   });
 }
 
+// Equipes: tabela uniasselvi_equipes (uma linha por consultor e uma por gestor). O banco mostra ao gestor só a própria equipe.
+const EQ = 'uniasselvi_equipes';
+const pc = (a, b) => b ? (a / b * 100).toFixed(1).replace('.', ',') + '%' : 'n/d';
+const n1 = v => v == null ? 'n/d' : Number(v).toLocaleString('pt-BR', {maximumFractionDigits: 1});
+const CAB = ['Tickets', 'Tickets por dia ativo', '% 1ª resposta', '1ª resposta, mediana (min)', 'Atendimento, mediana (min)', '% transferido',
+  '% sem tabulação', 'Contatos atendidos', 'Matriculados*', 'Inscritos s/ matrícula', '% matriculados'];
+const colunas = r => [n1(r.tickets), n1(r.dias ? r.tickets / r.dias : null), pc(r.respondidos, r.tickets), n1(r.tmpr_min), n1(r.tma_min),
+  pc(r.transferidos, r.tickets), pc(r.sem_tag, r.tickets), n1(r.contatos), n1(r.matriculados), n1(r.sem_matricula), pc(r.matriculados, r.contatos)];
+
+function abaEquipes(linhas) {
+  const ordem = f => linhas.filter(f).sort((a, b) => b.matriculados - a.matriculados);
+  const gestores = ordem(r => !r.consultor);
+  const bloco = (titulo, nome, lista, notas = []) => ({titulos: [titulo], notas, linhas: [[nome, ...CAB], ...lista.map(r => [r.consultor || r.gestor, ...colunas(r)])]});
+  return {nome: 'Equipes', blocos: [
+    bloco('POR GESTOR', 'Gestor', gestores, ['* Contatos atendidos que constam como matriculados na base, inclusive de semestres anteriores. Não é venda creditada ao consultor.']),
+    ...gestores.map(g => bloco('CONSULTORES — ' + g.gestor, 'Consultor', ordem(r => r.consultor && r.gestor === g.gestor)))
+  ]};
+}
+
+function metricas(equipes, base) {
+  const [cab, ...linhas] = base;
+  const col = n => { const i = cab.indexOf(n); if (i < 0) throw new Error('Coluna ausente: ' + n); return i; };
+  const [iC, iR, iS, iT, iF, iG, iD, iP, iA] = ['Consultor', 'Data_Hora_1a_Resposta_BRT', 'Status_Ticket', 'Tabulacao_Tags', 'Telefone',
+    'Status_Inscricao_Grupo', 'Data_Referencia', 'TMPR_Min', 'TMA_Min'].map(col);
+  const por = new Map();
+  for (const l of linhas) {
+    const k = String(l[iC] || '').split('@')[0].toLowerCase();
+    (por.get(k) || por.set(k, []).get(k)).push(l);
+  }
+  const mediana = (ls, i) => {
+    const v = ls.filter(l => l[i] !== '').map(l => Number(l[i])).filter(x => x >= 0 && x <= 1440).sort((a, b) => a - b), m = v.length >> 1;
+    return v.length ? Math.round((v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2) * 10) / 10 : null;
+  };
+  const dias = ls => new Set(ls.map(l => l[iD])).size;
+  const resumo = (ls, d) => {
+    const unicos = f => new Set(ls.filter(l => f(l) && l[iF] !== '').map(l => l[iF])).size;
+    return {tickets: ls.length, respondidos: ls.filter(l => /^\d/.test(l[iR])).length, transferidos: ls.filter(l => l[iS] === 'Transferred').length,
+      sem_tag: ls.filter(l => l[iT] === '').length, contatos: unicos(() => true), matriculados: unicos(l => l[iG] === 'Inscrito - Matriculado'),
+      sem_matricula: unicos(l => l[iG] === 'Inscrito - Sem Matrícula'), dias: d, tmpr_min: mediana(ls, iP), tma_min: mediana(ls, iA)};
+  };
+  const agora = new Date().toISOString();
+  return equipes.map(e => {
+    const membros = e.consultor ? [e.conta] : equipes.filter(x => x.consultor && x.gestor === e.gestor).map(x => x.conta);
+    const grupos = membros.map(k => por.get(k) || []);
+    return {conta: e.conta, consultor: e.consultor, gestor: e.gestor, atualizado_em: agora, ...resumo(grupos.flat(), grupos.reduce((t, g) => t + dias(g), 0))};
+  });
+}
+
 async function enviar(arquivo) {
   const pausa = () => new Promise(ok => setTimeout(ok, 50));
   if (!window.XLSX) await new Promise((ok, erro) => document.head.append(Object.assign(document.createElement('script'),
@@ -122,8 +170,16 @@ async function enviar(arquivo) {
   $('info').textContent = 'Lendo a base de conversas (pode levar um minuto)…'; await pausa();
   const base = XLSX.read(bytes, {sheets: ['Base_Conversas_BI'], dense: true}).Sheets.Base_Conversas_BI;
   if (!base) throw new Error('Aba ausente: Base_Conversas_BI');
-  corrigirResposta(dados.abas[3].blocos, XLSX.utils.sheet_to_json(base, {header: 1, defval: ''}));
-  desenhar(dados);
+  const conversas = XLSX.utils.sheet_to_json(base, {header: 1, defval: ''});
+  corrigirResposta(dados.abas[3].blocos, conversas);
+  const time = await Auth.client.from(EQ).select('conta,consultor,gestor');
+  if (time.error) throw new Error('Não foi possível ler as equipes: ' + time.error.message);
+  const equipes = time.data.length ? metricas(time.data, conversas) : [];
+  desenhar({abas: equipes.length ? [...dados.abas, abaEquipes(equipes)] : dados.abas});
+  if (equipes.length) {
+    const r = await Auth.client.from(EQ).upsert(equipes);
+    if (r.error) throw new Error('Falha ao gravar as equipes: ' + r.error.message);
+  }
   const {error} = await Auth.client.from(TAB).upsert({id: 'bi', dados, atualizado_em: new Date().toISOString()});
   if (error) throw new Error('Falha ao gravar: ' + error.message);
   $('info').textContent = 'Totais gravados no banco.';
@@ -133,10 +189,15 @@ Auth.ready.then(async () => {
   Auth.require(['admin', 'gestor']);
   document.body.hidden = false;
   $('envio').hidden = Auth.current().cargo !== 'admin';
-  const {data, error} = await Auth.client.from(TAB).select('dados,atualizado_em').eq('id', 'bi').maybeSingle();
-  if (error) $('info').textContent = 'Não foi possível ler o banco: ' + error.message;
-  else if (!data) $('info').textContent = 'Nada gravado ainda.';
-  else if (!$('arq').files.length) { desenhar(data.dados); $('info').textContent = 'Atualizado em ' + new Date(data.atualizado_em).toLocaleString('pt-BR'); }
+  const [{data, error}, time] = await Promise.all([Auth.client.from(TAB).select('dados,atualizado_em').eq('id', 'bi').maybeSingle(),
+    Auth.client.from(EQ).select('*')]);
+  if (error || time.error) { $('info').textContent = 'Não foi possível ler o banco: ' + (error || time.error).message; return; }
+  if ($('arq').files.length) return;
+  const abas = [...(data ? data.dados.abas : []), ...(time.data.length ? [abaEquipes(time.data)] : [])];
+  if (abas.length) desenhar({abas});
+  const quando = data || time.data[0];
+  $('info').textContent = !quando ? 'Nada gravado ainda.' : 'Atualizado em ' + new Date(quando.atualizado_em).toLocaleString('pt-BR')
+    + (data ? '' : ' (só Equipes; as demais abas aparecem depois do envio da planilha).');
 });
 
 $('arq').addEventListener('change', async e => {
