@@ -99,14 +99,28 @@ const Core = (() => {
     const H = mx[h].map(norm);
     const col = f => H.findIndex(f);
     const ic = col(x => x === 'CANDIDATO'), inm = [col(x => x.startsWith('NOME USUARIO')), col(x => x.startsWith('NOME'))].find(i => i >= 0) ?? -1, iq = col(x => x === 'QUALIFICADO'),
-          im = col(x => x.startsWith('MATRICULA')), id = col(x => x.startsWith('DATA PAGO')), idq = col(x => x === 'DATA QUALIFICADO');
+          im = col(x => x.startsWith('MATRICULA')), id = col(x => x.startsWith('DATA PAGO')), idq = col(x => x === 'DATA QUALIFICADO'),
+          itc = col(x => x === 'TIPO CONCURSO');
     if ([inm, im, id].some(i => i < 0) || (iq < 0 && idq < 0)) throw new Error('Colunas esperadas no Topo: Nome Usuário, Qualificado (ou Data Qualificado), Matrícula, Data Pago RA.');
-    const rows = [];
+    const rows = [], sem = {};
     for (const r of mx.slice(h + 1)) {
       if (!r || r[ic] == null || r[ic] === '') continue; // pula linha de totais/vazias
-      rows.push({ id: String(r[ic]), nome: norm(r[inm]), qual: iq >= 0 ? Number(r[iq]) === 1 : !!dateKey(r[idq]), mat: Number(r[im]) === 1, date: dateKey(r[id]), dq: idq >= 0 ? dateKey(r[idq]) : null });
+      const x = { id: String(r[ic]).trim(), nome: norm(r[inm]), qual: iq >= 0 ? Number(r[iq]) === 1 : !!dateKey(r[idq]), mat: Number(r[im]) === 1, date: dateKey(r[id]), dq: idq >= 0 ? dateKey(r[idq]) : null };
+      if (x.id === '-') { // sem nº de candidato: cada linha é uma pessoa; sem o nº, pós/técnico só se reconhecem pelo Tipo Concurso
+        if (itc >= 0 && /-(POS|TEC)$/.test(norm(r[itc]))) continue;
+        const k = '-' + x.nome + '|' + (x.dq || x.date);
+        x.id = k + '|' + (sem[k] = (sem[k] || 0) + 1);
+      }
+      rows.push(x);
     }
     return { rows, temDq: idq >= 0 };
+  }
+
+  /* Linhas sem nº não têm identidade própria: as antigas, dentro do período do arquivo novo, saem se não vierem nele.
+     ponytail: supõe exportação completa do período; arquivo filtrado por consultor removeria as sem nº dos demais. */
+  function semNumeroObsoletas(antigas, novas) {
+    const d = x => x.dq || x.date, ds = novas.map(d).filter(Boolean).sort(), ids = new Set(novas.map(x => String(x.id)));
+    return antigas.filter(x => String(x.id).startsWith('-') && !ids.has(String(x.id)) && (!d(x) || (d(x) >= ds[0] && d(x) <= ds[ds.length - 1]))).map(x => String(x.id));
   }
 
   function summarize(rows, semCons) {
@@ -253,6 +267,6 @@ const Core = (() => {
     return { ...res, rows, ...summarize(rows, res.totals.semCons) };
   }
 
-  return { equipe, parseJornada, parseInsc, parseAtend, distribuir, detectMatrix, matrixToObjs, isAceleradorTxt, norm, regToKey, parseAceleradorTxt, parseAceleradorObjs, parseTopoMatrix, compute, view, addDays, dow, ddmm, isKey, mk, toT };
+  return { equipe, parseJornada, parseInsc, parseAtend, distribuir, detectMatrix, matrixToObjs, isAceleradorTxt, norm, regToKey, parseAceleradorTxt, parseAceleradorObjs, parseTopoMatrix, semNumeroObsoletas, compute, view, addDays, dow, ddmm, isKey, mk, toT };
 })();
 if (typeof module !== 'undefined') module.exports = Core;
