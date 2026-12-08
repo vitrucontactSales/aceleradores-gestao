@@ -220,6 +220,7 @@ const Core = (() => {
       if (!gestor && c.last) gestor = c.last.g; // sem venda no Acelerador no período: usa o gestor do registro mais recente dele
       if (!gestor) gestor = globalThis.EQUIPE_FIXA?.[c.chave] || '';
       if (P.ini >= '2026-10-27' && globalThis.PORTAL_SEM_GESTOR?.has(c.chave)) gestor = '';
+      if (P.ini >= '2026-10-27' && gestor && !FORA.has(gestor)) gestor = globalThis.timeDe?.(c.chave) || gestor; // página Usuários manda
       const so = P.soGestor, meu = !so || gestor === so;
       if (so) { // filtro de gestor: Acelerador = só as vendas gravadas com ele
         c.ac = c.acg.get(so) || new Map(); c.g = new Map(c.ac.size ? [[so, sum(c.ac, P.ini, P.fim)]] : []);
@@ -230,7 +231,7 @@ const Core = (() => {
       const qp = sum(c.qp, P.ini, P.fim);
       const fg = (P.forcar && P.forcar.has(c.chave)) || J.has(c.chave);
       if (tot === 0 && c.qual === 0 && qp === 0 && !fg) continue;
-      const ativo = meu && tot > 0 ? 1 : 0, meta = ativo * workDays(globalThis.aPartirDe?.(c.chave, P.ini) || P.ini, P.fim) * P.metaDia;
+      const ativo = meu && tot > 0 && gestor !== globalThis.SAIU ? 1 : 0, meta = ativo * workDays(globalThis.aPartirDe?.(c.chave, P.ini) || P.ini, P.fim) * P.metaDia;
       rows.push({ chave: c.chave, gestor, acG, ac, tp, tot, qual: c.qual, qp, pot: tot + c.qual, ativo, meta, j: J.get(c.chave) || null, eq: equipe(J.get(c.chave)), rost: J.has(c.chave), semDados: tot === 0 && c.qual === 0 && qp === 0,
         pct: meta ? tot / meta : null, falta: Math.max(0, meta - tot), pctPot: meta ? (tot + c.qual) / meta : null,
         faltaPot: Math.max(0, meta - tot - c.qual), _c: c });
