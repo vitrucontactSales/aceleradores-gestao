@@ -34,8 +34,9 @@ p.nota{color:var(--m);font-size:12px;margin:8px 0 0}
 </style>
 </head>
 <body hidden>
-<header><a href="sistemas.html" style="float:right;color:inherit">← Sistemas</a><h1>UNIASSELVI EAD</h1>Início — inscrições e matrículas</header>
+<header><a href="sistemas.html" style="float:right;color:inherit">← Sistemas</a><h1 id="titulo">UNIASSELVI EAD</h1>Início — inscrições e matrículas</header>
 <div class="barra">
+  <label>Modalidade <select id="mod"><option value="ead">EAD</option><option value="semi">Semipresencial</option><option value="pres">Presencial</option></select></label>
   <label>CSV "Dados Inscritos" <input type="file" id="arq" accept=".csv"></label>
   <label><input type="checkbox" id="semLote" checked> Excluir reinscrições em lote de</label>
   <input type="date" id="diaLote" value="2026-11-23" aria-label="Dia do lote">
@@ -63,9 +64,16 @@ const $ = id => document.getElementById(id);
 const num = n => n.toLocaleString('pt-BR');
 const pct = (a, b) => b ? (a / b * 100).toFixed(1).replace('.', ',') + '%' : 'n/d';
 // Só estas colunas são lidas; nome, CPF, nascimento, telefones e e-mail são descartados.
-const COLUNAS = {data:'Data Inscrição', curso:'Nome Curso', polo:'Nome Polo', entrada:'Entrada que aluno escolheu',
+const COLUNAS = {codigo:'Código do Curso', data:'Data Inscrição', curso:'Nome Curso', polo:'Nome Polo', entrada:'Entrada que aluno escolheu',
   tipo:'Inscrito', cupom:'Cupom', matriculou:'Matriculou', dataMat:'Data Matrícula'};
 let base = [];
+// Semipresencial = curso marcado (SP) no Gioconda: código de 5 letras iniciado em "SP". O restante do edital é EAD.
+const semi = r => /^SP.{3}$/.test(r.codigo);
+const MODS = {ead:['EAD', r => !semi(r)], semi:['Semipresencial', semi], pres:['Presencial', () => true]};
+const pedida = new URLSearchParams(location.search).get('m');
+$('mod').value = pedida in MODS ? pedida : 'ead';
+const titular = () => { const t = MODS[$('mod').value][0]; $('titulo').textContent = 'UNIASSELVI ' + t.toUpperCase(); document.title = `Uniasselvi ${t} — Início`; };
+titular();
 
 function lerCSV(texto) {
   const re = /("(?:[^"]|"")*"|[^;\r\n]*)(;|\r\n|\n|$)/g;
@@ -133,13 +141,20 @@ function faixas(id, titulo, valores, limites) {
 
 function desenhar() {
   const lote = $('diaLote').value;
+  const mod = $('mod').value;
+  // O presencial tem edital próprio: um arquivo com cursos SP é do edital EAD.
+  const errado = mod === 'pres' && base.some(semi);
+  $('erro').textContent = errado ? 'Este CSV é do edital EAD. Para o Presencial, exporte "Dados Inscritos" do edital presencial.' : '';
+  document.querySelector('main').hidden = errado;
+  if (errado) { $('info').textContent = ''; return; }
+  const daMod = base.filter(MODS[mod][1]);
   const dados = $('semLote').checked
-    ? base.filter(r => !(r.tipo === 'Reinscrito' && r.data.startsWith(lote)))
-    : base;
+    ? daMod.filter(r => !(r.tipo === 'Reinscrito' && r.data.startsWith(lote)))
+    : daMod;
   const mats = dados.filter(r => r.matriculou === 'S');
   const ultimo = base.reduce((a, r) => Math.max(a, dia(r.data) || 0), 0);
 
-  $('info').textContent = `${num(base.length)} linhas lidas, ${num(base.length - dados.length)} fora pelo filtro. Última inscrição: ${br(ultimo)}.`;
+  $('info').textContent = `${num(base.length)} linhas lidas, ${num(daMod.length)} desta modalidade, ${num(daMod.length - dados.length)} fora pelo filtro. Última inscrição: ${br(ultimo)}.`;
   $('kpis').replaceChildren(...[['Inscritos', num(dados.length)], ['Matrículas', num(mats.length)],
     ['Conversão', pct(mats.length, dados.length)], ['Carteira aberta', num(dados.length - mats.length)]]
     .map(([r, v]) => {
@@ -180,7 +195,6 @@ $('arq').addEventListener('change', async e => {
   $('info').textContent = 'Lendo…';
   try {
     base = lerCSV(new TextDecoder('latin1').decode(await f.arrayBuffer()));
-    document.querySelector('main').hidden = false;
     desenhar();
   } catch (err) {
     document.querySelector('main').hidden = true;
@@ -188,7 +202,7 @@ $('arq').addEventListener('change', async e => {
     $('erro').textContent = err.message;
   }
 });
-['semLote', 'diaLote'].forEach(id => $(id).addEventListener('change', () => base.length && desenhar()));
+['mod', 'semLote', 'diaLote'].forEach(id => $(id).addEventListener('change', () => { titular(); if (base.length) desenhar(); }));
 </script>
 </body>
 </html>

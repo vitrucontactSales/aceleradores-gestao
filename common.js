@@ -21,7 +21,7 @@ document.addEventListener('scroll',esconder,true);
 /* cabeçalho/menus por perfil */
 const SISTEMAS={UniCesumar:['EAD','Semipresencial','Presencial','Terceira'],Uniasselvi:['EAD','Semipresencial','Presencial','Terceira']};
 const PRONTO='UniCesumar|EAD';
-const PRONTOS={[PRONTO]:'index.html','Uniasselvi|EAD':'uniasselvi.html'};
+const PRONTOS={[PRONTO]:'index.html','Uniasselvi|EAD':'uniasselvi.html','Uniasselvi|Semipresencial':'uniasselvi.html?m=semi','Uniasselvi|Presencial':'uniasselvi.html?m=pres'};
 /* divisão escolhida (?k=), validada contra a lista; sem parâmetro = portal pronto */
 const sistemaAtual=()=>{const k=new URLSearchParams(location.search).get('k')||'',[b,m]=k.split('|');return SISTEMAS[b]?.includes(m)?k:PRONTO};
 const linkSistema=k=>PRONTOS[k]||'metas.html?k='+encodeURIComponent(k);
