@@ -3,7 +3,7 @@
 <link rel="icon" href="https://avatars.githubusercontent.com/u/269792220?s=64"><title>Uniasselvi — Base analítica</title><style>
 [hidden]{display:none!important}body{margin:0;font:14px/1.4 system-ui,sans-serif;background:#f4f4f1;color:#111}
 header{background:#ffea00;border-bottom:5px solid #111;padding:12px 18px}h1{margin:0;font-size:20px}header a{float:right;color:inherit}
-nav,.barra{background:#111;color:#fff;padding:8px 18px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+nav,.barra[hidden]{display:none}.barra{background:#111;color:#fff;padding:8px 18px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 button{background:#fff;color:#111;border:0;border-radius:5px;padding:7px 12px;cursor:pointer;font:inherit}button.on{background:#ffea00;font-weight:700}
 main{padding:10px 18px}.r{overflow-x:auto;background:#fff;margin-bottom:18px}
 table{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums}
@@ -13,7 +13,7 @@ td:first-child,th:first-child{text-align:left;min-width:150px}tr.s{background:#f
 </style></head><body hidden>
 <header><a href="uniasselvi.html">← Inscritos (Gioconda)</a><h1>UNIASSELVI — Base analítica do BI</h1>Conversas, inscritos e não inscritos (Databricks/BLiP)</header>
 <div class="barra"><label id="envio" hidden>Atualizar com a planilha <input type="file" id="arq" accept=".xlsx"></label><label id="envioM" hidden>Atualizar metas <input type="file" id="arqm" accept=".xlsx"></label><span id="info" role="status">Carregando…</span></div>
-<nav id="abas"></nav><main></main>
+<div class="barra" id="acesso" hidden></div><nav id="abas"></nav><main></main>
 <script src="auth.js"></script>
 <script>
 'use strict';
@@ -278,9 +278,33 @@ async function enviarMetas(arquivo) {
 const leitorExcel = async () => window.XLSX || new Promise((ok, erro) => document.head.append(Object.assign(document.createElement('script'),
   {src: 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js', onload: ok, onerror: () => erro(new Error('Leitor de Excel indisponível.'))})));
 
+// Quem vê os dados da Uniasselvi: o quadro só aparece para o dono; quem decide é o banco (RLS).
+async function quadroAcesso() {
+  if (!(await Auth.client.rpc('uniasselvi_dono')).data) return;
+  const AC = 'uniasselvi_acesso', [usuarios, {data, error}] = await Promise.all([Auth.listUsers(), Auth.client.from(AC).select('user_id')]);
+  if (error) return;
+  const liberados = new Set(data.map(x => x.user_id)), caixa = $('acesso');
+  caixa.replaceChildren(el('b', 'Quem vê a Uniasselvi além de você: '));
+  for (const u of usuarios) {
+    const cargo = u.cargo || u.perfil;
+    if (u.id === Auth.current().id || u.status !== 'ativo' || !['admin', 'gerente', 'supervisor', 'gestor'].includes(cargo)) continue;
+    const c = Object.assign(el('input'), {type: 'checkbox', checked: liberados.has(u.id)}), r = el('label');
+    r.append(c, ' ' + u.nome + ' (' + cargo + ') ');
+    c.addEventListener('change', async () => {
+      c.disabled = true;
+      const {error} = await (c.checked ? Auth.client.from(AC).insert({user_id: u.id}) : Auth.client.from(AC).delete().eq('user_id', u.id));
+      if (error) { c.checked = !c.checked; $('info').textContent = 'Não foi possível mudar o acesso: ' + error.message; }
+      c.disabled = false;
+    });
+    caixa.append(r);
+  }
+  caixa.hidden = false;
+}
+
 Auth.ready.then(async () => {
   Auth.require(['admin', 'gestor']);
   document.body.hidden = false;
+  quadroAcesso().catch(e => { $('info').textContent = e.message; });
   $('envio').hidden = $('envioM').hidden = Auth.current().cargo !== 'admin';
   const [{data, error}, time, metas] = await Promise.all([Auth.client.from(TAB).select('dados,atualizado_em').eq('id', 'bi').maybeSingle(),
     Auth.client.from(EQ).select('*'), Auth.client.from(TM).select('dados').eq('id', '27.1').maybeSingle()]);
