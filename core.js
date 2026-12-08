@@ -120,7 +120,14 @@ const Core = (() => {
      ponytail: supõe exportação completa do período; arquivo filtrado por consultor removeria as sem nº dos demais. */
   function semNumeroObsoletas(antigas, novas) {
     const d = x => x.dq || x.date, ds = novas.map(d).filter(Boolean).sort(), ids = new Set(novas.map(x => String(x.id)));
-    return antigas.filter(x => String(x.id).startsWith('-') && !ids.has(String(x.id)) && (!d(x) || (d(x) >= ds[0] && d(x) <= ds[ds.length - 1]))).map(x => String(x.id));
+    const out = antigas.filter(x => String(x.id).startsWith('-') && !ids.has(String(x.id)) && (!d(x) || (d(x) >= ds[0] && d(x) <= ds[ds.length - 1]))).map(x => String(x.id));
+    // venda que tinha nº e agora o BI exporta sem: sai a antiga (mesmo consultor, datas e situação), 1 para 1
+    const livres = antigas.filter(x => !/^-|^\d{4}[489]/.test(x.id) && !ids.has(String(x.id)));
+    for (const n of novas) if (String(n.id).startsWith('-')) {
+      const i = livres.findIndex(a => a.nome === n.nome && a.dq === n.dq && a.date === n.date && a.mat === n.mat);
+      if (i >= 0) out.push(String(livres.splice(i, 1)[0].id));
+    }
+    return out;
   }
 
   function summarize(rows, semCons) {
