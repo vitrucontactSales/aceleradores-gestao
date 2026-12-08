@@ -12,7 +12,7 @@ td:first-child,th:first-child{text-align:left;min-width:150px}tr.s{background:#f
 .t{font-weight:700;margin:14px 0 6px;border-left:5px solid #ffea00;padding-left:8px}
 </style></head><body hidden>
 <header><a href="uniasselvi.html">← Inscritos (Gioconda)</a><h1>UNIASSELVI — Base analítica do BI</h1>Conversas, inscritos e não inscritos (Databricks/BLiP)</header>
-<div class="barra"><label id="envio" hidden>Atualizar com a planilha <input type="file" id="arq" accept=".xlsx"></label><span id="info" role="status">Carregando…</span></div>
+<div class="barra"><label id="envio" hidden>Atualizar com a planilha <input type="file" id="arq" accept=".xlsx"></label><label id="envioM" hidden>Atualizar metas <input type="file" id="arqm" accept=".xlsx"></label><span id="info" role="status">Carregando…</span></div>
 <nav id="abas"></nav><main></main>
 <script src="auth.js"></script>
 <script>
@@ -30,7 +30,7 @@ function hms(v) {
   return [s / 3600, s / 60 % 60, s % 60].map(x => String(Math.floor(x)).padStart(2, '0')).join(':');
 }
 
-function desenhar(dados) {
+function desenhar(dados, inicial = 0) {
   const botoes = dados.abas.map(a => el('button', a.nome.replace(/_/g, ' ')));
   const abrir = i => {
     botoes.forEach((b, j) => b.classList.toggle('on', i === j));
@@ -53,7 +53,7 @@ function desenhar(dados) {
   };
   botoes.forEach((b, i) => b.onclick = () => abrir(i));
   $('abas').replaceChildren(...botoes);
-  abrir(0);
+  abrir(inicial);
 }
 
 // A planilha vem com fórmulas sem valor salvo. Calcula só os formatos que ela usa (soma, média, razão), sem eval.
@@ -172,8 +172,7 @@ function metricas(equipes, base) {
 
 async function enviar(arquivo) {
   const pausa = () => new Promise(ok => setTimeout(ok, 50));
-  if (!window.XLSX) await new Promise((ok, erro) => document.head.append(Object.assign(document.createElement('script'),
-    {src: 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js', onload: ok, onerror: () => erro(new Error('Leitor de Excel indisponível.'))})));
+  await leitorExcel();
   const bytes = await arquivo.arrayBuffer();
   $('info').textContent = 'Lendo as abas de resumo…'; await pausa();
   const wb = XLSX.read(bytes, {sheets: ABAS, cellNF: true, sheetStubs: true});
@@ -188,7 +187,8 @@ async function enviar(arquivo) {
   const time = await Auth.client.from(EQ).select('conta,consultor,gestor,geradas,geradas_ate');
   if (time.error) throw new Error('Não foi possível ler as equipes: ' + time.error.message);
   const equipes = time.data.length ? metricas(time.data, conversas) : [];
-  desenhar({abas: equipes.length ? [...dados.abas, abaEquipes(equipes.map((r, i) => ({...time.data[i], ...r})))] : dados.abas});
+  ATUAIS = equipes.length ? [...dados.abas, abaEquipes(equipes.map((r, i) => ({...time.data[i], ...r})))] : dados.abas;
+  mostrar();
   if (equipes.length) {
     const r = await Auth.client.from(EQ).upsert(equipes);
     if (r.error) throw new Error('Falha ao gravar as equipes: ' + r.error.message);
@@ -198,26 +198,107 @@ async function enviar(arquivo) {
   $('info').textContent = 'Totais gravados no banco.';
 }
 
+// ---- Metas do Contact Center: a planilha é a entrada; os cálculos são feitos aqui. Leitura: admin e gerente (RLS). ----
+const TM = 'uniasselvi_metas', MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+let ATUAIS = [], METAS = null;
+const mostrar = i => desenhar({abas: [...ATUAIS, ...(METAS ? [abaMetas(METAS)] : [])]}, i);
+
+function lerMetas(wb) {
+  const d = wb.Sheets['Dias_Edital_27.1'], r = wb.Sheets['Resumo_27.1'];
+  if (!d || !r) throw new Error('Esta não é a planilha de metas (abas Resumo_27.1 e Dias_Edital_27.1).');
+  const num = (v, nome) => { if (typeof v !== 'number' || !(v >= 0)) throw new Error('Valor inválido em ' + nome); return v; };
+  const cel = a => num(r[a]?.v, 'Resumo_27.1!' + a);
+  const opc = (v, nome) => v === undefined || v === '' || v === null ? null : num(v, nome);
+  const dias = XLSX.utils.sheet_to_json(d, {header: 1}).slice(1).filter(l => typeof l[0] === 'number').map(l => {
+    const data = new Date(Math.round((l[0] - 25569) * 864e5)).toISOString().slice(0, 10);
+    return [data, String(l[4] || '').slice(0, 40), opc(l[7], 'conversas ' + data), opc(l[9], 'interno ' + data), opc(l[10], 'externo ' + data)];
+  });
+  const metas = ['C', 'D', 'E', 'F', 'G', 'H', 'I'].map(c => cel(c + '14'));
+  if (new Set(dias.map(x => x[0].slice(0, 7))).size !== metas.length) throw new Error('O calendário não tem os 7 meses do edital.');
+  return {hc: cel('C12'), prod: cel('C7'), metas, dias};
+}
+
+function abaMetas({hc, prod, metas, dias}) {
+  const n = (v, c = 0) => v.toLocaleString('pt-BR', {maximumFractionDigits: c});
+  const br = s => s.split('-').reverse().join('/');
+  const feitos = dias.filter(x => x[3] != null || x[4] != null);
+  const ultimo = feitos.length ? feitos[feitos.length - 1][0] : '';
+  const soma = ls => ls.reduce((t, [, , conv, int, ext]) => {
+    const tot = (int || 0) + (ext || 0);
+    return {int: t.int + (int || 0), ext: t.ext + (ext || 0), tot: t.tot + tot, conv: t.conv + (conv || 0), comConv: t.comConv + (conv ? tot : 0)};
+  }, {int: 0, ext: 0, tot: 0, conv: 0, comConv: 0});
+  const meses = [...new Set(dias.map(x => x[0].slice(0, 7)))].map((k, i) => {
+    const ls = dias.filter(x => x[0].startsWith(k)), du = ls.filter(x => x[1] === 'Dia Util').length;
+    return {k, nome: MES[+k.slice(5) - 1] + '/' + k.slice(2, 4), meta: metas[i], du, dsb: du + ls.filter(x => x[1] === 'Sabado').length, ...soma(ls)};
+  });
+  const T = meses.reduce((t, m) => Object.fromEntries(Object.keys(t).map(k => [k, t[k] + m[k]])), {meta: 0, du: 0, dsb: 0, int: 0, ext: 0, tot: 0, conv: 0, comConv: 0});
+  const linhasT = [...meses, {...T, nome: 'TOTAL'}];
+  const capacidade = (m, d) => [d, n(m.meta / (hc * d), 2), n(hc * d * prod), n(hc * d * prod - m.meta)];
+  const atual = meses.find(m => m.k === ultimo.slice(0, 7));
+  const restantes = atual ? dias.filter(x => x[0] > ultimo && x[0].startsWith(atual.k) && x[1] === 'Dia Util').length : 0;
+  const falta = atual ? Math.max(atual.meta - atual.tot, 0) : 0;
+  let acum = 0;
+  const diario = feitos.length ? dias.filter(x => x[0] <= ultimo).map(([data, cat, conv, int, ext]) => {
+    const m = meses.find(x => data.startsWith(x.k)), meta = cat === 'Dia Util' ? Math.round(m.meta / m.du) : 0, tot = (int || 0) + (ext || 0);
+    acum += tot;
+    return [br(data), cat, n(meta), n(tot), n(tot - meta), n(acum), conv == null ? 'n/d' : n(conv), pc(tot, conv)];
+  }) : [];
+  const semanas = new Map();
+  for (const x of dias.filter(x => x[0] <= ultimo)) {
+    const [a, mes, dia] = x[0].split('-').map(Number);
+    const k = MES[mes - 1] + '/' + String(a).slice(2) + ' — semana ' + (Math.floor((dia + new Date(Date.UTC(a, mes - 1, 1)).getUTCDay() - 1) / 7) + 1);
+    (semanas.get(k) || semanas.set(k, []).get(k)).push(x);
+  }
+  const bloco = (titulo, linhas, notas = []) => ({titulos: [titulo], linhas, notas});
+  return {nome: 'Metas', blocos: [
+    ...(atual ? [bloco('MÊS CORRENTE — realizado lançado até ' + br(ultimo),
+      [['Mês', 'Meta', 'Realizado', 'Faltam', 'Dias úteis restantes', 'Necessário por dia útil', 'Por pessoa/dia'],
+        [atual.nome, n(atual.meta), n(atual.tot), n(falta), restantes, restantes ? n(falta / restantes) : 'n/d', restantes ? n(falta / restantes / hc, 2) : 'n/d']])] : []),
+    bloco('META x REALIZADO POR MÊS', [['Mês', 'Meta', 'Interno', 'Externo', 'Realizado', '% atingido', 'Saldo', 'Conversas', '% conversão'],
+      ...linhasT.map(m => [m.nome, n(m.meta), n(m.int), n(m.ext), n(m.tot), pc(m.tot, m.meta), n(m.tot - m.meta), n(m.conv), pc(m.comConv, m.conv)])]),
+    bloco('CAPACIDADE — ' + hc + ' pessoas a ' + prod + ' matrículas por dia', [['Mês', 'Dias seg–sex', 'Necessário/pessoa/dia', 'Capacidade', 'Folga ou déficit', 'Dias seg–sáb', 'Necessário/pessoa/dia', 'Capacidade', 'Folga ou déficit'],
+      ...linhasT.map(m => [m.nome, ...capacidade(m, m.du), ...capacidade(m, m.dsb)])], ['Dias já sem feriados e pontos facultativos nacionais. Quadro de pessoas informado na planilha (edital 26.2).']),
+    bloco('POR SEMANA (domingo a sábado)', [['Semana', 'Interno', 'Externo', 'Total', 'Conversas', '% conversão'],
+      ...[...semanas].map(([k, ls]) => { const s = soma(ls); return [k, n(s.int), n(s.ext), n(s.tot), n(s.conv), pc(s.comConv, s.conv)]; })]),
+    bloco('DIA A DIA', [['Data', 'Tipo de dia', 'Meta do dia', 'Realizado', 'Saldo', 'Acumulado', 'Conversas', '% conversão'], ...diario],
+      ['Meta do dia = meta do mês ÷ dias úteis de segunda a sexta; sábado, domingo e feriado têm meta zero.'])
+  ]};
+}
+
+async function enviarMetas(arquivo) {
+  await leitorExcel();
+  const dados = lerMetas(XLSX.read(await arquivo.arrayBuffer(), {sheets: ['Resumo_27.1', 'Dias_Edital_27.1']}));
+  const {error} = await Auth.client.from(TM).upsert({id: '27.1', dados, atualizado_em: new Date().toISOString()});
+  if (error) throw new Error('Falha ao gravar as metas: ' + error.message);
+  METAS = dados;
+  mostrar(ATUAIS.length);
+  $('info').textContent = 'Metas gravadas no banco.';
+}
+
+const leitorExcel = async () => window.XLSX || new Promise((ok, erro) => document.head.append(Object.assign(document.createElement('script'),
+  {src: 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js', onload: ok, onerror: () => erro(new Error('Leitor de Excel indisponível.'))})));
+
 Auth.ready.then(async () => {
   Auth.require(['admin', 'gestor']);
   document.body.hidden = false;
-  $('envio').hidden = Auth.current().cargo !== 'admin';
-  const [{data, error}, time] = await Promise.all([Auth.client.from(TAB).select('dados,atualizado_em').eq('id', 'bi').maybeSingle(),
-    Auth.client.from(EQ).select('*')]);
+  $('envio').hidden = $('envioM').hidden = Auth.current().cargo !== 'admin';
+  const [{data, error}, time, metas] = await Promise.all([Auth.client.from(TAB).select('dados,atualizado_em').eq('id', 'bi').maybeSingle(),
+    Auth.client.from(EQ).select('*'), Auth.client.from(TM).select('dados').eq('id', '27.1').maybeSingle()]);
   if (error || time.error) { $('info').textContent = 'Não foi possível ler o banco: ' + (error || time.error).message; return; }
-  if ($('arq').files.length) return;
-  const abas = [...(data ? data.dados.abas : []), ...(time.data.length ? [abaEquipes(time.data)] : [])];
-  if (abas.length) desenhar({abas});
+  if ($('arq').files.length || $('arqm').files.length) return;
+  ATUAIS = [...(data ? data.dados.abas : []), ...(time.data.length ? [abaEquipes(time.data)] : [])];
+  METAS = metas.data?.dados || null; // quem não é admin/gerente não recebe linha nenhuma
+  if (ATUAIS.length || METAS) mostrar();
   const quando = data || time.data[0];
   $('info').textContent = !quando ? 'Nada gravado ainda.' : 'Atualizado em ' + new Date(quando.atualizado_em).toLocaleString('pt-BR')
     + (data ? '' : ' (só Equipes; as demais abas aparecem depois do envio da planilha).');
 });
 
-$('arq').addEventListener('change', async e => {
+for (const [id, acao] of [['arq', enviar], ['arqm', enviarMetas]]) $(id).addEventListener('change', async e => {
   const f = e.target.files[0];
   if (!f) return;
   e.target.disabled = true;
-  try { await enviar(f); } catch (err) { $('info').textContent = err.message; }
+  try { await acao(f); } catch (err) { $('info').textContent = err.message; }
   e.target.disabled = false;
 });
 </script></body></html>
