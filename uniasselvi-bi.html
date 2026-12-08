@@ -124,17 +124,19 @@ function corrigirResposta(blocos, base) {
 const EQ = 'uniasselvi_equipes';
 const pc = (a, b) => b ? (a / b * 100).toFixed(1).replace('.', ',') + '%' : 'n/d';
 const n1 = v => v == null ? 'n/d' : Number(v).toLocaleString('pt-BR', {maximumFractionDigits: 1});
-const CAB = ['Tickets', 'Tickets por dia ativo', '% 1ª resposta', '1ª resposta, mediana (min)', 'Atendimento, mediana (min)', '% transferido',
+const CAB = ['Matrículas geradas**', 'Tickets', 'Tickets por dia ativo', '% 1ª resposta', '1ª resposta, mediana (min)', 'Atendimento, mediana (min)', '% transferido',
   '% sem tabulação', 'Contatos atendidos', 'Matriculados*', 'Inscritos s/ matrícula', '% matriculados'];
-const colunas = r => [n1(r.tickets), n1(r.dias ? r.tickets / r.dias : null), pc(r.respondidos, r.tickets), n1(r.tmpr_min), n1(r.tma_min),
+const colunas = r => [n1(r.geradas), n1(r.tickets), n1(r.dias ? r.tickets / r.dias : null), pc(r.respondidos, r.tickets), n1(r.tmpr_min), n1(r.tma_min),
   pc(r.transferidos, r.tickets), pc(r.sem_tag, r.tickets), n1(r.contatos), n1(r.matriculados), n1(r.sem_matricula), pc(r.matriculados, r.contatos)];
 
 function abaEquipes(linhas) {
-  const ordem = f => linhas.filter(f).sort((a, b) => b.matriculados - a.matriculados);
+  const ordem = f => linhas.filter(f).sort((a, b) => b.geradas - a.geradas || b.matriculados - a.matriculados);
+  const ate = String(linhas.find(r => r.geradas_ate)?.geradas_ate || '').split('-').reverse().join('/');
   const gestores = ordem(r => !r.consultor);
   const bloco = (titulo, nome, lista, notas = []) => ({titulos: [titulo], notas, linhas: [[nome, ...CAB], ...lista.map(r => [r.consultor || r.gestor, ...colunas(r)])]});
   return {nome: 'Equipes', blocos: [
-    bloco('POR GESTOR', 'Gestor', gestores, ['* Contatos atendidos que constam como matriculados na base, inclusive de semestres anteriores. Não é venda creditada ao consultor.']),
+    bloco('POR GESTOR', 'Gestor', gestores, ['* Contatos atendidos que constam como matriculados na base, inclusive de semestres anteriores. Não é venda creditada ao consultor.',
+      '** Campo "Quem gerou" do relatório Matrículas Efetivadas (Gioconda), edital 2027/1, de 01/11/2026 a ' + (ate || 'n/d') + '. Matrícula não confirma pagamento.']),
     ...gestores.map(g => bloco('CONSULTORES — ' + g.gestor, 'Consultor', ordem(r => r.consultor && r.gestor === g.gestor)))
   ]};
 }
@@ -183,10 +185,10 @@ async function enviar(arquivo) {
   if (!base) throw new Error('Aba ausente: Base_Conversas_BI');
   const conversas = XLSX.utils.sheet_to_json(base, {header: 1, defval: ''});
   corrigirResposta(dados.abas[3].blocos, conversas);
-  const time = await Auth.client.from(EQ).select('conta,consultor,gestor');
+  const time = await Auth.client.from(EQ).select('conta,consultor,gestor,geradas,geradas_ate');
   if (time.error) throw new Error('Não foi possível ler as equipes: ' + time.error.message);
   const equipes = time.data.length ? metricas(time.data, conversas) : [];
-  desenhar({abas: equipes.length ? [...dados.abas, abaEquipes(equipes)] : dados.abas});
+  desenhar({abas: equipes.length ? [...dados.abas, abaEquipes(equipes.map((r, i) => ({...time.data[i], ...r})))] : dados.abas});
   if (equipes.length) {
     const r = await Auth.client.from(EQ).upsert(equipes);
     if (r.error) throw new Error('Falha ao gravar as equipes: ' + r.error.message);
