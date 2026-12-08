@@ -33,7 +33,7 @@ async function draw(){let us;try{us=await Auth.listUsers()}catch(x){return m(x.m
  $('todos').innerHTML=GRP.map(([pf,t])=>{const g=l.filter(u=>u.perfil===pf);return g.length?`<h2 style="margin:18px 0 6px">${t} (${g.length})</h2><table><tr><th>Nome</th><th>E-mail</th>${pf==='consultor'?'<th>Gestor</th>':''}<th>Perfil</th><th>Status</th><th></th></tr>${g.map(row).join('')}</table>`:''}).join('')||'<span class="mut">Nenhum usuário.</span>';
  await drawEq(us);if(ADM)await drawConv(us)}
 let US=[],STA={},semTab=false;
-const SIT={ativo:'Ativo (trabalhando)',folga:'Folga (campanha)',atestado:'Atestado'},brd=d=>d.split('-').reverse().join('/');
+const SIT={ativo:'Ativo (trabalhando)',folga:'Folga (campanha)',atestado:'Atestado',ferias:'Férias'},brd=d=>d.split('-').reverse().join('/');
 async function drawEq(us){US=us;const r=await Auth.client.from('portal_consultor_status').select('email,status,inicio,fim');
  semTab=!!r.error;STA=Object.fromEntries((r.data||[]).map(x=>[x.email,x]));pintaEq()}
 /* situação que vale hoje: período encerrado volta a ativo */
@@ -45,7 +45,7 @@ function pintaEq(){const alto=me.cargo!=='gestor'&&me.cargo!=='supervisor',vis=M
  f.innerHTML=[['*','Todas as equipes'],...gs.map(g=>[g,nome(g)]),['-','Sem equipe'],['x','Saíram da equipe']].map(([k,t])=>`<option value="${esc(k)}">${esc(t)} (${vis.filter(b=>doFiltro(b,k)).length})</option>`).join('');
  f.value=v;if(!f.value)f.value='*';
  const L=vis.filter(b=>doFiltro(b,f.value)),n=k=>L.filter(b=>hojeSt(b.email)===k).length;
- $('eqRes').textContent=semTab?'A situação do consultor ainda não está ligada: falta criar a tabela no banco (equipes-status.sql).':`Hoje: ${n('ativo')} ativos · ${n('folga')} de folga · ${n('atestado')} de atestado`;
+ $('eqRes').textContent=semTab?'A situação do consultor ainda não está ligada: falta criar a tabela no banco (equipes-status.sql).':`Hoje: ${n('ativo')} ativos · ${n('folga')} de folga · ${n('atestado')} de atestado · ${n('ferias')} de férias`;
  const linha=b=>{const e=esc(b.email),x=STA[b.email],vale=x&&x.status!=='ativo'&&x.fim>=hojeIso(),s=vale?x.status:'ativo',off=semTab||!b.ativo?'disabled':'',
   opt=(b.gestor_email?'':'<option value="">— escolher —</option>')+gs.map(g=>`<option value="${esc(g)}" ${g===b.gestor_email?'selected':''}>${esc(nome(g))}</option>`).join('');
   return `<tr data-e="${e}"><td>${esc(b.nome)}${b.perfil==='consultor'?'':` <span class="mut">(${esc(b.perfil)})</span>`}</td><td><select aria-label="Gestor de ${esc(b.nome)}" data-gestor ${b.ativo?'':'disabled'}>${opt}</select></td>
