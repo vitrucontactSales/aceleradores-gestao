@@ -82,3 +82,23 @@ const GESTORES_FORA=new Set(['Jhonatan Erik Ribeiro Dias']);
 const gestorFora=g=>{const n=String(gestorNome(g||'')||'').trim();return !n||GESTORES_FORA.has(n)};
  
  
+
+/* Aviso de retorno (atestado, folga, férias) para quem cuida da equipe. O banco (RLS) já limita o gestor à própria equipe. */
+const somaDias=(d,n)=>new Date(Date.parse(d)+n*864e5).toISOString().slice(0,10);
+/* volta = 1º dia de semana depois do fim. ponytail: não considera feriado; usar a lista da Base de dados se precisar */
+function retornos(linhas,hoje){
+  return linhas.map(x=>{let v=somaDias(x.fim,1);while(new Date(v).getUTCDay()%6===0)v=somaDias(v,1);return{...x,volta:v}})
+    .filter(x=>x.status!=='ativo'&&x.volta>=hoje&&x.volta<=somaDias(hoje,3)).sort((a,b)=>a.volta.localeCompare(b.volta));
+}
+async function avisaRetornos(){
+  const u=Auth.current();
+  if(!u||!['admin','gerente','gestor','supervisor'].includes(u.cargo))return;
+  const hoje=hojeIso(),s=await Auth.client.from('portal_consultor_status').select('email,status,fim').neq('status','ativo').gte('fim',somaDias(hoje,-4));
+  const L=retornos(s.data||[],hoje);
+  if(!L.length)return;
+  const m=await Auth.client.from('portal_membros').select('email,nome').in('email',L.map(x=>x.email)).eq('ativo',true);
+  const nome=Object.fromEntries((m.data||[]).map(x=>[x.email,x.nome])),de={atestado:'do atestado',folga:'da folga',ferias:'das férias'};
+  const itens=L.filter(x=>nome[x.email]).map(x=>`<li><b>${esc(nome[x.email])}</b> volta ${de[x.status]} ${x.volta===hoje?'hoje':x.volta===somaDias(hoje,1)?'amanhã':'em '+brD(x.volta).slice(0,5)}</li>`);
+  if(itens.length)document.querySelector('main')?.insertAdjacentHTML('afterbegin',`<div class="msg ok" role="status">Retornos da equipe<ul style="margin:6px 0 0">${itens.join('')}</ul></div>`);
+}
+if(typeof Auth!=='undefined'&&/(\/|sistemas\.html|index\.html|admin\.html)$/.test(location.pathname))Auth.ready.then(avisaRetornos);
