@@ -15,7 +15,7 @@ async function lista(){let a;try{a=await Dados.lista()}catch(x){return $('lista'
  $('tl').textContent=pode()?'Registros':'Meus registros';
  $('lista').innerHTML=a.length?`<table><tr><th>Candidato</th><th>Consultor</th><th>Pagamento</th><th>Polo</th><th>Curso</th><th></th></tr>${a.map(r=>`<tr><td>${esc(r.candidato)}</td><td>${esc(r.consultor)}</td><td>${esc(r.data_pagamento)}</td><td>${esc(r.polo)}</td><td>${esc(r.tipo_curso)}</td><td>${pode()?`<button class="sec" data-ed="${r.id}">✏️</button> <button class="sec" data-del="${r.id}">🗑️</button>`:''}</td></tr>`).join('')}</table>`:'<span class="mut">Nenhum registro.</span>'}
 $('f').onsubmit=async e=>{e.preventDefault();const F=$('comp').files[0],W=F?await Comp.ler(F).catch(x=>(m('Comprovante: '+x.message,'er'),0)):null;if(F&&!W)return;const c=$('candidato').value.trim();
- if(!CANDIDATO_OK(c))return m('Número do candidato inválido: só dígitos; no processo 51.2027 começa com 20275 (não 20265). Não use CPF.','er');
+ if(!CANDIDATO_OK(c))return m('Número do candidato inválido: só dígitos; no processo 51.2027 começa com 202751 (não 202651). Não use CPF.','er');
  const cpf=$('cpf').value.replace(/\D/g,'');if(!CPF_OK(cpf))return m('CPF do candidato inválido.','er');
  const bt=$('f').querySelector('button');bt.disabled=true;
  try{if(await Dados.existe(c))return m('Candidato já registrado.','er');

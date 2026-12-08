@@ -85,7 +85,7 @@ $('eX').onclick=()=>$('ed').close();
 $('eOk').onclick=()=>{const r=ALL.find(x=>String(x.id)===alvo),n={},a={},mo=$('eM').value.trim(),er=t=>{$('eE').textContent=t;$('eE').classList.remove('hide')};
  document.querySelectorAll('#eF input').forEach(i=>{const v=i.value.trim();if(v!==val(r,i.dataset.k,i.type)){n[i.dataset.k]=v;a[i.dataset.k]=r[i.dataset.k]??''}});
  if(!Object.keys(n).length)return er('Nenhum campo foi alterado.');
- if(n.candidato!==undefined&&!CANDIDATO_OK(n.candidato))return er('Nº do candidato inválido: só dígitos; no processo 51.2027 começa com 20275 (não 20265). Não use CPF.');
+ if(n.candidato!==undefined&&!CANDIDATO_OK(n.candidato))return er('Nº do candidato inválido: só dígitos; no processo 51.2027 começa com 202751 (não 202651). Não use CPF.');
  if(me.perfil==='gestor'&&!mo)return er('Informe a observação justificando a alteração.');
  $('eOk').disabled=true;Edic.salvar(alvo,a,n,mo,me.nome).then(()=>{Object.assign(r,n,{editado:true});$('ed').close();m('Registro editado e alteração registrada no histórico.','ok');opcoes();filtrar()}).catch(x=>er(x.message)).finally(()=>$('eOk').disabled=false)};
 $('dlg').addEventListener('close',()=>{if($('dlg').returnValue==='ok'&&$('dM').value.trim())decidir(alvo,'reprovado',$('dM').value.trim())});
