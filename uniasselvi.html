@@ -41,7 +41,8 @@ p.nota{color:var(--m);font-size:12px;margin:8px 0 0}
   <label>CSV "Dados Inscritos" <input type="file" id="arq" accept=".csv"></label>
   <label><input type="checkbox" id="semLote" checked> Excluir reinscrições em lote de</label>
   <input type="date" id="diaLote" value="2026-11-23" aria-label="Dia do lote">
-  <span id="info" role="status">Escolha o arquivo.</span>
+  <button id="gravar" type="button" hidden></button>
+  <span id="info" role="status">Carregando do banco…</span>
   <span id="erro" role="alert"></span>
 </div>
 <main hidden>
@@ -60,14 +61,14 @@ p.nota{color:var(--m);font-size:12px;margin:8px 0 0}
 <script>
 'use strict';
 // guarda de tela; a página não tem dados embutidos
-Auth.ready.then(() => { Auth.require(['admin','gestor']); document.body.hidden = false; });
+Auth.ready.then(() => { Auth.require(['admin','gestor']); document.body.hidden = false; carregar(); });
 const $ = id => document.getElementById(id);
 const num = n => n.toLocaleString('pt-BR');
 const pct = (a, b) => b ? (a / b * 100).toFixed(1).replace('.', ',') + '%' : 'n/d';
 // Só estas colunas são lidas; nome, CPF, nascimento, telefones e e-mail são descartados.
-const COLUNAS = {codigo:'Código do Curso', data:'Data Inscrição', curso:'Nome Curso', polo:'Nome Polo', entrada:'Entrada que aluno escolheu',
+const COLUNAS = {insc:'Código Inscrição', codigo:'Código do Curso', data:'Data Inscrição', curso:'Nome Curso', polo:'Nome Polo', entrada:'Entrada que aluno escolheu',
   tipo:'Inscrito', cupom:'Cupom', matriculou:'Matriculou', dataMat:'Data Matrícula'};
-let base = [];
+let base = [], banco = [], doArquivo = false, amostraOk = false;
 // Semipresencial = curso marcado (SP) no Gioconda: código de 5 letras iniciado em "SP". O restante do edital é EAD.
 const semi = r => /^SP.{3}$/.test(r.codigo);
 const MODS = {ead:['EAD', r => !semi(r)], semi:['Semipresencial', semi], pres:['Presencial', () => true]};
@@ -189,6 +190,73 @@ function desenhar() {
   funil('uf', 'UF', dados, r => (r.polo.match(/\/([A-Z]{2})\b/) || [, 'Não identificada'])[1], 30);
 }
 
+// Banco: tabela uniasselvi_inscritos, sem dados pessoais. Quem lê e grava é decidido pelo banco (RLS).
+const TAB = 'uniasselvi_inscritos', admin = () => (Auth.current() || {}).cargo === 'admin';
+const edital = () => $('mod').value === 'pres' ? 'presencial' : 'ead';
+const iso = s => /^\d{4}-\d{2}-\d{2}/.test(s) && !s.startsWith('0000') ? s.slice(0, 10) : null;
+const validos = () => base.filter(r => /^\d{5,15}$/.test(r.insc) && iso(r.data));
+
+function botao() {
+  const b = $('gravar');
+  b.hidden = !(doArquivo && admin() && base.length) || document.querySelector('main').hidden;
+  b.textContent = amostraOk ? `Gravar tudo no banco (${num(validos().length)})` : 'Gravar amostra de 100 no banco';
+}
+
+function doBanco() {
+  base = banco.filter(r => r.modalidade === edital());
+  botao();
+  if (base.length) return desenhar();
+  document.querySelector('main').hidden = true;
+  $('info').textContent = 'Nada gravado no banco para esta modalidade.';
+}
+
+// ponytail: baixa a tabela inteira em páginas de 1000; passar para totais calculados no banco se ficar lento.
+async function carregar() {
+  try {
+    const linhas = [];
+    for (let ultimo = '';;) {
+      const {data, error} = await Auth.client.from(TAB).select('*').gt('codigo_inscricao', ultimo).order('codigo_inscricao').limit(1000);
+      if (error) throw error;
+      if (!data.length) break;
+      linhas.push(...data);
+      ultimo = data[data.length - 1].codigo_inscricao;
+      if (!doArquivo) $('info').textContent = `Carregando do banco… ${num(linhas.length)}`;
+    }
+    banco = linhas.map(r => ({modalidade:r.modalidade, insc:r.codigo_inscricao, codigo:r.codigo_curso || '', data:r.data_inscricao,
+      curso:r.curso || '', polo:r.polo || '', entrada:r.entrada || '', tipo:r.tipo || '', cupom:r.cupom || '',
+      matriculou:r.matriculou ? 'S' : 'N', dataMat:r.data_matricula || ''}));
+    if (!doArquivo) doBanco();
+  } catch (err) {
+    $('info').textContent = 'Escolha o arquivo.';
+    $('erro').textContent = 'Não foi possível ler o banco: ' + err.message;
+  }
+}
+
+$('gravar').addEventListener('click', async () => {
+  const b = $('gravar'), modalidade = edital();
+  $('erro').textContent = '';
+  // Um CSV do edital EAD sempre tem cursos SP; sem eles, é provável que seja o presencial.
+  if (modalidade === 'ead' && !base.some(semi)) { $('erro').textContent = 'Este CSV não parece ser do edital EAD. Nada foi gravado.'; return; }
+  const agora = new Date().toISOString(), todos = validos(), alvo = amostraOk ? todos : todos.slice(0, 100);
+  const linhas = alvo.map(r => ({codigo_inscricao:r.insc, modalidade, data_inscricao:iso(r.data), codigo_curso:r.codigo, curso:r.curso,
+    polo:r.polo, entrada:r.entrada, tipo:r.tipo, cupom:r.cupom, matriculou:r.matriculou === 'S', data_matricula:iso(r.dataMat), atualizado_em:agora}));
+  b.disabled = true;
+  try {
+    for (let i = 0; i < linhas.length; i += 1000) {
+      $('info').textContent = `Gravando… ${num(i)} de ${num(linhas.length)}`;
+      const {error} = await Auth.client.from(TAB).upsert(linhas.slice(i, i + 1000), {onConflict:'codigo_inscricao'});
+      if (error) throw error;
+    }
+    $('info').textContent = `${num(linhas.length)} linhas gravadas no banco.` + (base.length > todos.length ? ` ${num(base.length - todos.length)} ignoradas (código ou data inválidos).` : '');
+    amostraOk = true;
+    botao();
+  } catch (err) {
+    $('erro').textContent = 'Falha ao gravar: ' + err.message;
+  } finally {
+    b.disabled = false;
+  }
+});
+
 $('arq').addEventListener('change', async e => {
   const f = e.target.files[0];
   if (!f) return;
@@ -196,14 +264,16 @@ $('arq').addEventListener('change', async e => {
   $('info').textContent = 'Lendo…';
   try {
     base = lerCSV(new TextDecoder('latin1').decode(await f.arrayBuffer()));
-    desenhar();
+    doArquivo = true; amostraOk = false;
+    desenhar(); botao();
   } catch (err) {
     document.querySelector('main').hidden = true;
     $('info').textContent = '';
     $('erro').textContent = err.message;
+    $('gravar').hidden = true;
   }
 });
-['mod', 'semLote', 'diaLote'].forEach(id => $(id).addEventListener('change', () => { titular(); if (base.length) desenhar(); }));
+['mod', 'semLote', 'diaLote'].forEach(id => $(id).addEventListener('change', () => { titular(); if (!doArquivo) doBanco(); else if (base.length) { desenhar(); botao(); } }));
 </script>
 </body>
 </html>
