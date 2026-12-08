@@ -93,7 +93,7 @@ function retornos(linhas,hoje){
 async function avisaRetornos(){
   const u=Auth.current();
   if(!u||!['admin','gerente','gestor','supervisor'].includes(u.cargo))return;
-  const hoje=hojeIso(),s=await Auth.client.from('portal_consultor_status').select('email,status,fim').neq('status','ativo').gte('fim',somaDias(hoje,-4));
+  const hoje=hojeIso(),s=await Auth.client.from('portal_consultor_status').select('email,status,fim').in('status',['atestado','folga','ferias']).gte('fim',somaDias(hoje,-4));
   const L=retornos(s.data||[],hoje);
   if(!L.length)return;
   const m=await Auth.client.from('portal_membros').select('email,nome').in('email',L.map(x=>x.email)).eq('ativo',true);
