@@ -110,7 +110,8 @@ header.menu .tag{font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;
       <p class="st" id="stTopo" role="status" aria-live="polite"><b>Topo:</b> aguardando…</p>
       <p class="st" id="stInsc" role="status" aria-live="polite"><b>Inscritos:</b> opcional</p>
       <p class="st" id="stAtend" role="status" aria-live="polite"><b>Atendimentos:</b> opcional (fica só neste computador: tem telefone e CPF)</p>
-      <p class="hint grow" id="hArq">Escolha os dois de uma vez ou arraste para cá; o tipo é identificado pelo conteúdo (colunas), não pelo nome.</p>
+      <p class="st" id="stOmniTxt" role="status" aria-live="polite"><b>Conversas (.txt):</b> opcional (um .txt do Omnichat por consultor; fica só neste computador: tem telefone e CPF)</p>
+<p class="hint grow" id="hArq">Escolha os dois de uma vez ou arraste para cá; o tipo é identificado pelo conteúdo (colunas), não pelo nome.</p>
     </div>
     <p class="st" id="stGeral" role="alert"></p>
   </section>
@@ -152,12 +153,12 @@ header.menu .tag{font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;
 <script src="core.js?v=3"></script>
 <script src="idb.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
-<script src="omniagg.js"></script>
+<script src="omniagg.js"></script><script src="omnitxt.js"></script>
 <script>(() => {
   const $ = id => document.getElementById(id);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const S = { acel: null, topo: null, insc: null, atend: null, temDq: false };
-  const NOMES = { stAcel: 'Acelerador: ', stTopo: 'Topo: ', stAtend: 'Atendimentos: ', stInsc: 'Inscritos: ' };
+  const NOMES = { stAcel: 'Acelerador: ', stTopo: 'Topo: ', stAtend: 'Atendimentos: ', stInsc: 'Inscritos: ', stOmniTxt: 'Conversas (.txt): ' };
   function status(id, t, ok) { const e = $(id); e.textContent = (NOMES[id] || '') + t; e.className = 'st ' + (ok ? 'okst' : 'errst'); }
   const quando = iso => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   const meuNome = () => { try { return sessionStorage.getItem('painel_nome') || ''; } catch (e) { return ''; } };
@@ -221,7 +222,8 @@ header.menu .tag{font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;
     $('stGeral').textContent = ''; const erros = [];
     for (const f of files) {
       try {
-        if (await OmniAgg.eh(f)) { await publicarOmni(f); continue; }
+        if (await OmniTxt.eh(f)) { await OmniTxt.salvar(f); status('stOmniTxt', await OmniTxt.resumo(), true); continue; }
+if (await OmniAgg.eh(f)) { await publicarOmni(f); continue; }
         const r = await classify(f);
         if (!r.rows.length) throw new Error('tipo reconhecido, mas sem linhas válidas.');
         const txt = `✓ ${r.rows.length.toLocaleString('pt-BR')} ${r.tipo === 'acel' ? 'registros' : r.tipo === 'atend' ? 'atendimentos' : r.tipo === 'insc' ? 'inscritos' : 'candidatos'}` + (r.bad ? ` (${r.bad} ignorados)` : '') + ` · ${f.name.length > 24 ? f.name.slice(0, 22) + '…' : f.name} · ainda não publicado`;
@@ -311,7 +313,8 @@ header.menu .tag{font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;
     window.__cfgChanged = () => { guardarLocal(); agendar(); }; document.addEventListener('input', ev => { const id = ev.target.id || ''; if (CFG_IDS.includes(id) || /^c\d.*[if]$/.test(id)) window.__cfgChanged(); });
     let tmr; const agendar = () => { clearTimeout(tmr); $('shInfo').textContent = 'Salvando parâmetros…'; tmr = setTimeout(() => publicar([['config', lerCfg()]]), 1500); }; // salva sozinho 1,5 s depois da última edição
     const a = await IDB.get('atend').catch(() => null); if (a) { S.atend = a.rows; status('stAtend', `✓ ${a.rows.length.toLocaleString('pt-BR')} atendimentos · só neste computador (${quando(a.em)})`, true); }
-    await atualizar(true); // config do banco sempre vale (ciclos 2025 etc.)
+    { const ot = await OmniTxt.resumo().catch(() => ''); if (ot) status('stOmniTxt', ot, true); }
+await atualizar(true); // config do banco sempre vale (ciclos 2025 etc.)
   });
 })();
 </script>
