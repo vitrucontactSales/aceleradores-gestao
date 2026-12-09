@@ -33,7 +33,7 @@ function menuLateral(atual){
   document.getElementById('abre').onclick=()=>d.showModal();
   d.onclick=e=>{if(e.target===d)d.close()};
 }
-function topo(u,ativa){const k=sistemaAtual();let L={admin:[['index.html','Início'],['formulario.html','Formulário'],['dashboard.html','Dashboard'],['painel.html','Painel de Vendas'],['relatorio.html','Relatório'],['base.html','Base de dados'],['tratativas.html','Aprovações'],['admin.html','Usuários'],['porques.html','5 Porquês'],['metas.html','Metas'],['auditoria.html','Auditoria']],
+function topo(u,ativa){const k=sistemaAtual();let L={admin:[['index.html','Início'],['formulario.html','Formulário'],['dashboard.html','Dashboard'],['painel.html','Painel de Vendas'],['relatorio.html','Relatório'],['base.html','Base de dados'],['tratativas.html','Aprovações'],['admin.html','Usuários'],['porques.html','5 Porquês'],['metas.html','Metas'],['auditoria.html','Auditoria'],['omnichat.html','OmniChat']],
  gestor:[['index.html','Início'],['formulario.html','Formulário'],['dashboard.html','Dashboard'],['painel.html','Painel de Vendas'],['relatorio.html','Relatório'],['base.html','Base de dados'],['tratativas.html','Aprovações'],['admin.html','Consultores'],['porques.html','5 Porquês'],['metas.html','Metas']],consultor:[['index.html','Início'],['formulario.html','Registrar matrícula']]}[u.perfil];if(u.cargo==='gerente')L=L.filter(x=>x[0]!=='porques.html');if(u.ro)L=L.filter(x=>/^(index|dashboard|painel|tratativas|relatorio|porques|metas)/.test(x[0]));
  if(k!==PRONTO)L=[['metas.html?k='+encodeURIComponent(k),'Metas']];
  if(!['admin','gerente'].includes(u.cargo))L=L.filter(x=>!x[0].startsWith('metas'));
