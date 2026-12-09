@@ -1,0 +1,49 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Auditoria — Portal Aceleradores</title><link rel="stylesheet" href="common.css">
+<style>
+.sub{color:var(--mut);margin:0 0 12px}.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:12px}.bar label{display:flex;flex-direction:column;font-size:.75rem;color:var(--mut);gap:2px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}.card{padding:10px;margin:0;border-top:3px solid var(--navy)}.card small{color:var(--mut);text-transform:uppercase;font-size:.68rem}.card b{display:block;font-size:1.35rem}
+.box{background:var(--surf);border:1px solid var(--line);border-radius:var(--r);padding:0;overflow-x:auto}table{border-collapse:collapse;width:100%}
+th,td{padding:7px 9px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line);font-size:.82rem}th{position:sticky;top:0;background:var(--navy);color:#fff;white-space:nowrap}
+td.a{background:#f1f6fd}td.b{background:#f4f9f3}td.h{background:#fdf6ec}td small{display:block;color:var(--mut)}.tag{display:inline-block;padding:1px 7px;border-radius:9px;font-size:.72rem;background:#e6e9f1;margin:1px 0}.tag.er{background:#f8d3d0;color:#7a160e}.tag.ok{background:#cfe9da;color:#0b4a2b}
+.pg{display:flex;gap:8px;align-items:center;margin:10px 0}.aviso{border-left:4px solid var(--er);background:#fdf0ee;padding:8px 12px;margin-bottom:12px;font-size:.84rem}
+</style></head><body>
+<main><div id="aviso" role="status"></div><div id="main"></div></main>
+<script src="auth.js"></script><script src="common.js"></script>
+<script>
+const $=s=>document.querySelector(s),u=Auth.require(['admin']);topo(u,'auditoria.html');
+const fd=d=>d?d.split('-').reverse().join('/'):'—',E=v=>esc(v==null||v===''?'—':String(v)),PG=40;
+let R=[],F=[],pg=0,aba='dup';
+const lk=(l)=>l?`<a href="${esc(l)}" target="_blank" rel="noopener">OmniChat ↗</a>`:'';
+const links=r=>(r.links?String(r.links).split(' | '):(r.h_link?[r.h_link]:[])).map((l,i)=>`<a href="${esc(l)}" target="_blank" rel="noopener">OmniChat${i?' '+(i+1):''} ↗</a>`).join('<br>');
+const bloco=(c,t,x)=>x?`<td class="${c}">${x}</td>`:`<td class="${c}">—</td>`;
+function linha(r){
+  const a=r.nA?`<b>${E(r.a_cons)}</b><small>Gestor: ${E(r.a_ges)}</small><small>Cand. ${E(r.a_cand)} · pgto ${fd(r.a_data)}</small>`:'',
+  b=(r.nB||r.t==='par')?`<b>${E(r.b_nome)}</b><small>CPF ${E(r.b_cpf)} · tel ${E(r.b_tel)}</small><small>R.A. ${E(r.b_ra)} · ${E(r.b_conc)}</small><small>Consultor: ${E(r.b_cons)}</small><small>Cand. ${E(r.b_cand)} · pago ${fd(r.b_data)}</small>`:'',
+  h=(r.nH||r.t==='par')?`<b>${E(r.h_nome)}</b><small>CPF ${E(r.h_cpf)} · tel ${E(r.h_tel)}</small><small>${E(r.h_curso)}</small><small>Resp.: ${E(r.h_resp)}</small><small>Cand. ${E(r.h_cand)} · ${fd(r.h_data)}</small>${links(r)}`:'';
+  const al=[];if(r.t==='dup'){if(r.dv==='Sim')al.push(`<span class="tag er">datas diferem</span>`);if(r.cpfig==='Não')al.push(`<span class="tag er">CPF diferente</span>`);if(r.telig==='Sim')al.push(`<span class="tag ok">tel. igual</span>`);
+    [['dAB','Acel−BI'],['dHB','HAG−BI'],['dHA','HAG−Acel']].forEach(([k,n])=>{if(r[k]!=null&&r[k]!=='')al.push(`<small>${n}: ${r[k]} d</small>`)});if(r.nA>1||r.nB>1||r.nH>1)al.push(`<span class="tag er">repetido na base (${r.nA}/${r.nB}/${r.nH})</span>`)}
+  return `<tr><td><b>${E(r.g)}</b><br><span class="tag">${E(r.m)}</span>${r.casou?`<small>Casou por: ${E(r.casou)}</small>`:''}</td>${bloco('a','',a)}${bloco('b','',b)}${bloco('h','',h)}<td>${al.join(' ')}</td></tr>`}
+function filtra(){const q=$('#q').value.toLowerCase().trim(),m=$('#m').value,c=$('#c').value,d=$('#d').value;
+  F=R.filter(r=>r.t===aba&&(!m||r.m===m)&&(!c||(r.casou||'').includes(c))&&(!d||(d==='dv'?r.dv==='Sim':d==='rep'?(r.nA>1||r.nB>1||r.nH>1):r.cpfig==='Não'))&&(!q||JSON.stringify(r).toLowerCase().includes(q)));pg=0;desenha()}
+function desenha(){const n=F.length,pp=Math.max(1,Math.ceil(n/PG));pg=Math.min(pg,pp-1);
+  $('#tb').innerHTML=F.slice(pg*PG,pg*PG+PG).map(linha).join('')||'<tr><td colspan="5">Nada com esses filtros.</td></tr>';
+  $('#pg').innerHTML=`<button class="sec" ${pg?'':'disabled'} id="pa">‹</button> Página ${pg+1} de ${pp} · ${fmtn(n)} registros <button class="sec" ${pg<pp-1?'':'disabled'} id="pn">›</button> <button id="csv">Baixar CSV</button>`;
+  $('#pa').onclick=()=>{pg--;desenha()};$('#pn').onclick=()=>{pg++;desenha()};$('#csv').onclick=csv}
+const fmtn=v=>v.toLocaleString('pt-BR');
+function csv(){const cols=['g','m','casou','nA','nB','nH','a_cand','a_cons','a_ges','a_data','b_cand','b_nome','b_cpf','b_tel','b_ra','b_conc','b_cons','b_data','h_id','h_cand','h_nome','h_cpf','h_tel','h_curso','h_resp','h_data','links','dAB','dHB','dHA','dv'];
+  const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"',t=[cols.join(';')].concat(F.map(r=>cols.map(c=>q(c==='links'?(r.links||r.h_link):r[c])).join(';'))).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+t],{type:'text/csv'}));a.download='auditoria.csv';a.click()}
+function tela(){const D=R.filter(r=>r.t==='dup'),cnt=m=>D.filter(r=>r.m===m).length,ms=[...new Set(R.filter(r=>r.t===aba).map(r=>r.m))].sort();
+  $('#main').innerHTML=`<div class="aviso">Uso interno e restrito (admin e gerência autorizada). Contém nome, CPF e telefone de candidatos: não compartilhar nem imprimir fora da auditoria.</div>
+  <h1>Auditoria de duplicidade</h1><p class="sub">Acelerador, BI e HAG são bases independentes: a mesma pessoa em duas ou mais é venda contada em dobro. Cruzamento por candidato, CPF, telefone e nome (a partir de 27/10/2026).</p>
+  <div class="cards"><div class="card"><small>Em 2+ bases</small><b>${fmtn(D.length)}</b></div><div class="card"><small>Acelerador + BI</small><b>${cnt('Acelerador + BI')}</b></div><div class="card"><small>Acelerador + HAG</small><b>${cnt('Acelerador + HAG')}</b></div><div class="card"><small>BI + HAG</small><b>${cnt('BI + HAG')}</b></div><div class="card"><small>As três</small><b>${cnt('Acelerador + BI + HAG')}</b></div><div class="card"><small>Datas divergentes</small><b>${D.filter(r=>r.dv==='Sim').length}</b></div></div>
+  <div class="tabs bar"><button id="t1" class="${aba==='dup'?'on':''}">Duplicidades</button><button id="t2" class="${aba==='par'?'on':''}">Só nome/telefone</button></div>
+  <div class="bar"><label>Busca (nome, CPF, candidato, consultor)<input id="q"></label><label>Motivo<select id="m"><option value="">Todos</option>${ms.map(m=>`<option>${esc(m)}</option>`).join('')}</select></label>
+  <label>Casou por<select id="c"><option value="">Qualquer</option><option>Candidato</option><option>CPF</option><option>Telefone</option><option>Nome</option></select></label>
+  <label>Alerta<select id="d"><option value="">Todos</option><option value="dv">Datas divergentes</option><option value="rep">Repetido na mesma base</option><option value="cpf">CPF diferente BI×HAG</option></select></label></div>
+  <div class="box"><table><thead><tr><th>Grupo / motivo</th><th>Acelerador (consultor)</th><th>BI</th><th>HAG</th><th>Alertas</th></tr></thead><tbody id="tb"></tbody></table></div><div class="pg" id="pg"></div>`;
+  ['q','m','c','d'].forEach(i=>$('#'+i).oninput=filtra);$('#t1').onclick=()=>{aba='dup';tela()};$('#t2').onclick=()=>{aba='par';tela()};filtra()}
+(async()=>{await Auth.ready;const {data,error}=await Auth.client.from('portal_auditoria').select('dados');
+  if(error||!data||!data.length){$('#main').innerHTML=`<div class="msg er">${error?'Sem acesso a esta página ou tabela ainda não criada.':'Sem dados carregados (ou sem permissão).'}</div>`;return}
+  R=data.map(x=>x.dados);tela()})();
+</script></body></html>
