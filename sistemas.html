@@ -22,7 +22,7 @@ Auth.ready.then(()=>{
   if(['admin','gerente'].includes(u.perfil))funil().catch(()=>{});
 });
 async function funil(){
-  const box=document.getElementById('funil'),sb=Auth.client,nf=v=>v.toLocaleString('pt-BR'),pc=v=>v.toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%',br=d=>d.split('-').reverse().join('/').slice(0,5);
+  const box=document.getElementById('funil'),sb=Auth.client,nf=v=>v.toLocaleString('pt-BR',{maximumFractionDigits:0}),n1=v=>v.toLocaleString('pt-BR',{maximumFractionDigits:1}),pc=v=>v.toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%',br=d=>d.split('-').reverse().join('/').slice(0,5);
   const nz=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/\s+/g,' ').trim();
   const GRAD=q=>/GRADUA?[CÇ][AÃ]O|ENFERMAGEM|MEDICINA/i.test(q)&&!/P[ÓO]S[ -]?(GRADU|H[IÍ]B)/i.test(q);
   const um=async(t,f,v,s)=>{const {data,error}=await sb.from(t).select(s).eq(f,v).single();if(error)throw error;return data};
@@ -30,21 +30,35 @@ async function funil(){
   const m=[];for(let o=0;;o+=1000){const {data,error}=await sb.from('portal_matriculas').select('consultor,gestor').is('excluido_em',null).ilike('tipo_curso','Gradua%').gte('registrado_em',c.inicio).order('id').range(o,o+999);if(error)throw error;m.push(...data);if(data.length<1000)break}
   const fer=new Set(String(c.feriados||'').split(/[,\s]+/).filter(Boolean)),dias=[];
   for(let t=Date.parse(c.inicio);t<=Date.parse(c.fim);t+=864e5){const d=new Date(t).toISOString().slice(0,10),w=new Date(t).getUTCDay();if(w&&w<6&&!fer.has(d))dias.push(d)}
-  const n=dias.length,nN=dias.filter(d=>d>=c.inicioNovos).length,cheio=Math.ceil(n*c.porDia-1e-9),desc=(n-nN)*c.porDia;
-  const T=c.equipes.map(e=>({nome:e.nome,k:nz(e.nome).split(' ')[0],meta:(e.hc-e.novos)*cheio+e.novos*Math.max(0,cheio-desc),vendas:e.vendas,ate:c.dataReal,conv:0}));
+  const diaSet=new Set(dias),n=dias.length,nN=dias.filter(d=>d>=c.inicioNovos).length,cheio=p=>Math.ceil(n*c.porDia*p-1e-9),desc=(n-nN)*c.porDia;
+  const metaE=(e,p)=>(e.hc-e.novos)*cheio(p)+e.novos*Math.max(0,cheio(p)-desc);
+  const T=c.equipes.map(e=>({nome:e.nome,k:nz(e.nome).split(' ')[0],meta:metaE(e,1),vendas:e.vendas,ate:c.dataReal,conv:0}));
   T.push({nome:'Terceira',k:'TERCEIRA',meta:c.hcTerceira*c.diaTerceira*n,vendas:(c.terceiraReal.consultores||[]).reduce((s,x)=>s+(+x[1]||0),0),ate:c.terceiraReal.data,conv:0});
   const gm={};m.forEach(x=>{if(!x.gestor)return;const k=nz(x.gestor).split(' ')[0],o=gm[x.consultor]??={};o[k]=(o[k]||0)+1});
   const cons=Object.entries(gm).map(([nm,o])=>[nm,Object.entries(o).sort((a,b)=>b[1]-a[1])[0][0]]),terc=(c.terceiraReal.consultores||[]).map(x=>x[0]);
   const casa=(nomes,l)=>{const t=nz(l.replace(/[._-]+/g,' ')).split(' ');return t.length>1?nomes.filter(nm=>{const w=nz(nm).split(' ');return t.every(p=>w.includes(p)||w.some((a,i)=>w.slice(i+1).some(b=>p===a[0]+b)))}):[]};
   const memo={},eq=l=>memo[l]??=(()=>{const k=casa(cons.map(x=>x[0]),l);if(k.length===1)return cons.find(x=>x[0]===k[0])[1];return casa(terc,l).length===1?'TERCEIRA':''})();
-  let sem=0;
-  for(const [d,q,,l,nc] of L){if(!GRAD(q)||d<c.inicio)continue;const t=T.find(x=>x.k===eq((l||'').toLowerCase()));if(t){if(d<=t.ate)t.conv+=nc}else if(d<=c.dataReal)sem+=nc}
+  let sem=0;const P={};
+  for(const [d,q,,l,nc] of L){if(!GRAD(q)||d<c.inicio)continue;const lg=(l||'').toLowerCase(),t=T.find(x=>x.k===eq(lg));if(t){if(d<=t.ate){t.conv+=nc;if(nc>0&&diaSet.has(d))((P[t.k]??={})[d]??=new Set).add(lg)}}else if(d<=c.dataReal)sem+=nc}
+  const seg=d=>new Date(Date.parse(d)-((new Date(d).getUTCDay()+6)%7)*864e5).toISOString().slice(0,10),avg=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:0;
+  const est=ks=>{const D={};ks.forEach(k=>Object.entries(P[k]||{}).forEach(([d,s])=>{const o=D[d]??=new Set;s.forEach(x=>o.add(x))}));
+    const un=f=>{const G={};Object.entries(D).forEach(([d,s])=>{const o=G[f(d)]??=new Set;s.forEach(x=>o.add(x))});return Object.entries(G).sort().map(([k,s])=>[k,s.size])},se=un(seg),me=un(d=>d.slice(0,7));
+    return {dia:avg(Object.values(D).map(s=>s.size)),sem:avg(se.map(x=>x[1])),mes:avg(me.map(x=>x[1])),me}};
+  const I=T.slice(0,-1),X=T[T.length-1];T.forEach(t=>t.pres=est([t.k]).dia);
+  const EI=est(I.map(x=>x.k)),ET=est(['TERCEIRA']);
   const lin=(nome,r,forte)=>{const falta=Math.max(0,r.meta-r.vendas),p=r.meta?r.vendas/r.meta*100:0,rest=dias.filter(d=>d>r.ate).length;
-    return `<tr${forte?' style="font-weight:700;background:#f3f6f9"':''}><td>${nome}</td><td>${nf(r.conv)}</td><td>${nf(r.vendas)}</td><td>${r.conv?pc(r.vendas/r.conv*100):'—'}</td><td>${nf(r.meta)}</td><td style="min-width:110px"><div style="background:#e3e8ec;border-radius:4px;height:8px"><div style="width:${Math.min(100,p)}%;height:100%;background:#0a4694;border-radius:4px"></div></div><small>${pc(p)} da meta</small></td><td style="color:${falta?'#b42318':'#157347'}">${nf(falta)}</td><td>${rest&&falta?pc(falta/rest).replace('%',''):'—'}</td></tr>`};
+    return `<tr${forte?' style="font-weight:700;background:#f3f6f9"':''}><td>${nome}</td><td>${n1(r.pres)}</td><td>${nf(r.conv)}</td><td>${nf(r.vendas)}</td><td>${r.conv?pc(r.vendas/r.conv*100):'—'}</td><td>${nf(r.meta)}</td><td style="min-width:110px"><div style="background:#e3e8ec;border-radius:4px;height:8px"><div style="width:${Math.min(100,p)}%;height:100%;background:#0a4694;border-radius:4px"></div></div><small>${pc(p)} da meta</small></td><td style="color:${falta?'#b42318':'#157347'}">${nf(falta)}</td><td>${rest&&falta?n1(falta/rest):'—'}</td></tr>`};
   const soma=a=>a.reduce((o,x)=>({conv:o.conv+x.conv,vendas:o.vendas+x.vendas,meta:o.meta+x.meta,ate:o.ate<x.ate?o.ate:x.ate}),{conv:0,vendas:0,meta:0,ate:'9999'});
-  const I=T.slice(0,-1),X=T[T.length-1];
+  const SI=soma(I),ST=soma(T),vi=SI.vendas,vt=X.vendas;
+  const CK=[[.3,c.ck1],[.6,c.ck2],[1,c.fim]].map(([p,dt])=>{const mi=c.equipes.reduce((s,e)=>s+metaE(e,p),0),fi=c.equipes.reduce((s,e,i)=>s+Math.max(0,metaE(e,p)-I[i].vendas),0),mt=c.hcTerceira*Math.ceil(n*c.diaTerceira*p-1e-9),mT=Math.ceil(c.metaTotal*p-1e-9);
+    return {p,dt,mi,fi,mt,ft:Math.max(0,mt-vt),mT,fT:Math.max(0,mT-vi-vt)}});
+  const bx='border:1px solid #dde3e8;border-radius:8px;padding:12px;background:#f8fafc',fa=v=>`<b style="color:${v?'#b42318':'#157347'}">${v?nf(v):'meta atingida'}</b>`,gr='display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:10px 0';
+  const cartaoCk=k=>`<div style="${bx}"><b style="font-size:1.05rem">Meta ${Math.round(k.p*100)}% · até ${br(k.dt)}</b><div style="margin-top:6px;font-size:.84rem;line-height:1.6">EAD interno: <b>${nf(vi)}</b> de ${nf(k.mi)} · falta ${fa(k.fi)}<br>Terceira: <b>${nf(vt)}</b> de ${nf(k.mt)} · falta ${fa(k.ft)}<br>Total EAD: <b>${nf(vi+vt)}</b> de ${nf(k.mT)} · falta ${fa(k.fT)}</div></div>`;
+  const cartaoP=(t,k,sub)=>`<div style="${bx}"><small>${t}</small><div style="margin-top:4px;font-size:.88rem;line-height:1.6">EAD interno: <b style="font-size:1.1rem">${n1(EI[k])}</b><br>Terceira *: <b style="font-size:1.1rem">${n1(ET[k])}</b><br>Total: <b>${n1(EI[k]+ET[k])}</b></div><small>${sub}</small></div>`;
   box.innerHTML=`<section style="background:#fff;border:1px solid #dde3e8;border-radius:8px;padding:16px;margin-top:20px"><h2 style="margin:0 0 4px;font-size:1.1rem">Funil EAD · processo ${c.processo}</h2><p class="mut" style="margin:0 0 10px;font-size:.85rem">Meta ${nf(c.metaTotal)} · conversas do OmniChat (graduação) e vendas Acelerador + Topo salvas em Metas: equipe interna até ${br(c.dataReal)}, Terceira até ${br(c.terceiraReal.data)} · conversão = vendas ÷ conversas</p>
-  <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:.88rem"><thead><tr style="text-align:left"><th>Equipe</th><th>Conversas</th><th>Vendas</th><th>Conversão</th><th>Meta</th><th>Andamento</th><th>Falta</th><th>Falta / dia útil</th></tr></thead><tbody>${I.map(r=>lin(r.nome,r)).join('')}${lin('EAD interno',soma(I),1)}${lin('Terceira *',X)}${lin('Total EAD',{...soma(T),meta:c.metaTotal},1)}</tbody></table></div>
-  <p class="mut" style="margin:8px 0 0;font-size:.8rem">Conversas sem equipe identificada (login sem consultor ligado): ${nf(sem)}, fora da tabela.<br>* Terceira: o OmniChat traz poucas conversas ligadas aos consultores terceirizados, então a conversão fica alta e não é comparável. Total EAD usa a meta total (${nf(c.metaTotal)}); as metas por equipe somam ${nf(soma(T).meta)}.</p></section>`;
+  <h3 style="margin:8px 0 0;font-size:.95rem">Metas de premiação</h3><div style="${gr}">${CK.map(cartaoCk).join('')}</div>
+  <h3 style="margin:8px 0 0;font-size:.95rem">Consultores trabalhando</h3><div style="${gr}">${cartaoP('Média por dia útil','dia','consultores com conversa no dia')}${cartaoP('Média por semana','sem','consultores distintos na semana')}${cartaoP('Média por mês','mes','consultores distintos no mês: '+EI.me.map(([k,v],i)=>k.slice(5)+'/'+k.slice(2,4)+' '+v+' · '+(ET.me[i]?ET.me[i][1]:0)).join(' | '))}</div>
+  <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:.88rem"><thead><tr style="text-align:left"><th>Equipe</th><th>Consultores / dia</th><th>Conversas</th><th>Vendas</th><th>Conversão</th><th>Meta</th><th>Andamento</th><th>Falta</th><th>Falta / dia útil</th></tr></thead><tbody>${I.map(r=>lin(r.nome,r)).join('')}${lin('EAD interno',{...SI,pres:EI.dia},1)}${lin('Terceira *',X)}${lin('Total EAD',{...ST,meta:c.metaTotal,pres:EI.dia+ET.dia},1)}</tbody></table></div>
+  <p class="mut" style="margin:8px 0 0;font-size:.8rem">Consultor trabalhando = login com ao menos 1 conversa no OmniChat no dia (dias úteis). Conversas sem equipe identificada (login sem consultor ligado): ${nf(sem)}, fora da tabela.<br>* Terceira: o OmniChat traz poucas conversas ligadas aos consultores terceirizados, então conversão e número de consultores ficam subestimados/altos e não são comparáveis. Total EAD usa a meta total (${nf(c.metaTotal)}); as metas por equipe somam ${nf(ST.meta)}.</p></section>`;
 }
 </script></body></html>
