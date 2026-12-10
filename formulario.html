@@ -10,7 +10,7 @@
 <script src="auth.js"></script><script src="common.js"></script><script src="data.js"></script><script src="processos.js"></script><script>
 let u,PA=null,ED=null,LIM=300,TODOS=[];const $=id=>document.getElementById(id),m=(t,c)=>$('msg').innerHTML=t?`<div class="msg ${c}">${t}</div>`:'';
 const pode=()=>u.perfil!=='consultor';
-const apaga=()=>u.perfil!=='consultor'&&!u.ro; // apagar: só quem não é consultor nem analista (somente leitura); editar: todos, o banco (RLS) decide
+const apaga=()=>!u.ro; // apagar e editar: todos, menos analista (somente leitura); o banco (RLS) decide
 const PRE=()=>ED?ED.pref:PA?Proc.prefixo(PA):'202751'; // prefixo fixo = ano + processo (51.2027 → 202751)
 const RA_OK=v=>/^\d{4,9}$/.test(v); // RA: só dígitos, 4 a 9
 const CPF_OK=v=>{v=v.replace(/\D/g,'');if(v.length!==11||/^(\d)\1{10}$/.test(v))return false;const d=n=>{let s=0;for(let i=0;i<n;i++)s+=v[i]*(n+1-i);return(s*10%11)%10};return d(9)==v[9]&&d(10)==v[10]};
