@@ -9,7 +9,7 @@ main{max-width:960px;margin:0 auto;padding-top:clamp(20px,6vh,64px)}
 .marcas a:hover{border-color:var(--cor);background:#f6f7fa;box-shadow:inset 4px 0 0 var(--cor)}.marcas small{font-weight:500;color:var(--mut)}.marcas a.pronto small{color:var(--ok)}
 </style></head><body>
 <header><b>Portal Aceleradores</b><span class="sp"></span><span class="mut" id="nome"></span><a href="#" id="sair">Sair</a></header>
-<main><h1>Escolha o sistema</h1><p class="mut">Contact Sales</p><div class="marcas" id="marcas"></div><div id="funil"></div></main>
+<main><h1>Escolha o sistema</h1><p class="mut">Contact Sales</p><div class="marcas" id="marcas"></div><div id="funil"></div><div id="ponto"></div></main>
 <script src="auth.js"></script><script src="common.js"></script><script>
 Auth.ready.then(()=>{
   const u=Auth.require();
@@ -19,7 +19,7 @@ Auth.ready.then(()=>{
   document.getElementById('marcas').innerHTML=Object.entries(SISTEMAS).map(([b,ms])=>`<section class="card ${b}"><h2><img src="logo-${b.toLowerCase()}.svg" alt="${b}"></h2><nav aria-label="${b}">${ms.map(m=>{
     const k=b+'|'+m,ok=k in PRONTOS;
     return `<a class="${ok?'pronto':''}" href="${linkSistema(k)}">${m}<small>${ok?'disponível':'em construção'}</small></a>`}).join('')}</nav></section>`).join('');
-  if(['admin','gerente'].includes(u.perfil))funil().catch(()=>{});
+  if(['admin','gerente'].includes(u.perfil))funil().catch(()=>{}).then(()=>ponto()).catch(()=>{});
 });
 async function funil(){
   const box=document.getElementById('funil'),sb=Auth.client,nf=v=>v.toLocaleString('pt-BR',{maximumFractionDigits:0}),n1=v=>v.toLocaleString('pt-BR',{maximumFractionDigits:1}),n2=v=>v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}),pc=(v,d=1)=>v.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d})+'%',br=d=>d.split('-').reverse().join('/').slice(0,5);
@@ -47,7 +47,7 @@ async function funil(){
   const du=dias.filter(d=>d<=c.dataReal),duA=du.length,nNA=du.filter(d=>d>=c.inicioNovos).length,cap=(c.capacity||[]).find(x=>x.nome==='EAD')||{};
   const hcDias=c.equipes.reduce((s,e)=>s+(e.hc-e.novos)*duA+e.novos*nNA,0),hcReal=c.equipes.reduce((s,e)=>s+e.hc,0),plan=cap.plan||hcReal;
   const presDias=du.reduce((s,d)=>s+(DI[d]?DI[d].size:0),0),pres=presDias/duA,presPct=hcDias?presDias/hcDias*100:0;
-  const planV=plan*duA*c.porDia,vagas=Math.max(0,plan*duA-hcDias)*c.porDia,aus=Math.max(0,hcDias-presDias)*c.porDia,rit=c.porDia*presDias-vi;
+  window.__fx={eq,c,hcDias,diaSet,nz};const planV=plan*duA*c.porDia,vagas=Math.max(0,plan*duA-hcDias)*c.porDia,aus=Math.max(0,hcDias-presDias)*c.porDia,rit=c.porDia*presDias-vi;
   const mediaSem=avg(un(DI,seg)),mediaMes=avg(un(DI,d=>d.slice(0,7)));
   const CK=[[.3,c.ck1],[.6,c.ck2],[1,c.fim]].map(([p,dt])=>({p,dt,mi:c.equipes.reduce((s,e)=>s+metaE(e,p),0),mt:c.hcTerceira*Math.ceil(n*c.diaTerceira*p-1e-9),mT:Math.ceil(c.metaTotal*p-1e-9)}));
   const faltaP=(v,mt)=>Math.max(0,mt-v);
@@ -101,5 +101,32 @@ async function funil(){
    <div class="fx-p"><h3>O que cada consultor faz por dia</h3><p class="fx-s">Média entre os consultores presentes. Meta: ${c.porDia} vendas por dia.</p><div style="overflow-x:auto"><table><thead><tr><th>Equipe</th><th>Presentes</th><th>Conversas</th><th>Vendas</th><th>Conversão</th></tr></thead><tbody>${PR.map(r=>lp(r)).join('')}${lp(PT,1)}</tbody></table></div>
    <details><summary>Como ler e limites</summary><p>Vendas Acelerador + Topo salvas em Metas (interno até ${br(c.dataReal)}, Terceira até ${br(c.terceiraReal.data)}). Conversas e presença vêm do OmniChat, só filas de graduação. Conversão = vendas ÷ conversas. Ausências = quadro real menos consultores com conversa no dia; o portal ainda não tem o histórico de folga, atestado, férias e falta para separar cada tipo. Terceira fica sem conversas, presença e conversão porque o OmniChat quase não traz os consultores dela. Total EAD usa a meta total de ${nf(c.metaTotal)}; as metas por equipe somam ${nf(SI.meta+X.meta)}.</p></details></div></div>
   </section>`;
+}
+
+async function ponto(){
+  const box=document.getElementById('ponto'),F=window.__fx;if(!box||!F)return;
+  const {data}=await Auth.client.from('portal_painel_dados').select('valor').eq('chave','omni_ponto').maybeSingle();
+  const c=F.c,R=(data&&data.valor&&data.valor.linhas)||[],JMIN=360;
+  const css='<style>#ponto{margin-top:clamp(16px,3vw,28px)}#ponto .pt{background:var(--surf);border:1px solid var(--line);border-radius:var(--r);padding:clamp(16px,2.6vw,28px)}#ponto h2{margin:0 0 4px;font-size:1.05rem;color:var(--navy)}#ponto .pt-s{color:var(--mut);font-size:.82rem;margin:0 0 6px}#ponto h3{margin:24px 0 8px;font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--mut)}#ponto table{width:100%;border-collapse:collapse;font-size:.86rem}#ponto th{text-align:right;font-weight:600;color:var(--mut);font-size:.72rem;padding:6px 8px;border-bottom:1px solid var(--line)}#ponto td{text-align:right;padding:8px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}#ponto th:first-child,#ponto td:first-child{text-align:left}#ponto td:first-child{font-weight:600}#ponto tfoot td{border-top:2px solid var(--navy);border-bottom:0;font-weight:700}#ponto .pt-w{overflow-x:auto}#ponto .pt-g{display:flex;height:14px;border-radius:4px;overflow:hidden;background:var(--line)}#ponto .pt-g i{display:block}#ponto .pt-l{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:10px;font-size:.82rem;color:var(--mut)}#ponto .pt-l b{color:var(--ink)}#ponto .pt-l span:before{content:"";display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;background:var(--c)}#ponto .pt-n{font-size:.78rem;color:var(--mut);margin-top:16px;line-height:1.5}</style>';
+  if(!R.length){box.innerHTML=css+'<section class="pt"><h2>Jornada por hora</h2><p class="pt-s">Ainda sem início e fim do dia. O administrador precisa reenviar os CSVs do OmniChat na Base de dados.</p></section>';return}
+  const n1=v=>v.toLocaleString('pt-BR',{maximumFractionDigits:1}),nf=v=>v.toLocaleString('pt-BR',{maximumFractionDigits:0}),pc=v=>nf(v)+'%',br=d=>d.split('-').reverse().join('/').slice(0,5);
+  const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(Math.round(m%60)).padStart(2,'0'),mean=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:0,hag=e=>e.endsWith('@hagmachado.com.br');
+  const sup=new Set(c.equipes.map(e=>F.nz(e.nome).split(' ')[0])),gradH=new Set(R.filter(x=>hag(x[1])&&x[6]>0).map(x=>x[1])),ate=R.reduce((m,x)=>x[0]>m?x[0]:m,'');
+  const G={};
+  for(const x of R){if(!(x[4]>0&&x[3]>=x[2])||!F.diaSet.has(x[0]))continue;const e=x[1],k=hag(e)?(gradH.has(e)?'TERCEIRA':''):F.eq(e.split('@')[0]);if(!k||(k==='TERCEIRA'&&!hag(e))||(k!=='TERCEIRA'&&!sup.has(k)))continue;(G[k]=G[k]||[]).push({e,d:x[0],i:x[2],f:x[3]})}
+  const rs=a=>{const dias=new Set(a.map(x=>x.d)).size,j=a.map(x=>x.f-x.i),ok=j.filter(v=>v>=JMIN).length;return{n:a.length,cpd:dias?a.length/dias:0,i:mean(a.map(x=>x.i)),f:mean(a.map(x=>x.f)),j:mean(j),ok,pc:a.length?ok/a.length*100:0}};
+  const lin=(nm,r)=>'<tr><td>'+nm+'</td><td>'+n1(r.cpd)+'</td><td>'+hm(r.i)+'</td><td>'+hm(r.f)+'</td><td>'+n1(r.j/60)+' h</td><td>'+pc(r.pc)+'</td></tr>';
+  const A=Object.entries(G).filter(([k])=>k!=='TERCEIRA').flatMap(x=>x[1]),ri=rs(A);
+  const eqs=c.equipes.map(e=>[e.nome,F.nz(e.nome).split(' ')[0]]);
+  const head='<thead><tr><th>Equipe</th><th>Consultores por dia</th><th>Início médio</th><th>Fim médio</th><th>Janela média</th><th>Dias com '+JMIN/60+' h ou mais</th></tr></thead>';
+  const tI='<div class="pt-w"><table>'+head+'<tbody>'+eqs.map(([nm,k])=>lin(nm,rs(G[k]||[]))).join('')+'</tbody><tfoot>'+lin('EAD interno',ri).replace(/<td>/,'<td>')+'</tfoot></table></div>';
+  const hc=F.hcDias,sem=Math.max(0,hc-A.length),cur=A.length-ri.ok,tot=Math.max(hc,A.length)||1,sg=(v,cor)=>'<i style="width:'+v/tot*100+'%;background:'+cor+'"></i>';
+  const gap='<h3>Lacuna de capacidade · dias de consultor até '+br(c.dataReal)+'</h3><div class="pt-g" role="img" aria-label="Dias de consultor: '+nf(ri.ok)+' completos, '+nf(cur)+' parciais, '+nf(sem)+' sem atividade">'+sg(ri.ok,'var(--ok)')+sg(cur,'var(--hi)')+sg(sem,'var(--er)')+'</div><div class="pt-l"><span style="--c:var(--ok)"><b>'+nf(ri.ok)+'</b> jornada completa</span><span style="--c:var(--hi)"><b>'+nf(cur)+'</b> jornada curta</span><span style="--c:var(--er)"><b>'+nf(sem)+'</b> sem atividade</span><span style="--c:var(--line)"><b>'+nf(hc)+'</b> planejados no Capacity</span></div>';
+  const cv={};R.forEach(x=>{if(hag(x[1])&&x[6]>0&&x[0]>=c.inicio)cv[x[1]]=(cv[x[1]]||0)+x[6]});
+  const TT=G.TERCEIRA||[],byE={};TT.forEach(x=>(byE[x.e]=byE[x.e]||[]).push(x));
+  const emails=Object.keys(cv).sort((a,b)=>cv[b]-cv[a]),tc=emails.reduce((s,e)=>s+cv[e],0);
+  const lt=e=>{const a=byE[e]||[],r=rs(a);return '<tr><td>'+e.split('@')[0]+'</td><td>'+nf(a.length)+'</td><td>'+(a.length?hm(r.i):'—')+'</td><td>'+(a.length?hm(r.f):'—')+'</td><td>'+(a.length?n1(r.j/60)+' h':'—')+'</td><td>'+nf(cv[e])+'</td></tr>'};
+  const rt=rs(TT),tT='<div class="pt-w"><table><thead><tr><th>Atendente HAG</th><th>Dias trabalhados</th><th>Início médio</th><th>Fim médio</th><th>Janela média</th><th>Conversas de graduação</th></tr></thead><tbody>'+emails.map(lt).join('')+'</tbody><tfoot><tr><td>Terceira</td><td>'+nf(TT.length)+'</td><td>'+hm(rt.i)+'</td><td>'+hm(rt.f)+'</td><td>'+n1(rt.j/60)+' h</td><td>'+nf(tc)+'</td></tr></tfoot></table></div>';
+  box.innerHTML=css+'<section class="pt"><h2>Jornada por hora · graduação EAD</h2><p class="pt-s">Início e fim do dia vêm da primeira e da última ação de cada atendente no OmniChat (horário de Brasília), de '+br(c.inicio)+' até '+br(ate)+'. Dia trabalhado é o que tem ao menos uma ação.</p><h3>EAD interno</h3>'+tI+gap+'<h3>Terceira · HAG Machado</h3>'+tT+'<p class="pt-n">Terceira é identificada pelo e-mail @hagmachado.com.br. Só entram os '+emails.length+' atendentes HAG com conversa de graduação no OmniChat; a lista de vendas da Terceira tem '+((c.terceiraReal.consultores||[]).length)+' consultores, a maioria sem uso do OmniChat, então a presença da Terceira fica abaixo do real. A jornada completa considera janela de '+JMIN/60+' h ou mais entre a primeira e a última ação do dia.</p></section>';
 }
 </script></body></html>
