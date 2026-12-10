@@ -16,6 +16,13 @@
     var tb=el('table'),th=el('tr');['Consultor','Equipe','Cadastros HAG'].forEach(function(h){th.appendChild(el('th',null,h))});tb.appendChild(th);
     var tot=0;(t.data||[]).forEach(function(x){var n=cont[x.nome.toLowerCase()]||0;tot+=n;var tr=el('tr');[x.nome,'Equipe terceirizada \u00b7 '+x.equipe,String(n)].forEach(function(c){tr.appendChild(el('td',null,c))});tb.appendChild(tr)});
     box.appendChild(tb);res.textContent=(t.data||[]).length+' consultores terceirizados \u00b7 '+tot+' cadastros HAG';
+    var f=document.getElementById('fEq'),eq=document.getElementById('eq'),nn=(t.data||[]).length,cur=f?f.value:'*';
+    if(!f)return;
+    var opt=function(){if(![].some.call(f.options,function(o){return o.value==='hag'})){var o=el('option',null,'HAG Machado ('+nn+')');o.value='hag';var s=[].find.call(f.options,function(o){return o.value==='-'});f.insertBefore(o,s||null)}};
+    var sync=function(){cb.hidden=!(f.value==='*'||f.value==='hag');if(eq)eq.hidden=f.value==='hag'};
+    f.addEventListener('change',function(){cur=f.value;sync()});
+    new MutationObserver(function(){opt();if(cur==='hag'&&f.value!=='hag')f.value='hag';sync()}).observe(f,{childList:true});
+    opt();sync();
   }
   document.addEventListener('DOMContentLoaded',carrega);if(document.readyState!=='loading')carrega();
 })();
