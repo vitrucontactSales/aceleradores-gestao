@@ -21,7 +21,7 @@
   function bloco(x,cand){
     var d=document.createElement('div');d.style.cssText='background:#fff;border:1px solid #f0d9a8;border-radius:6px;padding:8px 10px;margin-top:8px';
     var t=document.createElement('div');t.style.cssText='font-weight:700;margin-bottom:4px';
-    var tx=NOME[x.base]||x.base;
+    var tx=nm(x);
     if(x.base==='ACELERADOR'&&x.consultor)tx+=' — registrado por '+x.consultor+(x.registrado_em?' em '+fmtData(x.registrado_em):'');
     if(x.casou==='cpf'&&cand&&dig(x.candidato)!==cand)tx+=' (CPF igual, RA diferente)';
     t.textContent=tx;d.appendChild(t);
@@ -29,9 +29,10 @@
     CAMPOS.forEach(function(c){var v=x[c[0]];if(v===null||v===undefined||v==='')return;var a=document.createElement('span');a.style.color='#5b6577';a.textContent=c[1];var b=document.createElement('span');b.appendChild(celula(c[0],v));g.appendChild(a);g.appendChild(b)});
     d.appendChild(g);return d;
   }
+  function nm(x){var n=NOME[x.base]||x.base;return x.equipe?n+' · Equipe terceirizada '+x.equipe:n}
   function mostra(rows,cand){
     box.textContent='';
-    var bases=[];rows.forEach(function(x){var n=NOME[x.base]||x.base;if(bases.indexOf(n)<0)bases.push(n)});
+    var bases=[];rows.forEach(function(x){var n=nm(x);if(bases.indexOf(n)<0)bases.push(n)});
     var h=document.createElement('div');h.style.fontWeight='700';
     h.textContent='⚠ Já existe cadastro com este RA/CPF em: '+bases.join(', ')+'.';box.appendChild(h);
     rows.slice().sort(function(a,b){return (ORDEM[a.base]||0)-(ORDEM[b.base]||0)}).forEach(function(x){box.appendChild(bloco(x,cand))});
