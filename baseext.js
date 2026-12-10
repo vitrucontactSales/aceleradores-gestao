@@ -2,7 +2,7 @@
    Fluxo: escolher arquivos -> Ler (prévia, nada é gravado) -> Gravar. Atualiza pelo candidato, sem duplicar.
    O aviso do formulário consulta essa tabela pela função portal_checar_cadastro. */
 (function(){
-  var CORTE='2026-10-27',LOTE=500;
+  var CORTE='2026-06-01',LOTE=500;
   function norm(s){return String(s==null?'':s).normalize('NFD').replace(/[̀-ͯ]/g,'').trim().toLowerCase()}
   function dig(v){return String(v==null?'':v).replace(/\D/g,'')}
   function txt(v){var s=String(v==null?'':v).trim();return s&&s!=='-'?s:null}
@@ -13,8 +13,8 @@
     return m[1]+'-'+m[2]+'-'+m[3]+'T'+(m[4]||'00')+':'+(m[5]||'00')+':'+(m[6]||'00')+'-03:00';
   }
   function chaves(r){var o={};Object.keys(r).forEach(function(k){o[norm(k)]=r[k]});return o}
-  function mapTopo(r){var x=chaves(r);return{origem:'TOPO',candidato:dig(x['candidato']),ra:/\d/.test(x['r.a.']||'')?txt(x['r.a.']):null,cpf:cpf(x['cpf']),nome:txt(x['nome']),telefone:txt(x['celular']),email:txt(x['e-mail']),consultor:txt(x['nome usuario (qual.)']),polo:null,curso:txt(x['nome curso (qual.)']),concurso:txt(x['concurso']),link_conversa:null,id_externo:txt(x['idacomp']),data_qualificado:iso(x['data qualificado']),data_pagamento:iso(x['data pago ra']),matricula:String(x['matricula']).trim()==='1'}}
-  function mapHag(r){var x=chaves(r);return{origem:'HAG',candidato:dig(x['candidato - crm']),ra:null,cpf:cpf(x['cpf - crm']),nome:txt(x['nome']),telefone:txt(x['telefone']),email:null,consultor:txt(x['responsavel']),polo:txt(x['polo - crm']),curso:txt(x['curso grad - crm']),concurso:null,link_conversa:txt(x['link conversa - crm']),id_externo:txt(x['id negocio - crm']),data_qualificado:null,data_pagamento:iso(x['data']),matricula:true}}
+  function mapTopo(r){var x=chaves(r);return{origem:'TOPO',candidato:dig(x['candidato']),ra:/\d/.test(x['r.a.']||'')?txt(x['r.a.']):null,cpf:cpf(x['cpf']),nome:txt(x['nome']),telefone:txt(x['celular']),email:txt(x['e-mail']),consultor:txt(x['nome usuario (qual.)']),equipe:null,polo:null,curso:txt(x['nome curso (qual.)']),concurso:txt(x['concurso']),link_conversa:null,id_externo:txt(x['idacomp']),data_qualificado:iso(x['data qualificado']),data_pagamento:iso(x['data pago ra']),matricula:String(x['matricula']).trim()==='1'}}
+  function mapHag(r){var x=chaves(r);return{origem:'HAG',candidato:dig(x['candidato - crm']),ra:null,cpf:cpf(x['cpf - crm']),nome:txt(x['nome']),telefone:txt(x['telefone']),email:null,consultor:txt(x['responsavel']),equipe:'HAG Machado',polo:txt(x['polo - crm']),curso:txt(x['curso grad - crm']),concurso:null,link_conversa:txt(x['link conversa - crm']),id_externo:txt(x['id negocio - crm']),data_qualificado:null,data_pagamento:iso(x['data']),matricula:true}}
   function classifica(rows,out){
     if(!rows.length)return 0;var h=chaves(rows[0]);
     if('candidato - crm' in h){rows.forEach(function(r){out.push(mapHag(r))});return 1}
