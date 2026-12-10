@@ -193,6 +193,7 @@ header.menu .tag{font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;
       const r = await OmniAgg.ler(f, data?.valor), n = v => v.toLocaleString('pt-BR');
       const { error: e2 } = await SB.from('portal_painel_dados').upsert({ chave: 'omni', valor: r.dados, atualizado_por: meuNome() || 'admin', atualizado_em: new Date().toISOString() }); if (e2) throw e2;
       status('stAtend', `✓ OmniChat: ${n(r.conversas)} conversas · ${n(r.vendas)} vendas até ${quando(r.ate.replace(' ', 'T'))} · totais salvos para todos (ver Relatório)`, true);
+          try { if (r.ponto && r.ponto.length) { const { data: dp } = await SB.from('portal_painel_dados').select('valor').eq('chave', 'omni_ponto').maybeSingle(); const { error: e3 } = await SB.from('portal_painel_dados').upsert({ chave: 'omni_ponto', valor: OmniAgg.juntaPonto(dp ? dp.valor : null, r.ponto), atualizado_por: meuNome() || 'admin', atualizado_em: new Date().toISOString() }); if (e3) throw e3; $('stAtend').textContent += ' · jornada por hora salva'; } } catch (e3) { status('stAtend', '✓ OmniChat salvo, mas a jornada por hora não foi salva: ' + e3.message, false); }
     } catch (e) { status('stAtend', 'OmniChat não foi salvo.', false); throw e; }
   }
   async function mesclarPublicar(tipo, r, f, em) {
