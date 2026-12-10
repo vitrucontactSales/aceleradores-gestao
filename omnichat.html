@@ -1,42 +1,23 @@
 <!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Análise OmniChat — Portal Aceleradores</title><link rel="stylesheet" href="common.css">
-<style>.wrapt{overflow:auto;max-height:60vh;border:1px solid #dde3e6;border-radius:6px;margin:8px 0}.wrapt table{width:100%;border-collapse:collapse;font-size:.88rem}.wrapt th,.wrapt td{padding:6px 10px;border-bottom:1px solid #eef1f3;white-space:nowrap;text-align:right}.wrapt th{position:sticky;top:0;background:#fafbfc;text-align:right}.wrapt td:first-child,.wrapt th:first-child{text-align:left}.wrapt td.t,.wrapt th.t{text-align:left}.tot td{font-weight:700;background:#eef2f9}.bar2{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0}.bar2 input{max-width:260px}.aviso{font-size:.82rem;color:#55636b;margin:6px 0}</style></head><body>
+<style>.aviso{font-size:.82rem;color:#55636b;margin:6px 0}.rv .up,.rv>h1,.rv>.sub{display:none}</style></head><body>
 <script src="auth.js"></script><script src="common.js"></script>
 <script>(function(){var u=Auth.current();if(!u||u.ro||!(u.perfil==="admin"||u.cargo==="admin"||u.cargo==="gerente"||u.perfil==="gerente")){location.replace(u?"index.html":"login.html");return}topo(u,"omnichat.html")})()</script>
 <main>
 <div class="card"><h1>Análise OmniChat</h1>
-<p class="mut" style="margin:0 0 8px">Robô de análise das conversas do Omnichat. Os arquivos .txt (um por consultor) são enviados na página <a href="base.html">Base de dados</a>; aqui só são lidos e analisados. Ficam só neste computador (telefone e CPF), nada vai a servidor.</p>
+<p class="mut" style="margin:0 0 8px">Robô de análise de vendas das conversas do Omnichat. Os arquivos .txt (um por consultor) são enviados na página <a href="base.html">Base de dados</a>; aqui só são lidos e analisados. Ficam só neste computador (telefone e CPF), nada vai a servidor.</p>
 <p id="st" role="status" class="aviso"></p></div>
-<div id="res" hidden>
-<div class="card"><h2>Resumo por consultor</h2><div class="bar2"><button class="btn sec" data-csv="resumo">Baixar CSV</button></div><div class="wrapt" id="tResumo"></div>
-<p class="aviso">Atendimento efetivo = o consultor escreveu ao menos 1 mensagem que não é disparo. Venda = motivo de finalização "Matrícula realizada" ou "Aceitou a oferta". Conversão = vendas ÷ atendimentos, com intervalo de confiança de 95% (Wilson). Poucas vendas dão resultados instáveis: olhe o intervalo.</p></div>
-<div class="card"><h2>Situação de cada conversa</h2><div class="bar2"><button class="btn sec" data-csv="sit">Baixar CSV</button></div><div class="wrapt" id="tSit"></div></div>
-<div class="card"><h2>Conversas sem mensagem do consultor</h2><div class="bar2"><input id="q1" placeholder="Pesquisar…"><span id="n1" class="mut"></span><button class="btn sec" data-csv="sem">Baixar CSV</button></div><div class="wrapt" id="tSem"></div></div>
-<div class="card"><h2>Vendas</h2><div class="bar2"><input id="q2" placeholder="Pesquisar…"><span id="n2" class="mut"></span><button class="btn sec" data-csv="ven">Baixar CSV</button></div><div class="wrapt" id="tVen"></div></div>
-<div class="card"><h2>Conferência da leitura</h2><p class="aviso">Primeira conversa lida de cada arquivo, bloco a bloco, para validar como o sistema classificou quem escreveu cada mensagem.</p><div class="wrapt" id="tDiag"></div></div>
-</div>
+<div id="robo"></div>
 </main>
-<script src="idb.js"></script><script src="omnitxt.js"></script><script src="omnichat.js"></script>
+<script src="idb.js"></script><script src="robo-vendas.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-let D={arqs:[],resumo:[],sem:[],ven:[],sit:[]};
-const tabela=(rows,cols,tot)=>rows.length?`<table><thead><tr>${cols.map(([k,l,t])=>`<th class="${t?'t':''}">${esc(l)}</th>`).join('')}</tr></thead><tbody>${rows.slice(0,500).map(r=>`<tr class="${tot&&r.consultor==='TOTAL'?'tot':''}">${cols.map(([k,l,t])=>`<td class="${t?'t':''}">${esc(r[k])}</td>`).join('')}</tr>`).join('')}</tbody></table>`:'<p class="aviso" style="padding:10px">Nenhuma linha.</p>';
-function baixar(nome,rows){const b=new Blob([OmniAn.csv(rows)],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=nome+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e3)}
-function filtrar(rows,q){q=q.toLowerCase();return q?rows.filter(r=>Object.values(r).join(' ').toLowerCase().includes(q)):rows}
-function pintar(){
-$('res').hidden=!D.arqs.length;if(!D.arqs.length)return;
-$('tResumo').innerHTML=tabela(D.resumo,[['consultor','Consultor',1],['periodo','Período',1],['conversas','Conversas'],['assumidas','Assumidas'],['atendimentos','Atendimentos efetivos'],['vendas','Vendas'],['conversao','Conversão'],['ic95','IC 95%'],['msgsConsultor','Msgs consultor'],['msgsCliente','Msgs cliente']],1);
-const cons=D.arqs.map(a=>a.consultor),S=D.sit;
-$('tSit').innerHTML=`<table><thead><tr><th class="t">Situação</th>${cons.map(c=>`<th>${esc(c)}</th>`).join('')}<th>Total</th></tr></thead><tbody>${Object.keys(S).sort().map(s=>`<tr><td class="t">${esc(s)}</td>${cons.map(c=>`<td>${S[s][c]||0}</td>`).join('')}<td><b>${cons.reduce((t,c)=>t+(S[s][c]||0),0)}</b></td></tr>`).join('')}</tbody></table>`;
-const a=filtrar(D.sem,$('q1').value);$('n1').textContent=`${a.length.toLocaleString('pt-BR')} de ${D.sem.length.toLocaleString('pt-BR')}`+(a.length>500?' (mostrando 500; o CSV traz todas)':'');
-$('tSem').innerHTML=tabela(a,[['consultor','Consultor',1],['cliente','Cliente',1],['data','Data'],['hora','Hora'],['situacao','Situação',1],['motivo','Motivo',1],['candidatoRespondeu','Candidato respondeu']]);
-const v=filtrar(D.ven,$('q2').value);$('n2').textContent=`${v.length.toLocaleString('pt-BR')} de ${D.ven.length.toLocaleString('pt-BR')}`;
-$('tVen').innerHTML=tabela(v,[['consultor','Consultor',1],['cliente','Cliente',1],['canal','Canal',1],['primeiroAtendimento','1º atendimento'],['fechamento','Última mensagem'],['msgsConsultor','Msgs consultor'],['msgsCliente','Msgs cliente']]);
-$('tDiag').innerHTML=D.arqs.map(a=>{const c=a.convs[0];return c?`<p class="aviso" style="padding:6px 10px 0"><b>${esc(a.consultor)}</b> · ${esc(c.cliente)} · situação: ${esc(c.situacao)} · motivo: ${esc(c.motivo||'(não encontrado)')}</p><table><thead><tr><th class="t">Data</th><th>Hora</th><th class="t">Classe</th><th class="t">Texto</th></tr></thead><tbody>${c.blocos.slice(0,25).map(b=>`<tr><td class="t">${b.data?esc(b.data.toLocaleDateString('pt-BR',{timeZone:'UTC'})):''}</td><td>${b.hora}</td><td class="t">${b.tipo}${b.disparo?' (disparo)':''}</td><td class="t">${esc(b.texto.slice(0,110))}</td></tr>`).join('')}</tbody></table>`:''}).join('')}
 async function carregar(){
-const m=((await IDB.get('omnitxt').catch(()=>null))||{}).itens||{},its=Object.values(m);
-D.arqs=its.map(i=>OmniAn.ler(i.texto));D.resumo=OmniAn.resumo(D.arqs);D.sem=OmniAn.semConsultor(D.arqs);D.ven=OmniAn.vendas(D.arqs);D.sit=OmniAn.situacoes(D.arqs);
-$('st').innerHTML=its.length?esc(`${its.length} arquivo(s) da Base de dados: ${its.map(i=>i.consultor).join(', ')}.`):'Nenhum arquivo carregado. Envie os .txt na <a href="base.html">Base de dados</a> e volte aqui.';pintar()}
-$('q1').oninput=$('q2').oninput=pintar;
-document.addEventListener('click',e=>{const k=e.target.dataset&&e.target.dataset.csv;if(!k)return;baixar({resumo:'resumo-consultores',sit:'situacao-conversas',sem:'conversas-sem-consultor',ven:'vendas'}[k],k==='resumo'?D.resumo:k==='sem'?D.sem:k==='ven'?D.ven:Object.entries(D.sit).map(([s,o])=>({situacao:s,...o})))});
+const its=Object.values(((await IDB.get('omnitxt').catch(()=>null))||{}).itens||{});
+if(typeof RoboVendas==='undefined'){$('st').textContent='O arquivo robo-vendas.js ainda não está no repositório.';return}
+$('st').innerHTML=its.length?esc(its.length+' arquivo(s) da Base de dados: '+its.map(i=>i.consultor).join(', ')+'.'):'Nenhum arquivo carregado. Envie os .txt na <a href="base.html">Base de dados</a> e volte aqui.';
+if(!its.length)return;
+RoboVendas.montar('#robo');
+const dt=new DataTransfer();its.forEach(i=>dt.items.add(new File([i.texto.replace(/\r/g,'')],i.consultor+'.txt',{type:'text/plain'})));
+$('rv-f').files=dt.files;$('rv-ok').click()}
 Auth.ready.then(carregar);
 </script></body></html>
