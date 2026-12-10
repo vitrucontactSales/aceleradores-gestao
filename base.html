@@ -229,7 +229,7 @@ if (await OmniAgg.eh(f)) { await publicarOmni(f); continue; }
         const txt = `✓ ${r.rows.length.toLocaleString('pt-BR')} ${r.tipo === 'acel' ? 'registros' : r.tipo === 'atend' ? 'atendimentos' : r.tipo === 'insc' ? 'inscritos' : 'candidatos'}` + (r.bad ? ` (${r.bad} ignorados)` : '') + ` · ${f.name.length > 24 ? f.name.slice(0, 22) + '…' : f.name} · ainda não publicado`;
         const em = new Date().toISOString();
         if (r.tipo === 'acel') { status('stAcel', 'este arquivo é lido do banco; o Acelerador não precisa ser importado.', false); }
-        else if (r.tipo === 'insc' || r.tipo === 'topo') { await mesclarPublicar(r.tipo, r, f, em); if (r.tipo === 'topo') await publicarExt(r.ext); }
+        else if (r.tipo === 'insc' || r.tipo === 'topo') { let e1; try { await mesclarPublicar(r.tipo, r, f, em); } catch (x) { e1 = x; } if (r.tipo === 'topo') await publicarExt(r.ext); if (e1) throw e1; } /* colunas extras são gravadas mesmo se o Topo der tempo esgotado */
         else if (r.tipo === 'atend') { S.atend = r.rows; status('stAtend', txt.replace(' · ainda não publicado', ' · só neste computador'), true); await IDB.set('atend', { rows: r.rows, em }); }
       } catch (e) { erros.push(`${f.name}: ${e.message}`); }
     }
