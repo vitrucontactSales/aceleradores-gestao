@@ -93,14 +93,14 @@ const Core = (() => {
     return rows;
   }
   /* Topo: matriz (array de arrays) lida do Excel com raw:true. CPF é descartado. */
-  function parseTopoMatrix(mx) {
+  const EXT = ['ORIGEM', 'TIPO INGRESSO', 'SOLICITOU APROVEITAMENTO', 'STATUS APROVEITAMENTO', 'TIPO BACKLOG', 'BACKLOG SEM CONTATO', 'INGRESSO CENTRAL', 'LOCALIZADO', 'STATUS LOCALIZACAO', 'NOME BOLSA', 'CAMPANHA YOULEAD', 'PROCESSO SELETIVO', 'POSSUI BOLSA', 'POSSUI PROTOCOLO', 'TRANSFERENCIA PARA', 'LEAD - CAMINHOU', 'CONCURSO', 'TIPO CONCURSO', 'NOME CURSO', 'SEXO', 'IDADE']; /* colunas extras do Topo guardadas à parte; fora: CPF, nomes, celular, e-mail, R.A., nascimento */ function parseTopoMatrix(mx) {
     let h = mx.findIndex(r => r && r.some(c => norm(c) === 'CANDIDATO'));
     if (h < 0) throw new Error('Cabeçalho do Topo não encontrado (coluna "Candidato").');
     const H = mx[h].map(norm);
     const col = f => H.findIndex(f);
     const ic = col(x => x === 'CANDIDATO'), inm = [col(x => x.startsWith('NOME USUARIO')), col(x => x.startsWith('NOME'))].find(i => i >= 0) ?? -1, iq = col(x => x === 'QUALIFICADO'),
           im = col(x => x.startsWith('MATRICULA')), id = col(x => x.startsWith('DATA PAGO')), idq = col(x => x === 'DATA QUALIFICADO'),
-          itc = col(x => x === 'TIPO CONCURSO');
+          itc = col(x => x === 'TIPO CONCURSO'), ix = H.map((h, i) => EXT.some(p => h.startsWith(p)) ? i : -1).filter(i => i >= 0), ext = { cols: ix.map(i => String(mx[h][i]).trim()), m: {} };
     if ([inm, im, id].some(i => i < 0) || (iq < 0 && idq < 0)) throw new Error('Colunas esperadas no Topo: Nome Usuário, Qualificado (ou Data Qualificado), Matrícula, Data Pago RA.');
     const rows = [], sem = {};
     for (const r of mx.slice(h + 1)) {
@@ -111,9 +111,9 @@ const Core = (() => {
         const k = '-' + x.nome + '|' + (x.dq || x.date);
         x.id = k + '|' + (sem[k] = (sem[k] || 0) + 1);
       }
-      rows.push(x);
+      rows.push(x); ext.m[x.id] = ix.map(i => r[i] ?? null);
     }
-    return { rows, temDq: idq >= 0 };
+    return { rows, temDq: idq >= 0, ext };
   }
 
   /* Linhas sem nº não têm identidade própria: as antigas, dentro do período do arquivo novo, saem se não vierem nele.
