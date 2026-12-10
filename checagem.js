@@ -5,7 +5,7 @@
   if(!cpfEl||!raEl)return;
   var box=document.createElement('div');box.id='avCad';box.hidden=true;box.setAttribute('role','alert');
   box.style.cssText='background:#fff4e0;border:1px solid #f0c36d;border-radius:8px;padding:10px 12px;margin:8px 0';
-  var row=cpfEl.closest('.row');(row||cpfEl.parentNode).insertAdjacentElement('afterend',box);
+  var row=raEl.closest('.row');(row||cpfEl.parentNode).insertAdjacentElement('afterend',box);
   var NOME={HAG:'HAG',TOPO:'Topo',ACELERADOR:'Acelerador'},ORDEM={ACELERADOR:0,TOPO:1,HAG:2};
   var CAMPOS=[['candidato','Candidato'],['ra','R.A.'],['nome','Nome'],['cpf','CPF'],['telefone','Telefone'],['email','E-mail'],['consultor','Consultor'],['gestor','Gestor'],['polo','Polo'],['curso','Curso'],['concurso','Concurso'],['data_qualificado','Qualificado em'],['data_pagamento','Pagamento'],['matricula_aluno','Matrícula do aluno'],['matricula','Matrícula paga'],['status','Aprovação'],['registrado_em','Registrado em'],['link_conversa','Conversa']];
   function dig(v){return String(v==null?'':v).replace(/\D/g,'')}
@@ -55,4 +55,5 @@
   }
   function agenda(){clearTimeout(tim);tim=setTimeout(consulta,500)}
   raEl.addEventListener('input',agenda);cpfEl.addEventListener('input',agenda);
+  ['change','blur'].forEach(function(ev){raEl.addEventListener(ev,function(){clearTimeout(tim);consulta()});cpfEl.addEventListener(ev,function(){clearTimeout(tim);consulta()})});
 })();
