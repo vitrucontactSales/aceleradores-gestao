@@ -13,7 +13,7 @@ const novo=o=>window.supabase.createClient(URL,KEY,o),cli=()=>C||(window.supabas
 const msg=e=>{const t=String(e&&e.message||e);return /Invalid login/i.test(t)?'E-mail ou senha incorretos.':/already registered/i.test(t)?'Este e-mail já está cadastrado.':/Password should/i.test(t)?'A senha precisa de pelo menos 8 caracteres.':/rate limit/i.test(t)?'Muitas tentativas. Aguarde alguns minutos.':t};
 const limpo=(u,raw)=>u&&({id:u.id,email:u.email,nome:u.nome,perfil:raw?u.perfil:(EFET[u.perfil]||u.perfil),cargo:u.perfil,ro:u.perfil==='analista',status:u.status,perfil_solicitado:u.perfil_solicitado,criado_em:u.criado_em});
 async function carregaPerfil(id){const {data,error}=await C.from('portal_perfis').select('id,email,nome,perfil,status,perfil_solicitado,criado_em').eq('id',id).maybeSingle();if(error)throw error;return data}
-const limparCache=()=>{localStorage.removeItem(CK);try{sessionStorage.removeItem('dash_auth')}catch(e){}};
+if(/type=recovery/.test(location.hash)&&!/login\.html$/.test(location.pathname))location.replace('login.html'+location.hash);const limparCache=()=>{localStorage.removeItem(CK);try{sessionStorage.removeItem('dash_auth')}catch(e){}};
 const Auth={
   get client(){return cli()},
   ready:(async()=>{
@@ -25,7 +25,7 @@ const Auth={
       localStorage.setItem(CK,JSON.stringify(p))}
     catch(e){console.warn('auth',e)} // offline: mantém o cache só para desenhar a tela; o banco continua barrando
   })(),
-  async signUp({email,senha,nome,perfilSolicitado}){
+  async resetSenha(email){await this.ready;email=(email||'').trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))throw new Error('E-mail inválido.');const {error}=await C.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname.replace(/[^/]*$/,'')+'login.html'});if(error)throw error},async novaSenha(senha){await this.ready;if((senha||'').length<8)throw new Error('Mínimo de 8 caracteres.');const {error}=await C.auth.updateUser({password:senha});if(error)throw error},async signUp({email,senha,nome,perfilSolicitado}){
     await this.ready; email=(email||'').trim().toLowerCase(); nome=(nome||'').trim();
     if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('E-mail inválido.');
     if(!nome) throw new Error('Informe o nome completo.');
