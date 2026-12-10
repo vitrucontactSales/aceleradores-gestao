@@ -22,7 +22,7 @@ Auth.ready.then(()=>{
   if(['admin','gerente'].includes(u.perfil))funil().catch(()=>{});
 });
 async function funil(){
-  const box=document.getElementById('funil'),sb=Auth.client,nf=v=>v.toLocaleString('pt-BR',{maximumFractionDigits:0}),n1=v=>v.toLocaleString('pt-BR',{maximumFractionDigits:1}),pc=v=>v.toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%',br=d=>d.split('-').reverse().join('/').slice(0,5);
+  const box=document.getElementById('funil'),sb=Auth.client,nf=v=>v.toLocaleString('pt-BR',{maximumFractionDigits:0}),n1=v=>v.toLocaleString('pt-BR',{maximumFractionDigits:1}),n2=v=>v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}),pc=(v,d=1)=>v.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d})+'%',br=d=>d.split('-').reverse().join('/').slice(0,5);
   const nz=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/\s+/g,' ').trim();
   const GRAD=q=>/GRADUA?[CÇ][AÃ]O|ENFERMAGEM|MEDICINA/i.test(q)&&!/P[ÓO]S[ -]?(GRADU|H[IÍ]B)/i.test(q);
   const um=async(t,f,v,s)=>{const {data,error}=await sb.from(t).select(s).eq(f,v).single();if(error)throw error;return data};
@@ -38,27 +38,68 @@ async function funil(){
   const cons=Object.entries(gm).map(([nm,o])=>[nm,Object.entries(o).sort((a,b)=>b[1]-a[1])[0][0]]),terc=(c.terceiraReal.consultores||[]).map(x=>x[0]);
   const casa=(nomes,l)=>{const t=nz(l.replace(/[._-]+/g,' ')).split(' ');return t.length>1?nomes.filter(nm=>{const w=nz(nm).split(' ');return t.every(p=>w.includes(p)||w.some((a,i)=>w.slice(i+1).some(b=>p===a[0]+b)))}):[]};
   const memo={},eq=l=>memo[l]??=(()=>{const k=casa(cons.map(x=>x[0]),l);if(k.length===1)return cons.find(x=>x[0]===k[0])[1];return casa(terc,l).length===1?'TERCEIRA':''})();
-  let sem=0;const P={};
-  for(const [d,q,,l,nc] of L){if(!GRAD(q)||d<c.inicio)continue;const lg=(l||'').toLowerCase(),t=T.find(x=>x.k===eq(lg));if(t){if(d<=t.ate){t.conv+=nc;if(nc>0&&diaSet.has(d))((P[t.k]??={})[d]??=new Set).add(lg)}}else if(d<=c.dataReal)sem+=nc}
+  const P={};
+  for(const [d,q,,l,nc] of L){if(!GRAD(q)||d<c.inicio)continue;const lg=(l||'').toLowerCase(),t=T.find(x=>x.k===eq(lg));if(t&&d<=t.ate){t.conv+=nc;if(nc>0&&diaSet.has(d))((P[t.k]??={})[d]??=new Set).add(lg)}}
+  const I=T.slice(0,-1),X=T[T.length-1],soma=a=>a.reduce((o,x)=>({conv:o.conv+x.conv,vendas:o.vendas+x.vendas,meta:o.meta+x.meta}),{conv:0,vendas:0,meta:0}),SI=soma(I),vi=SI.vendas,vt=X.vendas;
   const seg=d=>new Date(Date.parse(d)-((new Date(d).getUTCDay()+6)%7)*864e5).toISOString().slice(0,10),avg=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:0;
-  const est=ks=>{const D={};ks.forEach(k=>Object.entries(P[k]||{}).forEach(([d,s])=>{const o=D[d]??=new Set;s.forEach(x=>o.add(x))}));
-    const un=f=>{const G={};Object.entries(D).forEach(([d,s])=>{const o=G[f(d)]??=new Set;s.forEach(x=>o.add(x))});return Object.entries(G).sort().map(([k,s])=>[k,s.size])},se=un(seg),me=un(d=>d.slice(0,7));
-    return {dia:avg(Object.values(D).map(s=>s.size)),sem:avg(se.map(x=>x[1])),mes:avg(me.map(x=>x[1])),me}};
-  const I=T.slice(0,-1),X=T[T.length-1];T.forEach(t=>t.pres=est([t.k]).dia);
-  const EI=est(I.map(x=>x.k)),ET=est(['TERCEIRA']);
-  const lin=(nome,r,forte)=>{const falta=Math.max(0,r.meta-r.vendas),p=r.meta?r.vendas/r.meta*100:0,rest=dias.filter(d=>d>r.ate).length;
-    return `<tr${forte?' style="font-weight:700;background:#f3f6f9"':''}><td>${nome}</td><td>${n1(r.pres)}</td><td>${nf(r.conv)}</td><td>${nf(r.vendas)}</td><td>${r.conv?pc(r.vendas/r.conv*100):'—'}</td><td>${nf(r.meta)}</td><td style="min-width:110px"><div style="background:#e3e8ec;border-radius:4px;height:8px"><div style="width:${Math.min(100,p)}%;height:100%;background:#0a4694;border-radius:4px"></div></div><small>${pc(p)} da meta</small></td><td style="color:${falta?'#b42318':'#157347'}">${nf(falta)}</td><td>${rest&&falta?n1(falta/rest):'—'}</td></tr>`};
-  const soma=a=>a.reduce((o,x)=>({conv:o.conv+x.conv,vendas:o.vendas+x.vendas,meta:o.meta+x.meta,ate:o.ate<x.ate?o.ate:x.ate}),{conv:0,vendas:0,meta:0,ate:'9999'});
-  const SI=soma(I),ST=soma(T),vi=SI.vendas,vt=X.vendas;
-  const CK=[[.3,c.ck1],[.6,c.ck2],[1,c.fim]].map(([p,dt])=>{const mi=c.equipes.reduce((s,e)=>s+metaE(e,p),0),fi=c.equipes.reduce((s,e,i)=>s+Math.max(0,metaE(e,p)-I[i].vendas),0),mt=c.hcTerceira*Math.ceil(n*c.diaTerceira*p-1e-9),mT=Math.ceil(c.metaTotal*p-1e-9);
-    return {p,dt,mi,fi,mt,ft:Math.max(0,mt-vt),mT,fT:Math.max(0,mT-vi-vt)}});
-  const bx='border:1px solid #dde3e8;border-radius:8px;padding:12px;background:#f8fafc',fa=v=>`<b style="color:${v?'#b42318':'#157347'}">${v?nf(v):'meta atingida'}</b>`,gr='display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:10px 0';
-  const cartaoCk=k=>`<div style="${bx}"><b style="font-size:1.05rem">Meta ${Math.round(k.p*100)}% · até ${br(k.dt)}</b><div style="margin-top:6px;font-size:.84rem;line-height:1.6">EAD interno: <b>${nf(vi)}</b> de ${nf(k.mi)} · falta ${fa(k.fi)}<br>Terceira: <b>${nf(vt)}</b> de ${nf(k.mt)} · falta ${fa(k.ft)}<br>Total EAD: <b>${nf(vi+vt)}</b> de ${nf(k.mT)} · falta ${fa(k.fT)}</div></div>`;
-  const cartaoP=(t,k,sub)=>`<div style="${bx}"><small>${t}</small><div style="margin-top:4px;font-size:.88rem;line-height:1.6">EAD interno: <b style="font-size:1.1rem">${n1(EI[k])}</b><br>Terceira *: <b style="font-size:1.1rem">${n1(ET[k])}</b><br>Total: <b>${n1(EI[k]+ET[k])}</b></div><small>${sub}</small></div>`;
-  box.innerHTML=`<section style="background:#fff;border:1px solid #dde3e8;border-radius:8px;padding:16px;margin-top:20px"><h2 style="margin:0 0 4px;font-size:1.1rem">Funil EAD · processo ${c.processo}</h2><p class="mut" style="margin:0 0 10px;font-size:.85rem">Meta ${nf(c.metaTotal)} · conversas do OmniChat (graduação) e vendas Acelerador + Topo salvas em Metas: equipe interna até ${br(c.dataReal)}, Terceira até ${br(c.terceiraReal.data)} · conversão = vendas ÷ conversas</p>
-  <h3 style="margin:8px 0 0;font-size:.95rem">Metas de premiação</h3><div style="${gr}">${CK.map(cartaoCk).join('')}</div>
-  <h3 style="margin:8px 0 0;font-size:.95rem">Consultores trabalhando</h3><div style="${gr}">${cartaoP('Média por dia útil','dia','consultores com conversa no dia')}${cartaoP('Média por semana','sem','consultores distintos na semana')}${cartaoP('Média por mês','mes','consultores distintos no mês: '+EI.me.map(([k,v],i)=>k.slice(5)+'/'+k.slice(2,4)+' '+v+' · '+(ET.me[i]?ET.me[i][1]:0)).join(' | '))}</div>
-  <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:.88rem"><thead><tr style="text-align:left"><th>Equipe</th><th>Consultores / dia</th><th>Conversas</th><th>Vendas</th><th>Conversão</th><th>Meta</th><th>Andamento</th><th>Falta</th><th>Falta / dia útil</th></tr></thead><tbody>${I.map(r=>lin(r.nome,r)).join('')}${lin('EAD interno',{...SI,pres:EI.dia},1)}${lin('Terceira *',X)}${lin('Total EAD',{...ST,meta:c.metaTotal,pres:EI.dia+ET.dia},1)}</tbody></table></div>
-  <p class="mut" style="margin:8px 0 0;font-size:.8rem">Consultor trabalhando = login com ao menos 1 conversa no OmniChat no dia (dias úteis). Conversas sem equipe identificada (login sem consultor ligado): ${nf(sem)}, fora da tabela.<br>* Terceira: o OmniChat traz poucas conversas ligadas aos consultores terceirizados, então conversão e número de consultores ficam subestimados/altos e não são comparáveis. Total EAD usa a meta total (${nf(c.metaTotal)}); as metas por equipe somam ${nf(ST.meta)}.</p></section>`;
+  const uniao=ks=>{const D={};ks.forEach(k=>Object.entries(P[k]||{}).forEach(([d,s])=>{const o=D[d]??=new Set;s.forEach(x=>o.add(x))}));return D};
+  const DI=uniao(I.map(x=>x.k)),un=(D,f)=>{const G={};Object.entries(D).forEach(([d,s])=>{const o=G[f(d)]??=new Set;s.forEach(x=>o.add(x))});return Object.values(G).map(s=>s.size)};
+  const du=dias.filter(d=>d<=c.dataReal),duA=du.length,nNA=du.filter(d=>d>=c.inicioNovos).length,cap=(c.capacity||[]).find(x=>x.nome==='EAD')||{};
+  const hcDias=c.equipes.reduce((s,e)=>s+(e.hc-e.novos)*duA+e.novos*nNA,0),hcReal=c.equipes.reduce((s,e)=>s+e.hc,0),plan=cap.plan||hcReal;
+  const presDias=du.reduce((s,d)=>s+(DI[d]?DI[d].size:0),0),pres=presDias/duA,presPct=hcDias?presDias/hcDias*100:0;
+  const planV=plan*duA*c.porDia,vagas=Math.max(0,plan*duA-hcDias)*c.porDia,aus=Math.max(0,hcDias-presDias)*c.porDia,rit=c.porDia*presDias-vi;
+  const mediaSem=avg(un(DI,seg)),mediaMes=avg(un(DI,d=>d.slice(0,7)));
+  const CK=[[.3,c.ck1],[.6,c.ck2],[1,c.fim]].map(([p,dt])=>({p,dt,mi:c.equipes.reduce((s,e)=>s+metaE(e,p),0),mt:c.hcTerceira*Math.ceil(n*c.diaTerceira*p-1e-9),mT:Math.ceil(c.metaTotal*p-1e-9)}));
+  const faltaP=(v,mt)=>Math.max(0,mt-v);
+  const trilha=(nome,v,ms,sub)=>{const mx=ms[2].m,p=Math.min(100,v/mx*100);
+    return `<div class="fx-tr"><div class="fx-trh"><b>${nome}</b><span>${nf(v)} de ${nf(mx)} · <b>${pc(v/mx*100)}</b>${sub?' · '+sub:''}</span></div>
+    <div class="fx-bar" role="img" aria-label="${nome}: ${nf(v)} de ${nf(mx)} vendas"><i style="width:${p}%"></i>${ms.slice(0,2).map(k=>`<u style="left:${k.m/mx*100}%"></u>`).join('')}</div>
+    <div class="fx-ck">${ms.map(k=>{const f=faltaP(v,k.m);return `<div class="${f?'':'ok'}"><small>${Math.round(k.p*100)}% · ${br(k.dt)}</small><b>${f?nf(f):'atingida'}</b><span>${f?'faltam':''}</span></div>`}).join('')}</div></div>`};
+  const mi=CK.map(k=>({p:k.p,dt:k.dt,m:k.mi})),mt=CK.map(k=>({p:k.p,dt:k.dt,m:k.mt})),mT=CK.map(k=>({p:k.p,dt:k.dt,m:k.mT}));
+  /* grafico: consultores ativos por dia */
+  const W=620,H=190,pl=30,pb=22,pt=10,N=du.length,mx=Math.max(plan,...du.map(d=>DI[d]?DI[d].size:0))*1.08,bw=(W-pl-6)/N,Y=v=>pt+(H-pt-pb)*(1-v/mx);
+  const bars=du.map((d,i)=>{const v=DI[d]?DI[d].size:0;return `<rect x="${(pl+i*bw+bw*.16).toFixed(1)}" y="${Y(v).toFixed(1)}" width="${(bw*.68).toFixed(1)}" height="${(H-pb-Y(v)).toFixed(1)}" rx="2" fill="var(--ac)"><title>${br(d)}: ${v} consultores</title></rect>`}).join('');
+  const xl=du.map((d,i)=>i%4===0?`<text x="${(pl+i*bw+bw/2).toFixed(1)}" y="${H-6}" text-anchor="middle">${br(d)}</text>`:'').join('');
+  const gr=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Consultores com conversa por dia útil, comparado ao quadro de ${hcReal}" class="fx-svg">${[0,.5,1].map(f=>`<line x1="${pl}" x2="${W}" y1="${Y(mx/1.08*f)}" y2="${Y(mx/1.08*f)}" stroke="#dde3e6"/><text x="${pl-5}" y="${Y(mx/1.08*f)+3}" text-anchor="end">${Math.round(mx/1.08*f)}</text>`).join('')}${bars}<line x1="${pl}" x2="${W}" y1="${Y(hcReal)}" y2="${Y(hcReal)}" stroke="var(--hi)" stroke-width="1.6" stroke-dasharray="5 4"/><text x="${W}" y="${Y(hcReal)-5}" text-anchor="end" fill="var(--hi)" font-weight="600">quadro real ${hcReal}</text>${xl}</svg>`;
+  /* cascata: porque falta */
+  const rows=[['Plano',`${plan} consultores × ${c.porDia}/dia`,planV,0,'n'],['Vagas abertas',`${plan-hcReal} vagas sem consultor`,vagas,planV-vagas,'a'],['Ausências',`folga, atestado, férias ou falta`,aus,planV-vagas-aus,'a'],['Ritmo abaixo da meta',`presentes venderam ${n2(vi/presDias)}/dia, não ${c.porDia}`,Math.abs(rit),rit>=0?planV-vagas-aus-rit:planV-vagas-aus,rit>=0?'a':'g'],['Realizado',`vendas do EAD interno até ${br(c.dataReal)}`,vi,0,'b']];
+  const cas=rows.map(([t,s,v,l,k])=>`<div class="fx-cr"><div><b>${t}</b><small>${s}</small></div><div class="fx-ct"><i class="${k}" style="left:${l/planV*100}%;width:${Math.max(.8,v/planV*100)}%"></i></div><b class="fx-v">${k==='a'?'−':k==='g'?'+':''}${nf(v)}</b></div>`).join('');
+  /* produtividade */
+  const prodL=r=>{const pd=du.reduce((s,d)=>s+((P[r.k]||{})[d]?P[r.k][d].size:0),0);return {...r,pd,cd:pd?r.conv/pd:0,vd:pd?r.vendas/pd:0,pm:pd/duA}};
+  const PR=I.map(prodL),PT={nome:'EAD interno',pd:presDias,pm:pres,cd:presDias?SI.conv/presDias:0,vd:presDias?vi/presDias:0,conv:SI.conv,vendas:vi};
+  const lp=(r,f)=>`<tr${f?' class="t"':''}><td>${r.nome}</td><td>${n1(r.pm)}</td><td>${nf(r.cd)}</td><td><div class="fx-mini"><i style="width:${Math.min(100,r.vd/c.porDia*100)}%"></i></div><b>${n2(r.vd)}</b></td><td>${r.conv?pc(r.vendas/r.conv*100):'—'}</td></tr>`;
+  box.innerHTML=`<style>
+  #funil{--fx:var(--navy)}#funil *{box-sizing:border-box}
+  #funil .fx{margin-top:clamp(20px,4vw,40px)}
+  #funil .fx-hero{background:var(--navy);color:#fff;border-radius:var(--r);padding:clamp(18px,3vw,32px);display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:clamp(16px,3vw,40px);align-items:end}
+  #funil .fx-hero small{letter-spacing:.14em;text-transform:uppercase;font-size:.7rem;opacity:.75}
+  #funil .fx-big{font-size:clamp(2.4rem,6vw,3.8rem);font-weight:800;line-height:1;margin:6px 0 4px;letter-spacing:-.02em}
+  #funil .fx-hero p{margin:0;opacity:.85;font-size:.92rem}
+  #funil .fx-hb{height:8px;background:rgba(255,255,255,.18);border-radius:4px;margin:14px 0 0;overflow:hidden}#funil .fx-hb i{display:block;height:100%;background:#ffd23f}
+  #funil .fx-st{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}#funil .fx-st div{border-left:2px solid rgba(255,255,255,.28);padding-left:12px}#funil .fx-st b{display:block;font-size:clamp(1.15rem,2.4vw,1.6rem);font-weight:700}#funil .fx-st span{font-size:.74rem;opacity:.75}
+  #funil .fx-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:clamp(12px,2vw,20px);margin-top:clamp(12px,2vw,20px)}
+  #funil .fx-p{background:var(--surf);border:1px solid var(--line);border-radius:var(--r);padding:clamp(16px,2.4vw,26px)}
+  #funil h3{margin:0 0 2px;font-size:1rem;font-weight:700;color:var(--navy)}#funil .fx-s{margin:0 0 14px;color:var(--mut);font-size:.82rem}
+  #funil .fx-tr+.fx-tr{margin-top:18px}#funil .fx-trh{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:.86rem;margin-bottom:6px}#funil .fx-trh span{color:var(--mut)}
+  #funil .fx-bar{position:relative;height:12px;background:#e4eaed;border-radius:3px}#funil .fx-bar i{position:absolute;inset:0 auto 0 0;background:var(--ac);border-radius:3px;transition:width .8s cubic-bezier(.2,.7,.2,1)}#funil .fx-bar u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--navy);opacity:.55}
+  #funil .fx-ck{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}#funil .fx-ck div{padding:6px 0 0;border-top:2px solid var(--hi)}#funil .fx-ck div.ok{border-color:var(--ok)}#funil .fx-ck small{display:block;color:var(--mut);font-size:.72rem}#funil .fx-ck b{font-size:1.05rem}#funil .fx-ck span{font-size:.72rem;color:var(--mut);margin-left:4px}
+  #funil .fx-svg{width:100%;height:auto;font-size:10px;fill:var(--mut)}
+  #funil .fx-kp{display:flex;gap:clamp(14px,3vw,32px);flex-wrap:wrap;margin:12px 0 0;font-size:.82rem;color:var(--mut)}#funil .fx-kp b{display:block;font-size:1.3rem;color:var(--navy)}
+  #funil .fx-cr{display:grid;grid-template-columns:minmax(130px,1.1fr) 2fr 64px;gap:12px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}#funil .fx-cr:first-child{border-top:0}#funil .fx-cr small{display:block;color:var(--mut);font-size:.72rem}
+  #funil .fx-ct{position:relative;height:16px;background:#f0f3f4;border-radius:3px}#funil .fx-ct i{position:absolute;top:0;bottom:0;border-radius:3px}#funil .fx-ct .n{background:var(--navy)}#funil .fx-ct .a{background:var(--hi)}#funil .fx-ct .b{background:var(--ac)}#funil .fx-ct .g{background:var(--ok)}#funil .fx-v{text-align:right}
+  #funil table{width:100%;border-collapse:collapse;font-size:.86rem}#funil th{font-size:.7rem;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);text-align:left;padding:0 8px 8px 0;font-weight:600}#funil td{padding:9px 8px 9px 0;border-top:1px solid var(--line);vertical-align:middle}#funil tr.t td{font-weight:700}
+  #funil .fx-mini{display:inline-block;vertical-align:middle;width:64px;height:6px;background:#e4eaed;border-radius:3px;margin-right:8px;overflow:hidden}#funil .fx-mini i{display:block;height:100%;background:var(--ac)}
+  #funil details{margin-top:14px;font-size:.8rem;color:var(--mut)}#funil summary{cursor:pointer;font-weight:600;color:var(--navy)}
+  @media(max-width:720px){#funil .fx-hero{grid-template-columns:1fr}}
+  </style>
+  <section class="fx" aria-labelledby="fx-t">
+   <div class="fx-hero"><div><small id="fx-t">EAD · Processo ${c.processo}</small><div class="fx-big">${nf(vi+vt)}</div><p>vendas de ${nf(c.metaTotal)} · ${pc((vi+vt)/c.metaTotal*100)} da meta · faltam <b>${nf(Math.max(0,c.metaTotal-vi-vt))}</b></p><div class="fx-hb"><i style="width:${Math.min(100,(vi+vt)/c.metaTotal*100)}%"></i></div></div>
+   <div class="fx-st"><div><b>${nf(SI.conv)}</b><span>conversas do EAD interno</span></div><div><b>${pc(SI.conv?vi/SI.conv*100:0)}</b><span>viram venda</span></div><div><b>${pc(presPct,0)}</b><span>do quadro trabalhando por dia</span></div></div></div>
+   <div class="fx-g"><div class="fx-p"><h3>Metas de premiação</h3><p class="fx-s">Vendas até agora contra as metas de 30%, 60% e 100%. Os traços na barra marcam 30% e 60%.</p>${trilha('Total EAD',vi+vt,mT)}${trilha('EAD interno',vi,mi,'até '+br(c.dataReal))}${trilha('Terceira',vt,mt,'até '+br(c.terceiraReal.data))}</div>
+   <div class="fx-p"><h3>Quem está trabalhando</h3><p class="fx-s">Consultores do EAD interno com ao menos uma conversa no dia útil.</p>${gr}<div class="fx-kp"><div><b>${n1(pres)}</b>por dia</div><div><b>${n1(mediaSem)}</b>por semana</div><div><b>${n1(mediaMes)}</b>por mês</div><div><b>${pc(presPct,0)}</b>do quadro real</div></div></div></div>
+   <div class="fx-g"><div class="fx-p"><h3>O que está faltando</h3><p class="fx-s">Da capacidade planejada até o que foi vendido, em vendas, EAD interno até ${br(c.dataReal)}.</p>${cas}</div>
+   <div class="fx-p"><h3>O que cada consultor faz por dia</h3><p class="fx-s">Média entre os consultores presentes. Meta: ${c.porDia} vendas por dia.</p><div style="overflow-x:auto"><table><thead><tr><th>Equipe</th><th>Presentes</th><th>Conversas</th><th>Vendas</th><th>Conversão</th></tr></thead><tbody>${PR.map(r=>lp(r)).join('')}${lp(PT,1)}</tbody></table></div>
+   <details><summary>Como ler e limites</summary><p>Vendas Acelerador + Topo salvas em Metas (interno até ${br(c.dataReal)}, Terceira até ${br(c.terceiraReal.data)}). Conversas e presença vêm do OmniChat, só filas de graduação. Conversão = vendas ÷ conversas. Ausências = quadro real menos consultores com conversa no dia; o portal ainda não tem o histórico de folga, atestado, férias e falta para separar cada tipo. Terceira fica sem conversas, presença e conversão porque o OmniChat quase não traz os consultores dela. Total EAD usa a meta total de ${nf(c.metaTotal)}; as metas por equipe somam ${nf(SI.meta+X.meta)}.</p></details></div></div>
+  </section>`;
 }
 </script></body></html>
