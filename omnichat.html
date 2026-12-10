@@ -17,7 +17,7 @@
 </main>
 <script src="idb.js"></script><script src="omnitxt.js"></script><script src="omnichat.js"></script>
 <script>
-const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const $=id=>document.getElementById(id);
 let D={arqs:[],resumo:[],sem:[],ven:[],sit:[]};
 const tabela=(rows,cols,tot)=>rows.length?`<table><thead><tr>${cols.map(([k,l,t])=>`<th class="${t?'t':''}">${esc(l)}</th>`).join('')}</tr></thead><tbody>${rows.slice(0,500).map(r=>`<tr class="${tot&&r.consultor==='TOTAL'?'tot':''}">${cols.map(([k,l,t])=>`<td class="${t?'t':''}">${esc(r[k])}</td>`).join('')}</tr>`).join('')}</tbody></table>`:'<p class="aviso" style="padding:10px">Nenhuma linha.</p>';
 function baixar(nome,rows){const b=new Blob([OmniAn.csv(rows)],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=nome+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e3)}
