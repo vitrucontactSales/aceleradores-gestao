@@ -1,11 +1,10 @@
 <!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Análise OmniChat — Portal Aceleradores</title><link rel="stylesheet" href="common.css">
-<style>.drop{border:2px dashed #b9c3d6;border-radius:8px;padding:18px;text-align:center}.drop.drag{background:#eaf0fb;border-color:#0e3043}.wrapt{overflow:auto;max-height:60vh;border:1px solid #dde3e6;border-radius:6px;margin:8px 0}.wrapt table{width:100%;border-collapse:collapse;font-size:.88rem}.wrapt th,.wrapt td{padding:6px 10px;border-bottom:1px solid #eef1f3;white-space:nowrap;text-align:right}.wrapt th{position:sticky;top:0;background:#fafbfc;text-align:right}.wrapt td:first-child,.wrapt th:first-child{text-align:left}.wrapt td.t,.wrapt th.t{text-align:left}.tot td{font-weight:700;background:#eef2f9}.bar2{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0}.bar2 input{max-width:260px}.aviso{font-size:.82rem;color:#55636b;margin:6px 0}</style></head><body>
+<style>.wrapt{overflow:auto;max-height:60vh;border:1px solid #dde3e6;border-radius:6px;margin:8px 0}.wrapt table{width:100%;border-collapse:collapse;font-size:.88rem}.wrapt th,.wrapt td{padding:6px 10px;border-bottom:1px solid #eef1f3;white-space:nowrap;text-align:right}.wrapt th{position:sticky;top:0;background:#fafbfc;text-align:right}.wrapt td:first-child,.wrapt th:first-child{text-align:left}.wrapt td.t,.wrapt th.t{text-align:left}.tot td{font-weight:700;background:#eef2f9}.bar2{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0}.bar2 input{max-width:260px}.aviso{font-size:.82rem;color:#55636b;margin:6px 0}</style></head><body>
 <script src="auth.js"></script><script src="common.js"></script>
 <script>(function(){var u=Auth.current();if(!u||u.ro||!(u.perfil==="admin"||u.cargo==="admin"||u.cargo==="gerente"||u.perfil==="gerente")){location.replace(u?"index.html":"login.html");return}topo(u,"omnichat.html")})()</script>
 <main>
 <div class="card"><h1>Análise OmniChat</h1>
-<p class="mut" style="margin:0 0 8px">Conversas exportadas do Omnichat em .txt (um arquivo por consultor). Os arquivos ficam só neste computador: têm telefone e CPF e nada é enviado a servidor.</p>
-<div class="drop" id="z"><input type="file" id="fa" accept=".txt" multiple hidden><button type="button" class="btn" id="bt">Escolher arquivos .txt…</button><p class="mut" style="margin:8px 0 0">ou arraste os arquivos para cá (pode soltar vários de uma vez; reenviar o mesmo consultor substitui o anterior)</p></div>
+<p class="mut" style="margin:0 0 8px">Robô de análise das conversas do Omnichat. Os arquivos .txt (um por consultor) são enviados na página <a href="base.html">Base de dados</a>; aqui só são lidos e analisados. Ficam só neste computador (telefone e CPF), nada vai a servidor.</p>
 <p id="st" role="status" class="aviso"></p></div>
 <div id="res" hidden>
 <div class="card"><h2>Resumo por consultor</h2><div class="bar2"><button class="btn sec" data-csv="resumo">Baixar CSV</button></div><div class="wrapt" id="tResumo"></div>
@@ -36,11 +35,7 @@ $('tDiag').innerHTML=D.arqs.map(a=>{const c=a.convs[0];return c?`<p class="aviso
 async function carregar(){
 const m=((await IDB.get('omnitxt').catch(()=>null))||{}).itens||{},its=Object.values(m);
 D.arqs=its.map(i=>OmniAn.ler(i.texto));D.resumo=OmniAn.resumo(D.arqs);D.sem=OmniAn.semConsultor(D.arqs);D.ven=OmniAn.vendas(D.arqs);D.sit=OmniAn.situacoes(D.arqs);
-$('st').textContent=its.length?`${its.length} arquivo(s) carregado(s): ${its.map(i=>i.consultor).join(', ')}.`:'Nenhum arquivo carregado ainda.';pintar()}
-async function receber(files){const er=[];for(const f of files){try{if(!(await OmniTxt.eh(f)))throw new Error('não é uma exportação "CONVERSAS OMNICHAT - consultor" em .txt');await OmniTxt.salvar(f)}catch(e){er.push(f.name+': '+e.message)}}
-await carregar();if(er.length)$('st').textContent+=' Erros: '+er.join(' | ')}
-$('bt').onclick=()=>$('fa').click();$('fa').onchange=e=>{receber([...e.target.files]);e.target.value=''};
-const z=$('z');z.ondragover=e=>{e.preventDefault();z.classList.add('drag')};z.ondragleave=()=>z.classList.remove('drag');z.ondrop=e=>{e.preventDefault();z.classList.remove('drag');receber([...e.dataTransfer.files])};
+$('st').innerHTML=its.length?esc(`${its.length} arquivo(s) da Base de dados: ${its.map(i=>i.consultor).join(', ')}.`):'Nenhum arquivo carregado. Envie os .txt na <a href="base.html">Base de dados</a> e volte aqui.';pintar()}
 $('q1').oninput=$('q2').oninput=pintar;
 document.addEventListener('click',e=>{const k=e.target.dataset&&e.target.dataset.csv;if(!k)return;baixar({resumo:'resumo-consultores',sit:'situacao-conversas',sem:'conversas-sem-consultor',ven:'vendas'}[k],k==='resumo'?D.resumo:k==='sem'?D.sem:k==='ven'?D.ven:Object.entries(D.sit).map(([s,o])=>({situacao:s,...o})))});
 Auth.ready.then(carregar);
