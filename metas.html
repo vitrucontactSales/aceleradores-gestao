@@ -239,7 +239,7 @@ function capRes(c){
   <div class="box"><h3>Vendas não feitas pelas vagas abertas</h3>${tabela(['Equipe',`Ritmo atual · ${ate} dias`,`Ritmo atual · ${n} dias`,`Pela meta · ${ate} dias`,`Pela meta · ${n} dias`],
     L.map(l=>[esc(l.nome),...[...l.atual,...l.meta].map(v=>fmt(v))]),
     ['Total',tot(l=>l.atual[0]),tot(l=>l.atual[1]),tot(l=>l.meta[0]),tot(l=>l.meta[1])])}
-    <p class="sub">Quadro = real ÷ planejado. Capacity = presentes por dia ÷ planejado. Verde a partir de 95%, amarelo de 85% a 95%, vermelho abaixo. Estimativa linear; sobra em uma equipe não compensa vaga em outra.</p></div>${custoRes(c)}`;
+    <p class="sub">Quadro = real ÷ planejado. Capacity = presentes por dia ÷ planejado. Verde a partir de 95%, amarelo de 85% a 95%, vermelho abaixo. Estimativa linear; sobra em uma equipe não compensa vaga em outra.</p></div><details class="box"><summary style="cursor:pointer"><b>Ver cálculo detalhado do custo e retorno</b></summary>${custoRes(c)}</details>`;
 }
 const d2=v=>v==null?'—':v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}),R$=v=>v==null?'—':'R$ '+d2(v);
 function barras(L,ref,uni='',dec=2){
@@ -284,17 +284,28 @@ function capacity(c){
   c.custo={...vazio().custo,...c.custo};
   c.capacity??=['EAD','Presencial','Terceiros'].map((nome,i)=>({nome,plan:0,real:0,pres:0,porDia:i===1?0:c.porDia,vendas:0}));
   const trava=edita&&!u.ro?'':'disabled';
-  return `<div class="box"><h3>Valores (data do realizado: ${esc(c.dataReal.split('-').reverse().join('/'))})</h3>${tabela(['Equipe',...CAP.map(x=>x[1])],
+  return `<div id="capres">${capRes(c)}</div>
+  <details class="box"><summary style="cursor:pointer"><b>Editar valores e parâmetros de custo</b></summary><div class="box"><h3>Valores (data do realizado: ${esc(c.dataReal.split('-').reverse().join('/'))})</h3>${tabela(['Equipe',...CAP.map(x=>x[1])],
     c.capacity.map((e,i)=>[esc(e.nome),...CAP.map(([k,rot])=>`<input aria-label="${rot} ${esc(e.nome)}" data-cap="${i}" data-c="${k}" type="number" min="0" step="any" value="${esc(e[k])}" ${trava}>`)]))}</div>
-  <div id="capres">${capRes(c)}</div>
   <div class="box"><h3>Parâmetros de custo</h3>${tabela(CUS.map(x=>x[1]),
-    [CUS.map(([k])=>`<input aria-label="${k}" data-cu="${k}" type="number" min="0" step="any" value="${esc(c.custo[k])}" ${trava}>`)])}<p class="sub">Encargos e provisões em % sobre o salário pago (padrão de empresa fora do Simples: INSS, RAT, Sistema S e FGTS ≈ 35,8%; 13º, férias com 1/3 e encargos sobre eles ≈ 26,4%). Confirme com o RH.</p></div>`;
+    [CUS.map(([k])=>`<input aria-label="${k}" data-cu="${k}" type="number" min="0" step="any" value="${esc(c.custo[k])}" ${trava}>`)])}<p class="sub">Encargos e provisões em % sobre o salário pago (padrão de empresa fora do Simples: INSS, RAT, Sistema S e FGTS ≈ 35,8%; 13º, férias com 1/3 e encargos sobre eles ≈ 26,4%). Confirme com o RH.</p></div></details>`;
+}
+
+function banner(c){
+  const x=custoCalc(c,AUS?ausencias(c,AUS.H,AUS.M):null);
+  if(!x.vendas||!x.cpvRitmo)return '<div id="bn"></div>';
+  const bol=+(+x.k.tkBol).toFixed(2);
+  const rs=[...new Set([50,x.cpvRitmo,100,bol,200].filter(r=>r>0).map(r=>+r.toFixed(2)))].sort((a,b)=>a-b);
+  const lin=rs.map(r=>{const ok=r>=x.cpvRitmo-0.005,tag=Math.abs(r-x.cpvRitmo)<0.006?' (equilíbrio hoje)':r===bol?' (boleto pago médio)':'';return [R$(r)+tag,d2(x.custo/x.prod/r),`<span class="${ok?'ok':'er'}">${ok?'Se paga':'Não se paga'}</span>`]});
+  return `<div id="bn" class="cu"><div class="hero"><h2>Cada venda custa ${R$(x.cpvRitmo)} · precisa render ao menos isso para o consultor se pagar</h2><p>Consultor médio com encargos e provisões: ${R$(x.custoDia*x.k.duMes)}/mês (${R$(x.custoDia)}/dia). Equipe interna: ${fmt(x.real)} consultores, ${R$(x.custoDia*x.real)}/dia. Dados até ${x.ate} dias úteis.</p>
+  <div class="cards">${card('Custo por consultor / mês',R$(x.custoDia*x.k.duMes))}${card('Custo por venda · ritmo atual',R$(x.cpvRitmo),x.cpvRitmo>x.cpvMeta?'er':'ok')}${card('Custo por venda · meta de '+fmt(c.porDia,1)+'/dia',R$(x.cpvMeta))}${card('Ritmo / consultor / dia',d2(x.ritmo),x.ritmo<c.porDia?'er':'ok')}</div>
+  <div class="box" style="margin-top:12px">${tabela(['Receita por venda','Vendas / dia p/ se pagar','Hoje (ritmo atual)'],lin)}</div></div></div>`;
 }
 
 function render(){
   if(modalidade==='Terceira'){$('#main').innerHTML=terceira();return}
   const c=cfg(atual);
-  $('#main').innerHTML=`<h1>${bandeira} · ${modalidade}</h1><p class="sub">Processo ${esc(c.processo)}${c.slides?` · <a href="apresentacao.html?k=${encodeURIComponent(atual)}">Ver apresentação</a>`:''}</p>
+  $('#main').innerHTML=`<h1>${bandeira} · ${modalidade}</h1><p class="sub">Processo ${esc(c.processo)}${c.slides?` · <a href="apresentacao.html?k=${encodeURIComponent(atual)}">Ver apresentação</a>`:''}</p>${banner(c)}
     <div class="tabs"><button data-aba="res" class="${aba==='res'?'on':''}">Resultados</button><button data-aba="cap" class="${aba==='cap'?'on':''}">Capacity</button>${edita?`<button data-aba="cfg" class="${aba==='cfg'?'on':''}">Configuração</button>`:''}</div>${
     aba==='res'?(c.slides?`<iframe class="deck" src="apresentacao.html?embed=1&k=${encodeURIComponent(atual)}" title="Apresentação das metas" allow="fullscreen"></iframe>`:'')+resultados(c):aba==='cap'?capacity(c):config(c)}`;
 }
@@ -323,11 +334,11 @@ $('#main').addEventListener('click',async ev=>{
 });
 document.addEventListener('change',ev=>{
   const cu=ev.target.dataset.cu;
-  if(cu){const c=cfg(atual);c.custo={...vazio().custo,...c.custo,[cu]:Math.max(0,+ev.target.value||0)};$('#capres').innerHTML=capRes(c);salva();return}
+  if(cu){const c=cfg(atual);c.custo={...vazio().custo,...c.custo,[cu]:Math.max(0,+ev.target.value||0)};$('#capres').innerHTML=capRes(c);$('#bn').outerHTML=banner(c);salva();return}
   const {c:k,e:i}=ev.target.dataset;
   if(!k)return;
   const j=ev.target.dataset.cap;
-  if(j!==undefined){const c=cfg(atual);c.capacity[j][k]=Math.max(0,+ev.target.value||0);$('#capres').innerHTML=capRes(c);salva();return}
+  if(j!==undefined){const c=cfg(atual);c.capacity[j][k]=Math.max(0,+ev.target.value||0);$('#capres').innerHTML=capRes(c);$('#bn').outerHTML=banner(c);salva();return}
   const alvo=i===undefined?cfg(atual):cfg(atual).equipes[i];
   alvo[k]=ev.target.type==='number'?Math.max(0,+ev.target.value||0):ev.target.value.trim();
   if(i!==undefined)alvo.novos=Math.min(alvo.novos,alvo.hc);
