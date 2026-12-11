@@ -115,3 +115,32 @@ async function avisaRetornos(){
   if(itens.length)document.querySelector('main')?.insertAdjacentHTML('afterbegin',`<div class="msg ok" role="status">Retornos da equipe<ul style="margin:6px 0 0">${itens.join('')}</ul></div>`);
 }
 if(typeof Auth!=='undefined'&&/(\/|sistemas\.html|index\.html|admin\.html)$/.test(location.pathname))Auth.ready.then(avisaRetornos);
+
+/* Cache local de portal_painel_dados: só baixa de novo o que mudou (atualizado_em). Reduz o egress do Supabase. */
+(function () {
+  if (window.__pdCache) return; window.__pdCache = true;
+  var F = window.fetch.bind(window), RE = /\/rest\/v1\/portal_painel_dados(\?|$)/, metaP = null, metaT = 0, dbP = null;
+  function idb() { return dbP || (dbP = new Promise(function (ok, no) { var r = indexedDB.open('pd_cache', 1); r.onupgradeneeded = function () { r.result.createObjectStore('c'); }; r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); }; })); }
+  function st(modo, fn) { return idb().then(function (d) { return new Promise(function (ok, no) { var t = d.transaction('c', modo), q = fn(t.objectStore('c')); t.oncomplete = function () { ok(q && q.result); }; t.onerror = function () { no(t.error); }; }); }); }
+  function meta(url, h) { var n = Date.now(); if (metaP && n - metaT < 3000) return metaP; metaT = n; metaP = F(url.split('/rest/v1/')[0] + '/rest/v1/portal_painel_dados?select=chave,atualizado_em', { headers: h }).then(function (r) { return r.ok ? r.text() : null; }).catch(function () { return null; }); return metaP; }
+  function sub(h) { try { var a = (h.get('Authorization') || '').replace(/^Bearer /, '').split('.')[1]; return JSON.parse(atob(a.replace(/-/g, '+').replace(/_/g, '/'))).sub || ''; } catch (e) { return ''; } }
+  window.fetch = function (u, o) {
+    if (typeof u !== 'string' || !RE.test(u)) return F(u, o);
+    var m = ((o && o.method) || 'GET').toUpperCase();
+    if (m !== 'GET') { metaP = null; return F(u, o); }
+    var h = new Headers((o && o.headers) || {});
+    if (/count/i.test(h.get('Prefer') || '') || /select=chave,atualizado_em$/.test(u)) return F(u, o);
+    var hh = {}; h.forEach(function (v, k) { if (k === 'apikey' || k === 'authorization') hh[k] = v; });
+    return meta(u, hh).then(function (sig) {
+      if (sig == null) return F(u, o);
+      var key = sub(h) + '|' + u + '|' + (h.get('Accept') || '') + '|' + (h.get('Range') || '');
+      return st('readonly', function (s) { return s.get(key); }).catch(function () { return null; }).then(function (c) {
+        if (c && c.sig === sig) return new Response(c.text, { status: 200, headers: { 'Content-Type': c.ct || 'application/json' } });
+        return F(u, o).then(function (r) {
+          if (r.status === 200 || r.status === 206) r.clone().text().then(function (text) { st('readwrite', function (s) { return s.put({ sig: sig, text: text, ct: r.headers.get('content-type') }, key); }).catch(function () {}); });
+          return r;
+        });
+      });
+    }).catch(function () { return F(u, o); });
+  };
+})();
