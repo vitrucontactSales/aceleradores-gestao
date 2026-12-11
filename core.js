@@ -3,6 +3,30 @@ const Core = (() => {
   const pad = n => String(n).padStart(2, '0');
   const mk = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`;
   const norm = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
+  /* Cabeçalho tolerante: sem acento/pontuação ("Nº Candidato", "Consultor(a)", "Data Pago R.A." viram palavras simples).
+     Alias terminado em "=" = igual exato; senão vale "começa com". */
+  const nh = s => norm(s).replace(/[^A-Z0-9]+/g, ' ').trim();
+  const okh = (x, a) => a.endsWith('=') ? x === a.slice(0, -1) : x.startsWith(a);
+  const idx = (H, al) => H.findIndex(x => al.some(a => okh(x, a)));
+  const AL = {
+    cand: ['CANDIDATO=', 'NUMERO CANDIDATO', 'N CANDIDATO', 'NO CANDIDATO', 'NUM CANDIDATO', 'ID CANDIDATO', 'COD CANDIDATO'],
+    mat: ['MATRICULA', 'MATRICULADO'],
+    qual: ['QUALIFICADO='],
+    dq: ['DATA QUALIFICADO', 'DATA DE QUALIFICACAO', 'DATA QUALIFICACAO'],
+    pago: ['DATA PAGO', 'DATA PAGAMENTO', 'DATA DE PAGAMENTO', 'DATA PGTO'],
+    insc: ['DATA INSCRICAO', 'DATA DE INSCRICAO'],
+    por: ['INSCRITO POR'],
+    cons: ['CONSULTOR=', 'CONSULTOR A', 'CONSULTORA=', 'CONSULTOR ', 'NOME CONSULTOR'],
+    reg: ['REGISTRADO EM', 'DATA REGISTRO', 'DATA DO REGISTRO', 'DATA DE REGISTRO'],
+    gest: ['GESTOR=', 'GESTOR A', 'GESTORA='],
+  };
+  /* Tipo de arquivo = quais colunas obrigatórias existem (qualquer ordem, colunas extras ignoradas) */
+  const REQ = {
+    atend: { 'Prioridade': ['PRIORIDADE='], 'Identificador': ['IDENTIFICADOR'], 'Telefone': ['TELEFONE'], 'Nome completo': ['NOME COMPLETO'] },
+    insc: { 'Candidato': AL.cand, 'Data Inscrição': AL.insc, 'Inscrito Por': AL.por },
+    topo: { 'Candidato': AL.cand, 'Matrícula': AL.mat, 'Qualificado/Data Qualificado/Data Pago RA': [...AL.qual, ...AL.dq, ...AL.pago] },
+    acel: { 'Consultor(a)': AL.cons, 'Registrado Em': AL.reg },
+  };
   const toT = k => { const [y, m, d] = k.split('-').map(Number); return Date.UTC(y, m - 1, d); };
   const fromT = t => { const x = new Date(t); return mk(x.getUTCFullYear(), x.getUTCMonth() + 1, x.getUTCDate()); };
   const addDays = (k, n) => fromT(toT(k) + n * 864e5);
@@ -46,10 +70,12 @@ const Core = (() => {
   /* Acelerador em .xlsx/.csv (linhas já como objetos por cabeçalho) */
   function parseAceleradorObjs(objs) {
     const rows = []; let bad = 0;
+    const K = Object.keys(objs[0] || {}), N = K.map(nh), g = al => { const i = idx(N, al); return i < 0 ? null : K[i]; };
+    const kc = g(AL.cons), kr = g(AL.reg), kg = g(AL.gest), kd = g(AL.cand);
     for (const o of objs) {
-      const c = o['CONSULTOR(A)'] ?? o['CONSULTOR'] ?? o['CONSULTOR (A)'];
+      const c = kc && o[kc];
       if (!c) { bad++; continue; }
-      rows.push({ consultor: c, reg: o['REGISTRADO EM'], gestor: String(o['GESTOR'] ?? '').trim(), cand: String(o['CANDIDATO'] ?? '').trim() });
+      rows.push({ consultor: c, reg: kr && o[kr], gestor: String((kg && o[kg]) ?? '').trim(), cand: String((kd && o[kd]) ?? '').trim() });
     }
     return finishAcel(rows, bad);
   }
@@ -67,13 +93,18 @@ const Core = (() => {
   const UUIDROW = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\t/i;
   const isAceleradorTxt = text => text.split('\n', 80).some(l => UUIDROW.test(l.replace(/^\uFEFF/, '')));
   function detectMatrix(mx) {
+    let melhor = null;
+    detectMatrix.dica = '';
     for (let i = 0; i < Math.min(mx.length, 15); i++) {
-      const H = (mx[i] || []).map(norm), has = s => H.some(x => x.startsWith(s));
-      if (H.includes('PRIORIDADE') && has('IDENTIFICADOR') && has('TELEFONE') && has('NOME COMPLETO')) return { tipo: 'atend', h: i };
-      if (H.includes('CANDIDATO') && H.includes('DATA INSCRICAO') && has('INSCRITO POR')) return { tipo: 'insc', h: i };
-      if (H.includes('CANDIDATO') && has('MATRICULA') && (has('QUALIFICADO') || has('DATA PAGO'))) return { tipo: 'topo', h: i };
-      if (has('CONSULTOR') && has('REGISTRADO EM')) return { tipo: 'acel', h: i };
+      const H = (mx[i] || []).map(nh);
+      for (const tipo of Object.keys(REQ)) {
+        const falta = Object.keys(REQ[tipo]).filter(k => idx(H, REQ[tipo][k]) < 0);
+        if (!falta.length) return { tipo, h: i };
+        const ach = Object.keys(REQ[tipo]).length - falta.length;
+        if (ach && (!melhor || falta.length < melhor.falta.length)) melhor = { tipo, falta };
+      }
     }
+    if (melhor) detectMatrix.dica = 'Parece ' + { atend: 'Atendimentos', insc: 'Inscritos', topo: 'Topo', acel: 'Acelerador' }[melhor.tipo] + ', mas falta a coluna: ' + melhor.falta.join(', ') + '.';
     return null;
   }
   function matrixToObjs(mx, h) {
@@ -84,7 +115,7 @@ const Core = (() => {
   const dateKey = d => { let k = null; if (typeof d === 'number') k = serialToKey(d); else if (typeof d === 'string') { const m = d.match(/^(\d{2})\/(\d{2})\/(\d{4})/); if (m) k = mk(m[3], m[2], m[1]); else k = regToKey(d); } else if (d instanceof Date) k = mk(d.getFullYear(), d.getMonth() + 1, d.getDate()); return k; };
   /* Inscritos (relatório de inscrições): uma linha por candidato; "Inscrito Por" = "<código> NOME", DIGITAL ou Não Registrado. CPF é descartado. */
   function parseInsc(mx, h) {
-    const H = mx[h].map(norm), ic = H.indexOf('CANDIDATO'), id = H.indexOf('DATA INSCRICAO'), ip = H.findIndex(x => x.startsWith('INSCRITO POR')), seen = new Set(), rows = [];
+    const H = mx[h].map(nh), ic = idx(H, AL.cand), id = idx(H, AL.insc), ip = idx(H, AL.por), seen = new Set(), rows = [];
     for (const r of mx.slice(h + 1)) {
       if (!r || r[ic] == null || r[ic] === '' || seen.has(String(r[ic]))) continue; seen.add(String(r[ic]));
       const d = dateKey(r[id]); if (!d) continue;
@@ -94,12 +125,12 @@ const Core = (() => {
   }
   /* Topo: matriz (array de arrays) lida do Excel com raw:true. CPF é descartado. */
   const EXT = ['ORIGEM', 'TIPO INGRESSO', 'SOLICITOU APROVEITAMENTO', 'STATUS APROVEITAMENTO', 'TIPO BACKLOG', 'BACKLOG SEM CONTATO', 'INGRESSO CENTRAL', 'LOCALIZADO', 'STATUS LOCALIZACAO', 'NOME BOLSA', 'CAMPANHA YOULEAD', 'PROCESSO SELETIVO', 'POSSUI BOLSA', 'POSSUI PROTOCOLO', 'TRANSFERENCIA PARA', 'LEAD - CAMINHOU', 'CONCURSO', 'TIPO CONCURSO', 'NOME CURSO', 'SEXO', 'IDADE']; /* colunas extras do Topo guardadas à parte; fora: CPF, nomes, celular, e-mail, R.A., nascimento */ function parseTopoMatrix(mx) {
-    let h = mx.findIndex(r => r && r.some(c => norm(c) === 'CANDIDATO'));
+    let h = mx.findIndex(r => r && idx(r.map(nh), AL.cand) >= 0);
     if (h < 0) throw new Error('Cabeçalho do Topo não encontrado (coluna "Candidato").');
-    const H = mx[h].map(norm);
+    const H = mx[h].map(norm), N = mx[h].map(nh);
     const col = f => H.findIndex(f);
-    const ic = col(x => x === 'CANDIDATO'), inm = [col(x => x.startsWith('NOME USUARIO')), col(x => x.startsWith('NOME'))].find(i => i >= 0) ?? -1, iq = col(x => x === 'QUALIFICADO'),
-          im = col(x => x.startsWith('MATRICULA')), id = col(x => x.startsWith('DATA PAGO')), idq = col(x => x === 'DATA QUALIFICADO'),
+    const ic = idx(N, AL.cand), inm = [idx(N, ['NOME USUARIO']), idx(N, ['NOME'])].find(i => i >= 0) ?? -1, iq = idx(N, AL.qual),
+          im = idx(N, AL.mat), id = idx(N, AL.pago), idq = idx(N, AL.dq),
           itc = col(x => x === 'TIPO CONCURSO'), ix = H.map((h, i) => EXT.some(p => h.startsWith(p)) ? i : -1).filter(i => i >= 0), ext = { cols: ix.map(i => String(mx[h][i]).trim()), m: {} };
     if ([inm, im, id].some(i => i < 0) || (iq < 0 && idq < 0)) throw new Error('Colunas esperadas no Topo: Nome Usuário, Qualificado (ou Data Qualificado), Matrícula, Data Pago RA.');
     const rows = [], sem = {};
