@@ -202,9 +202,15 @@ header.menu .tag{font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;
     for (let tent = 0; ; tent++) { // trava otimista: só grava se ninguém alterou a base desde a leitura
     const { data, error } = await SB.from('portal_painel_dados').select('valor,atualizado_em').eq('chave', chave).maybeSingle(); if (error) throw error;
     const mapa = new Map(((data && data.valor.rows) || []).filter(x => x.id != null).map(x => [String(x.id), x]));
-    let add = 0, upd = 0, igu = 0, rem = 0;
-    if (tipo === 'topo') for (const k of Core.semNumeroObsoletas([...mapa.values()], r.rows)) { mapa.delete(k); rem++; }
-    for (const x of r.rows.map(mk)) { const k = String(x.id), a = mapa.get(k); if (!a) add++; else if (JSON.stringify(a) === JSON.stringify(x)) igu++; else upd++; mapa.set(k, x); } // mesmo id = mesma linha (a mais nova vence)
+    let add = 0, upd = 0, igu = 0, rem = 0, prot = 0;
+    if (tipo === 'topo') {
+      const mx = a => a.reduce((m, x) => { const d = x.date || x.dq || ''; return d > m ? d : m; }, ''), fm = mx(r.rows), bm = mx([...mapa.values()]);
+      const br = d => d.split('-').reverse().join('/');
+      if (fm && bm && fm < bm && !confirm(`Este arquivo termina em ${br(fm)} e a base já vai até ${br(bm)}. Pode ser um arquivo mais antigo e piorar os dados. Gravar mesmo assim?`)) throw new Error('envio cancelado: o arquivo é mais antigo que a base.');
+      // recorte sem nenhuma linha sem nº não representa essas vendas: não apaga as já gravadas
+      if (r.rows.some(x => String(x.id).startsWith('-'))) for (const k of Core.semNumeroObsoletas([...mapa.values()], r.rows)) { mapa.delete(k); rem++; }
+    }
+    for (const x of r.rows.map(mk)) { const k = String(x.id), a = mapa.get(k); if (!a) add++; else if (tipo === 'topo' && a.mat && !x.mat) { prot++; continue; } else if (JSON.stringify(a) === JSON.stringify(x)) igu++; else upd++; mapa.set(k, x); } // mesmo id = mesma linha (a mais nova vence), mas venda já paga nunca volta a "não paga"
     const rows = [...mapa.values()];
     if (add || upd || rem || !data) {
       const pl = { valor: tipo === 'topo' ? { rows, temDq: !!r.temDq } : { rows }, atualizado_por: meuNome() || 'gestor', atualizado_em: new Date().toISOString() };
@@ -215,7 +221,7 @@ header.menu .tag{font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;
     }
     if (tipo === 'topo') { S.topo = rows; S.temDq = !!r.temDq; } else S.insc = rows;
     await IDB.set(tipo, tipo === 'topo' ? { rows, temDq: !!r.temDq, em } : { rows, em });
-    status(stId, `✓ ${f.name.length > 24 ? f.name.slice(0, 22) + '…' : f.name}: ${add.toLocaleString('pt-BR')} novos · ${upd.toLocaleString('pt-BR')} atualizados · ${igu.toLocaleString('pt-BR')} já existiam (ignorados) · base com ${rows.length.toLocaleString('pt-BR')} · salvo para todos`, true);
+    status(stId, `✓ ${f.name.length > 24 ? f.name.slice(0, 22) + '…' : f.name}: ${add.toLocaleString('pt-BR')} novos · ${upd.toLocaleString('pt-BR')} atualizados · ${igu.toLocaleString('pt-BR')} já existiam (ignorados)${prot ? ` · ${prot.toLocaleString('pt-BR')} mantidas (pagas na base, não pagas neste arquivo)` : ''} · base com ${rows.length.toLocaleString('pt-BR')} · salvo para todos`, true);
     break; }
   }
   async function publicarExt(e) { /* colunas extras do Topo (sem CPF/nome/celular/e-mail): chave própria, não altera a base do Topo */ if (!e || !e.cols.length) return; try { for (let t = 0; ; t++) { const { data, error } = await SB.from('portal_painel_dados').select('valor,atualizado_em').eq('chave', 'topo_ext').maybeSingle(); if (error) throw error; const v = data && data.valor && data.valor.cols ? data.valor : null, cols = [...new Set([...(v ? v.cols : []), ...e.cols])], m = {}, put = s => { const ix = cols.map(c => s.cols.indexOf(c)); for (const k in s.m) m[k] = ix.map(i => i < 0 ? null : s.m[k][i]); }; if (v) put(v); put(e); const pl = { valor: { cols, m }, atualizado_por: meuNome() || 'gestor', atualizado_em: new Date().toISOString() }; const q = data ? SB.from('portal_painel_dados').update(pl).eq('chave', 'topo_ext').eq('atualizado_em', data.atualizado_em).select('chave') : SB.from('portal_painel_dados').insert({ chave: 'topo_ext', ...pl }).select('chave'); const { data: ok, error: e2 } = await q; if (e2 && !(e2.code === '23505' && !data)) throw new Error(e2.message); if (e2 || !ok.length) { if (t >= 3) throw new Error('base alterada ao mesmo tempo, reenvie o arquivo'); continue; } $('stTopo').append(` · colunas extras salvas (${cols.length} colunas, ${Object.keys(m).length.toLocaleString('pt-BR')} candidatos)`); break; } } catch (x) { throw new Error('Topo salvo, mas as colunas extras não: ' + x.message); } }  let fila = Promise.resolve(); const handleFiles = files => (fila = fila.then(() => processarArquivos(files))); // uploads em série, sem sobrescrita concorrente
