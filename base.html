@@ -177,7 +177,7 @@ header.menu .tag{font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;
       } else { const wb = XLSX.read(text, { type: 'string', raw: true }); mx = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: null }); }
       det = Core.detectMatrix(mx);
     }
-    if (!det) throw new Error('conteúdo não reconhecido. Esperado: Acelerador (Consultor(a), Registrado Em, Gestor), Topo (Candidato, Qualificado, Matrícula, Data Pago RA) ou Inscritos (Candidato, Data Inscrição, Inscrito Por) ou Atendimentos (Prioridade, Identificador, Nome completo, Telefone).');
+    if (!det) throw new Error((Core.detectMatrix.dica ? Core.detectMatrix.dica + ' ' : '') + 'conteúdo não reconhecido. Esperado: Acelerador (Consultor(a), Registrado Em, Gestor), Topo (Candidato, Qualificado, Matrícula, Data Pago RA) ou Inscritos (Candidato, Data Inscrição, Inscrito Por) ou Atendimentos (Prioridade, Identificador, Nome completo, Telefone).');
     if (det.tipo === 'insc') return { tipo: 'insc', rows: Core.parseInsc(mx, det.h), bad: 0 };
     if (det.tipo === 'atend') return { tipo: 'atend', rows: Core.parseAtend(mx, det.h), bad: 0 };
     if (det.tipo === 'topo') { const pt = Core.parseTopoMatrix(mx); return { tipo: 'topo', rows: pt.rows, bad: 0, temDq: pt.temDq, ext: pt.ext }; }
