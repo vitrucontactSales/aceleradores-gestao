@@ -3,7 +3,7 @@
    O aviso do formulário consulta essa tabela pela função portal_checar_cadastro. */
 (function(){
   var CORTE='2026-06-01',LOTE=500;
-  function norm(s){return String(s==null?'':s).normalize('NFD').replace(/[̀-ͯ]/g,'').trim().toLowerCase()}
+  function norm(s){return String(s==null?'':s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()}
   function dig(v){return String(v==null?'':v).replace(/\D/g,'')}
   function txt(v){var s=String(v==null?'':v).trim();return s&&s!=='-'?s:null}
   function cpf(v){var d=dig(v);return d?(d.length<=11?('00000000000'+d).slice(-11):d):null}
@@ -13,25 +13,36 @@
     return m[1]+'-'+m[2]+'-'+m[3]+'T'+(m[4]||'00')+':'+(m[5]||'00')+':'+(m[6]||'00')+'-03:00';
   }
   function chaves(r){var o={};Object.keys(r).forEach(function(k){o[norm(k)]=r[k]});return o}
-  function mapTopo(r){var x=chaves(r);return{origem:'TOPO',candidato:dig(x['candidato']),ra:/\d/.test(x['r.a.']||'')?txt(x['r.a.']):null,cpf:cpf(x['cpf']),nome:txt(x['nome']),telefone:txt(x['celular']),email:txt(x['e-mail']),consultor:txt(x['nome usuario (qual.)']),equipe:null,polo:null,curso:txt(x['nome curso (qual.)']),concurso:txt(x['concurso']),link_conversa:null,id_externo:txt(x['idacomp']),data_qualificado:iso(x['data qualificado']),data_pagamento:iso(x['data pago ra']),matricula:String(x['matricula']).trim()==='1'}}
-  function mapHag(r){var x=chaves(r);return{origem:'HAG',candidato:dig(x['candidato - crm']),ra:null,cpf:cpf(x['cpf - crm']),nome:txt(x['nome']),telefone:txt(x['telefone']),email:null,consultor:txt(x['responsavel']),equipe:'HAG Machado',polo:txt(x['polo - crm']),curso:txt(x['curso grad - crm']),concurso:null,link_conversa:txt(x['link conversa - crm']),id_externo:txt(x['id negocio - crm']),data_qualificado:null,data_pagamento:iso(x['data']),matricula:true}}
-  function classifica(rows,out){
-    if(!rows.length)return 0;var h=chaves(rows[0]);
-    if('candidato - crm' in h){rows.forEach(function(r){out.push(mapHag(r))});return 1}
-    if('candidato' in h&&'data pago ra' in h){rows.forEach(function(r){out.push(mapTopo(r))});return 1}
+  function mapTopo(r){var x=chaves(r);return{origem:'TOPO',candidato:dig(pick(x,CAND)),ra:/\d/.test(x['r a']||'')?txt(x['r a']):null,cpf:cpf(x['cpf']),nome:txt(x['nome']),telefone:txt(x['celular']),email:txt(x['e mail']),consultor:txt(x['nome usuario qual']),equipe:null,polo:null,curso:txt(x['nome curso qual']),concurso:txt(x['concurso']),link_conversa:null,id_externo:txt(x['idacomp']),data_qualificado:iso(x['data qualificado']),data_pagamento:iso(pick(x,PAGO)),matricula:String(pick(x,['matricula','matriculado'])).trim()==='1'}}
+  function mapHag(r){var x=chaves(r);return{origem:'HAG',candidato:dig(x['candidato crm']),ra:null,cpf:cpf(x['cpf crm']),nome:txt(x['nome']),telefone:txt(x['telefone']),email:null,consultor:txt(x['responsavel']),equipe:'HAG Machado',polo:txt(x['polo crm']),curso:txt(x['curso grad crm']),concurso:null,link_conversa:txt(x['link conversa crm']),id_externo:txt(x['id negocio crm']),data_qualificado:null,data_pagamento:iso(x['data']),matricula:true}}
+  var CAND=['candidato','numero candidato','n candidato','no candidato','num candidato','id candidato'],PAGO=['data pago ra','data pago r a','data pago','data pagamento','data de pagamento'],dica='';
+  function pick(x,al){for(var i=0;i<al.length;i++)if(al[i] in x)return x[al[i]];return ''}
+  function tem(h,al){return al.some(function(a){return a in h})}
+  /* aoa = linhas da aba (array de arrays). Acha a linha de cabeçalho nas 15 primeiras e decide HAG/Topo pelas colunas; colunas extras e ordem não importam. */
+  function classifica(aoa,out){
+    for(var i=0;i<Math.min(aoa.length,15);i++){
+      var ks=(aoa[i]||[]).map(norm),h={};ks.forEach(function(k,j){if(k&&!(k in h))h[k]=j});
+      var hag=tem(h,['candidato crm']),topo=tem(h,CAND)&&tem(h,PAGO);
+      if(!hag&&!topo){
+        if(tem(h,CAND)||tem(h,['data pago ra']))dica='Parece Topo, mas falta a coluna: '+(tem(h,CAND)?'Data Pago RA':'Candidato')+'.';
+        continue;
+      }
+      var rows=aoa.slice(i+1).filter(function(r){return r&&r.some(function(v){return v!==''&&v!=null})}).map(function(r){var o={};ks.forEach(function(k,j){if(k&&!(k in o))o[k]=r[j]==null?'':r[j]});return o});
+      rows.forEach(function(r){out.push(hag?mapHag(r):mapTopo(r))});return 1;
+    }
     return 0;
   }
   async function ler(f){
-    var out=[],abas=0,buf=await f.arrayBuffer();
+    var out=[],abas=0,buf=await f.arrayBuffer();dica='';
     if(/\.csv$/i.test(f.name)){
       var t=new TextDecoder('utf-8').decode(buf);if(t.indexOf('�')>-1)t=new TextDecoder('windows-1252').decode(buf);
-      if(window.Papa){abas+=classifica(Papa.parse(t,{header:true,skipEmptyLines:true}).data,out)}
-      else{var w=XLSX.read(t,{type:'string'});w.SheetNames.forEach(function(n){abas+=classifica(XLSX.utils.sheet_to_json(w.Sheets[n],{defval:'',raw:false}),out)})}
+      if(window.Papa){abas+=classifica(Papa.parse(t,{skipEmptyLines:true}).data,out)}
+      else{var w=XLSX.read(t,{type:'string'});w.SheetNames.forEach(function(n){abas+=classifica(XLSX.utils.sheet_to_json(w.Sheets[n],{header:1,defval:'',raw:false}),out)})}
     }else{
       var wb=XLSX.read(buf,{type:'array',cellDates:true});
-      wb.SheetNames.forEach(function(n){abas+=classifica(XLSX.utils.sheet_to_json(wb.Sheets[n],{defval:'',raw:false,dateNF:'yyyy-mm-dd hh:mm:ss'}),out)});
+      wb.SheetNames.forEach(function(n){abas+=classifica(XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:'',raw:false,dateNF:'yyyy-mm-dd hh:mm:ss'}),out)});
     }
-    return{rows:out,abas:abas};
+    return{rows:out,abas:abas,dica:dica};
   }
   function filtra(rows,corte){
     var m=new Map(),ign=0;
@@ -73,7 +84,7 @@
       bLer.disabled=true;bGrava.disabled=true;ST=null;prev.textContent='';say('Lendo…');
       try{
         var tudo=[];
-        for(var i=0;i<arq.files.length;i++){var r=await ler(arq.files[i]);if(!r.abas)throw new Error('"'+arq.files[i].name+'": não reconheci as colunas do HAG nem do Topo.');tudo=tudo.concat(r.rows)}
+        for(var i=0;i<arq.files.length;i++){var r=await ler(arq.files[i]);if(!r.abas)throw new Error('"'+arq.files[i].name+'": não reconheci as colunas do HAG nem do Topo. '+(r.dica||'HAG precisa de "Candidato - CRM"; Topo precisa de "Candidato" e "Data Pago RA".'));tudo=tudo.concat(r.rows)}
         var f=filtra(tudo,corte.value||CORTE);ST=f.ok;
         var por={HAG:0,TOPO:0};f.ok.forEach(function(x){por[x.origem]++});
         var lidasHag=tudo.filter(function(x){return x.origem==='HAG'}).length,lidasTopo=tudo.length-lidasHag;
