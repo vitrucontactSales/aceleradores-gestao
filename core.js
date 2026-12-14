@@ -229,11 +229,11 @@ const Core = (() => {
     const C = new Map();
     const get = k => { if (!C.has(k)) C.set(k, { chave: k, ac: new Map(), tp: new Map(), qual: 0, qp: new Map(), g: new Map(), acg: new Map() }); return C.get(k); };
     const inc = (m, k) => m.set(k, (m.get(k) || 0) + 1);
-    for (const r of P.acel) { const c = get(r.chave); if (inP(r.date) && r.gestor && !FORA.has(r.gestor)) { inc(c.ac, r.date); inc(c.g, r.gestor); inc(c.acg.get(r.gestor) || c.acg.set(r.gestor, new Map()).get(r.gestor), r.date); } if (r.gestor && (!c.last || r.date > c.last.d)) c.last = { d: r.date, g: r.gestor }; }
-    const jaAc = new Set([...P.acel.map(r => r.cand), ...(globalThis.PORTAL_JA || [])].filter(Boolean)); // mesmo candidato no Acelerador e no Topo = 1 venda só (fica a do Acelerador)
-    let semConsAtivas = 0, semConsPend = 0, dupTopo = 0;
-    for (let r of topo) {
-      if (r.mat && jaAc.has(String(r.id).trim())) { if (r.date && inP(r.date)) dupTopo++; r = { ...r, mat: 0 }; }
+    const topoPago = new Set(topo.filter(r => r.mat && r.id && r.id !== '-').map(r => String(r.id).trim())); // Topo é a base fixa: candidato pago no Topo conta pelo Topo
+    let dupTopo = 0; // vendas do Acelerador retiradas da contagem no período (aparecem em Aprovações)
+    for (const r of P.acel) { if (r.cand && topoPago.has(String(r.cand).trim())) { if (r.date && inP(r.date)) dupTopo++; continue; } const c = get(r.chave); if (inP(r.date) && r.gestor && !FORA.has(r.gestor)) { inc(c.ac, r.date); inc(c.g, r.gestor); inc(c.acg.get(r.gestor) || c.acg.set(r.gestor, new Map()).get(r.gestor), r.date); } if (r.gestor && (!c.last || r.date > c.last.d)) c.last = { d: r.date, g: r.gestor }; }
+    let semConsAtivas = 0, semConsPend = 0;
+    for (const r of topo) {
       const k = P.alias[r.nome] || r.nome;
       if (k === '-' || k === '') { if (r.mat && r.date && inP(r.date)) semConsAtivas++; if (r.qual && !r.mat) semConsPend++; continue; }
       const c = get(k);
