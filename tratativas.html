@@ -138,8 +138,10 @@ Auth.ready.then(async()=>{me=Auth.require(['gestor','admin']);if(AUD&&me.perfil=
  if(me.perfil==='gestor'){$('fg').parentElement.hidden=true}  // o banco (RLS) já entrega só a equipe do gestor
  $('sub').textContent=(me.perfil==='gestor'?'Equipe de '+me.nome+' · ':'')+(AUD?'Reprovar aqui devolve o registro ao gestor como Reprovado, com o motivo · ':'')+'Fonte: banco protegido · aprovação, CPF e matrícula ficam gravados no banco';
  try{const sb=await Dados.sb();for(let o=0;;o+=1000){const{data,error}=await sb.from('aceleradores_comprovantes').select('registro_id,arquivo_nome,mime,storage_path,atendente_omni').order('extraido_em').range(o,o+999);if(error||!data.length)break;data.forEach(x=>(CDB[x.registro_id]=CDB[x.registro_id]||[]).push(x));if(data.length<1000)break}for(let o=0;;o+=1000){const{data,error}=await sb.from('aceleradores_comprovantes_varredura').select('registro_id,atendentes').order('registro_id').range(o,o+999);if(error||!data.length)break;data.forEach(x=>VDB[x.registro_id]=x.atendentes||'');if(data.length<1000)break}}catch(e){}
- try{const sb=await Dados.sb(),{data}=await sb.from('portal_painel_dados').select('valor').eq('chave','topo').maybeSingle();for(const x of data?.valor?.rows||[])if(x.id&&x.id!=='-'){const k=String(x.id).trim(),o=TP.get(k);if(!o||x.mat&&!o.mat)TP.set(k,x)}}catch(e){}
- try{const sb=await Dados.sb();for(let o=0;;o+=1000){const{data,error}=await sb.from('portal_base_externa').select('candidato,consultor,link_conversa,data_pagamento').eq('origem','HAG').order('candidato').range(o,o+999);if(error||!data.length)break;data.forEach(x=>x.candidato&&HG.set(String(x.candidato).trim(),x));if(data.length<1000)break}}catch(e){}
+ const falhas=[]; // o cruzamento nunca falha em silêncio: mostra o motivo na tela
+ try{const sb=await Dados.sb(),{data,error}=await sb.from('portal_painel_dados').select('valor').eq('chave','topo').maybeSingle();if(error)throw error;for(const x of data?.valor?.rows||[])if(x.id&&x.id!=='-'){const k=String(x.id).trim(),o=TP.get(k);if(!o||x.mat&&!o.mat)TP.set(k,x)}}catch(e){falhas.push('Topo: '+(e.message||e))}
+ try{const sb=await Dados.sb();for(let o=0;;o+=1000){const{data,error}=await sb.rpc('portal_hag_cruzamento').order('candidato').range(o,o+999);if(error)throw error;data.forEach(x=>x.candidato&&HG.set(String(x.candidato).trim(),x));if(data.length<1000)break}}catch(e){falhas.push('HAG: '+(e.message||e))}
+ if(falhas.length)m('Cruzamento incompleto, os selos podem faltar. Não carregou — '+falhas.join(' | '),'er');
  opcoes();filtrar()});
 </script>
 </body></html>
