@@ -3,13 +3,15 @@ const dbe=e=>{if(e)throw new Error(e.message||String(e))};
 const meId=()=>(Auth.current()||{}).id;
 /* Tratativa (aprovação + CPF do aluno + matrícula): portal_tratativas. Cache em memória; set() atualiza a tela na hora e grava em fila (erro → Trat.onerr). */
 const Trat={C:{},q:Promise.resolve(),onerr:null,
-  async load(){const sb=await Dados.sb();this.C={};for(let o=0;;o+=1000){const{data,error}=await sb.from('portal_tratativas').select('matricula_id,cpf_aluno,matricula_aluno,status,motivo,decidido_por_nome,decidido_em').order('matricula_id').range(o,o+999);dbe(error);
-    data.forEach(x=>this.C[x.matricula_id]={cpf:x.cpf_aluno||'',matricula:x.matricula_aluno||'',status:x.status,motivo:x.motivo||'',por:x.decidido_por_nome||'',em:x.decidido_em||''});if(data.length<1000)break}},
+  cols:'matricula_id,cpf_aluno,matricula_aluno,status,motivo,decidido_por_nome,decidido_em,aud_status,aud_por_nome,aud_em',
+  ler(x){this.C[x.matricula_id]={cpf:x.cpf_aluno||'',matricula:x.matricula_aluno||'',status:x.status,motivo:x.motivo||'',por:x.decidido_por_nome||'',em:x.decidido_em||'',aud:x.aud_status,audPor:x.aud_por_nome||'',audEm:x.aud_em||''}},
+  async load(){const sb=await Dados.sb();this.C={};for(let o=0;;o+=1000){const{data,error}=await sb.from('portal_tratativas').select(this.cols).order('matricula_id').range(o,o+999);dbe(error);data.forEach(x=>this.ler(x));if(data.length<1000)break}},
   todos(){return this.C},
-  set(id,p){this.C[id]={...(this.C[id]||{}),...p};const r={matricula_id:id};
-    if('cpf' in p)r.cpf_aluno=p.cpf;if('matricula' in p)r.matricula_aluno=p.matricula;if('motivo' in p)r.motivo=p.motivo;
-    if('status' in p){r.status=p.status;r.decidido_por=meId();r.decidido_por_nome=p.por||null;r.decidido_em=p.em||null}
-    this.q=this.q.then(async()=>{const sb=await Dados.sb();dbe((await sb.from('portal_tratativas').upsert(r,{onConflict:'matricula_id'})).error)}).catch(e=>{if(this.onerr)this.onerr('Não foi possível gravar no banco: '+e.message)})},
+  fila(f){return this.q=this.q.then(f).catch(e=>{if(this.onerr)this.onerr('Não foi possível gravar no banco: '+e.message)})},
+  set(id,p){this.C[id]={...(this.C[id]||{}),...p};const r={matricula_id:id};if('cpf' in p)r.cpf_aluno=p.cpf;if('matricula' in p)r.matricula_aluno=p.matricula;
+    return this.fila(async()=>{const sb=await Dados.sb();dbe((await sb.from('portal_tratativas').upsert(r,{onConflict:'matricula_id'})).error)})},
+  decidir(id,status,motivo){return this.fila(async()=>{const sb=await Dados.sb();dbe((await sb.rpc('portal_decidir',{p_id:id,p_status:status,p_motivo:motivo||null})).error);
+    const{data,error}=await sb.from('portal_tratativas').select(this.cols).eq('matricula_id',id).single();dbe(error);this.ler(data)})},
   cpfOk(c){c=String(c).replace(/\D/g,'');if(c.length!==11||/^(\d)\1{10}$/.test(c))return false;
     const d=n=>{let s=0;for(let i=0;i<n;i++)s+=c[i]*(n+1-i);return(s*10)%11%10};return d(9)==c[9]&&d(10)==c[10]},
   mask(c){c=String(c||'').replace(/\D/g,'').slice(0,11);return c.replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d{1,2})$/,'$1-$2')}};
