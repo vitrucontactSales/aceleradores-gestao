@@ -152,7 +152,7 @@ async function carrega(){const sb=Auth.client,um=async c=>{const{data,error}=awa
  P=Object.entries(cfg.ciclos||{}).filter(([,v])=>v[0]&&v[1]&&v[0]<=v[1]&&v[0]<=hojeIso()).map(([n,v])=>({ini:v[0],fim:v[1],rot:/\./.test(n)?n:n+'.'+v[1].slice(0,4)})).sort((a,b)=>a.ini<b.ini?-1:1);
  FER=new Set([...String(cfg.fer||'').matchAll(/(\d{2})\/(\d{2})\/(\d{4})/g)].map(x=>`${x[3]}-${x[2]}-${x[1]}`));
  const om=await sb.from('portal_painel_dados').select('valor').eq('chave','omni').maybeSingle();if(om.error)throw om.error;OM=om.data?.valor||null;
- D=junta(vendasPortal(m,tp,cfg.alias,await statusVendas()));const mx=k=>D.reduce((s,x)=>x[k]&&x.d>s&&x.d<=hojeIso()?x.d:s,'');MAX={ac:mx('ac'),tp:mx('tp')};inicia()}
+ D=junta(vendasPortal(m,tp,cfg.alias,await retidasVendas()));const mx=k=>D.reduce((s,x)=>x[k]&&x.d>s&&x.d<=hojeIso()?x.d:s,'');MAX={ac:mx('ac'),tp:mx('tp')};inicia()}
 function demo(){P=[{rot:'54.2026',ini:'2026-08-18',fim:'2026-10-26'},{rot:'51.2027',ini:'2026-10-27',fim:'2027-03-22'}];FER=new Set(['2026-11-02','2026-11-20']);let s=7;const rnd=()=>(s=s*16807%2147483647)/2147483647;
  const f=Array.from({length:18},()=>.4+rnd()*1.5);for(const d of dias('2026-08-18',hojeIso()))f.forEach((w,k)=>D.push({d,g:'Gestor '+'ABC'[k%3],c:'Consultor '+String(k+1).padStart(2,'0'),ac:Math.round(rnd()*w),tp:Math.round(rnd()*w*1.2)}));MAX={ac:hojeIso(),tp:add(hojeIso(),-5)};inicia()}
 if(window.Auth)Auth.ready.then(async()=>{const u=Auth.require(['admin','gestor']);topo(u,'relatorio.html');$('msg').textContent='Carregando…';try{await carrega();$('msg').textContent=''}catch(x){$('msg').innerHTML=`<div class="msg er">${h(x.message)}</div>`}});
