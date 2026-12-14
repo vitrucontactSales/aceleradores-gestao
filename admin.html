@@ -14,7 +14,7 @@
 <div class="card" id="cHist"><h1>Histórico de ausências</h1><p class="mut">Lance períodos de folga, falta, atestado ou férias, inclusive de datas antigas, para formar a base. A justificativa não pode ter doença, CID nem anexo.</p>
 <form id="fHist" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;align-items:end"><div><label for="hC">Consultor</label><select id="hC" required></select></div><div><label for="hT">Tipo</label><select id="hT"><option value="folga">Folga (campanha)</option><option value="atestado">Atestado</option><option value="ferias">Férias</option><option value="falta">Falta</option></select></div><div><label for="hI">Início</label><input id="hI" type="date" required></div><div><label for="hF">Fim</label><input id="hF" type="date" required></div><div style="grid-column:span 2"><label for="hM">Justificativa</label><input id="hM" maxlength="300" placeholder="Obrigatória na falta (sem doença ou CID)"></div><div><button>Registrar período</button></div></form>
 <label for="hFiltro">Ver</label><select id="hFiltro" class="filtro"></select><div id="hist" class="rola"></div></div></section>
-<section data-sec="usr" hidden><div class="card"><h1 id="tTodos">Todos os usuários</h1><div id="todos" class="rola"></div></div></section>
+<section data-sec="usr" hidden><div class="card"><h1 id="tTodos">Todos os usuários</h1><button id="xlsU" type="button" hidden>Exportar Excel</button><div id="todos" class="rola"></div></div></section>
 <section data-sec="cnv" hidden><div class="card" id="cConv" hidden><h1>Convites de acesso</h1>
 <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end"><div><label for="cvB">Plataforma</label><select id="cvB"><option>UNICESUMAR-EAD</option><option>UNICESUMAR-PRESENCIAL</option><option>UNIASSELVI</option></select></div><div id="cvInfo" class="mut"></div></div>
 <p class="mut" style="font-size:.85rem">O e-mail abre no seu programa de e-mail, já preenchido; você revisa e clica em enviar. Cada pessoa cria a senha em <b>Criar cadastro</b>, com o e-mail abaixo (nome e perfil já ficam configurados).</p>
@@ -76,11 +76,21 @@ async function salvaSt(email,status,inicio,fim,motivo){
  if(r.error)throw new Error(r.error.message)}
 const EXC='https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
 const diasSemana=(a,b)=>{let n=0;for(let t=Date.parse(a);t<=Date.parse(b);t+=864e5)if(new Date(t).getUTCDay()%6)n++;return n};
+const carregaExcel=async()=>{if(!window.ExcelJS)await new Promise((ok,er)=>{const s=document.createElement('script');s.src=EXC;s.onload=ok;s.onerror=()=>er(new Error('Não foi possível carregar o gerador de Excel.'));document.head.appendChild(s)});};
+async function baixaXlsx(wb,nome){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download=`${nome}_${hojeIso()}.xlsx`;a.click();URL.revokeObjectURL(a.href)}
+async function exportarUsuarios(){
+ await carregaExcel();
+ const wb=new ExcelJS.Workbook(),w=wb.addWorksheet('Usuário',{views:[{state:'frozen',ySplit:1}]}),
+  nOf=Object.fromEntries(US.map(u=>[u.email,u.nome])),gOf=Object.fromEntries(MB.map(b=>[b.email,b.gestor_email]));
+ w.columns=[['Nome',42],['E-mail',38],['Perfil',14],['Status',12],['Gestor',42]].map(([header,width])=>({header,width}));
+ [...US].sort((a,b)=>(a.nome||'').localeCompare(b.nome||'')).forEach(u=>w.addRow([u.nome,u.email,u.perfil,u.status,nOf[gOf[u.email]]||gOf[u.email]||'']));
+ w.getRow(1).font={bold:true};w.autoFilter='A1:E1';
+ await baixaXlsx(wb,'usuarios')}
 async function exportar(){
  const H=[];
  for(let o=0;;o+=1000){const r=await Auth.client.from('portal_consultor_historico').select('email,status,inicio,fim,motivo').order('inicio').order('email').range(o,o+999);
   if(r.error)throw new Error('O histórico ainda não existe: rode equipes-historico.sql no Supabase.');H.push(...r.data);if(r.data.length<1000)break}
- if(!window.ExcelJS)await new Promise((ok,er)=>{const s=document.createElement('script');s.src=EXC;s.onload=ok;s.onerror=()=>er(new Error('Não foi possível carregar o gerador de Excel.'));document.head.appendChild(s)});
+ await carregaExcel();
  const P=Object.fromEntries(VIS.map(b=>[b.email,b])),R=H.filter(x=>P[x.email]),gest=b=>b.gestor_email?GES(b.gestor_email):'Sem equipe';
  const wb=new ExcelJS.Workbook(),sub=`${$('fEq').selectedOptions[0].text} · gerado em ${brd(hojeIso())}`,fino={style:'thin',color:{argb:'FFDDE3E6'}};
  const aba=(nome,titulo,cab,larg)=>{const w=wb.addWorksheet(nome,{views:[{state:'frozen',ySplit:4,showGridLines:false}],pageSetup:{orientation:'landscape',fitToPage:true,fitToHeight:0,paperSize:9}});
@@ -96,7 +106,7 @@ async function exportar(){
  L.forEach((b,i)=>{const n=5+i,l=res.getRow(n),soma=k=>R.filter(x=>x.email===b.email&&x.status===k).reduce((a,x)=>a+diasSemana(x.inicio,x.fim),0);
   l.values=[b.nome,gest(b),SIT[hojeSt(b.email)],...tipos.map((k,j)=>({formula:`SUMIFS(Registros!$F$5:$F$${fimR},Registros!$A$5:$A$${fimR},$A${n},Registros!$C$5:$C$${fimR},${col[j]}$4)`,result:soma(k)})),{formula:`SUM(D${n}:G${n})`,result:tipos.reduce((a,k)=>a+soma(k),0)}];borda(res,l,8)});
  if(L.length){const n=5+L.length,l=res.getRow(n);l.getCell(1).value='Total';for(const c of 'DEFGH')l.getCell(c).value={formula:`SUM(${c}5:${c}${n-1})`};l.font={bold:true}}
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download=`ausencias_${hojeIso()}.xlsx`;a.click();URL.revokeObjectURL(a.href)}
+ await baixaXlsx(wb,'ausencias')}
 let CV=[];const LINK=location.href.replace(/[^/]*$/,'login.html').split('?')[0],dm=d=>new Date(d).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}),
  corpo=(n,e)=>`Olá${n?', '+n.split(' ')[0]:''}!\n\nSeu acesso ao Portal Aceleradores já está preparado.\n\n1) Abra: ${LINK}\n2) Clique em "Criar cadastro"\n3) Informe ${e?'este e-mail ('+e+') e o nome '+n:'o seu e-mail corporativo e o seu nome completo'}\n4) Crie uma senha com no mínimo 8 caracteres\n\nDepois é só entrar com o e-mail e a senha. Seu perfil já está definido${e?'':' no portal'}; alguns perfis são liberados após a aprovação do administrador.\n\nQualquer dúvida, é só responder este e-mail.`,
  ASSU='Acesso ao Portal Aceleradores',mt=(para,bcc,n,e)=>'mailto:'+encodeURIComponent(para||'').replace('%40','@')+'?'+(bcc?'bcc='+bcc.map(x=>x).join(',')+'&':'')+'subject='+encodeURIComponent(ASSU)+'&body='+encodeURIComponent(corpo(n,e));
@@ -121,6 +131,7 @@ document.addEventListener('click',async e=>{const t=e.target;
  if(t.dataset.conv){const c=CV.find(x=>x.email===t.dataset.conv);location.href=mt(c.email,null,c.nome,c.email);RSD(c.email);await Auth.marcarConvites([c.email]).catch(x=>m(x.message,'er'));draw()}
  if(t.dataset.ce){EDC=t.dataset.ce;draw();return}if(t.dataset.cc){EDC=null;draw();return}if(t.dataset.cs){const tr=t.closest('tr'),g=k=>tr.querySelector('[data-f='+k+']').value.trim();run(async()=>{await Auth.editarConvite(t.dataset.cs,{nome:g('nome'),email:g('email'),perfil:g('perfil'),bandeira:g('bandeira')});EDC=null},'Convite atualizado.');return}if(t.dataset.lote){const l=JSON.parse($('cvLotes').dataset.l)[+t.dataset.lote];if(!confirm('Abrir o e-mail com '+l.length+' destinatários em cópia oculta?\nDepois de aberto, eles ficam marcados como "convite aberto".'))return;location.href=mt('',l,null,null);await Auth.marcarConvites(l).catch(x=>m(x.message,'er'));draw()}
  if(t.id==='xls'){t.disabled=true;exportar().catch(x=>m(x.message,'er')).finally(()=>t.disabled=false)}
+ if(t.id==='xlsU'){t.disabled=true;exportarUsuarios().catch(x=>m(x.message,'er')).finally(()=>t.disabled=false)}
  if(t.dataset.aba){document.querySelectorAll('[data-aba]').forEach(b=>b.classList.toggle('on',b===t));document.querySelectorAll('[data-sec]').forEach(x=>x.hidden=x.dataset.sec!==t.dataset.aba);m('')}
  const tr=t.closest('#eq tr[data-e]'),em=tr&&tr.dataset.e;
  if(tr&&'tirar' in t.dataset&&confirm('Tirar '+tr.cells[0].textContent+' da equipe?'))run(()=>MBapi.set(em,null,false),'Retirado da equipe.');
@@ -136,6 +147,6 @@ document.addEventListener('change',e=>{const t=e.target,tr=t.closest('#eq tr[dat
  if(t.dataset.k&&!t.closest('#pend'))run(()=>Auth.setUser(t.dataset.id,{[t.dataset.k]:t.value}))});
 Auth.ready.then(()=>{me=Auth.require(['admin','gestor']);ADM=me.perfil==='admin';topo(me,'admin.html');
  $('nPerfil').innerHTML=PF.filter(o=>Auth.gerencia(me,o)).map(o=>`<option>${o}</option>`).join('');
- $('cConv').hidden=!ADM;$('bCnv').hidden=!ADM;if(!ADM){$('bUsr').textContent='Consultores';$('cPend').hidden=true;$('tNovo').textContent='Cadastrar consultor';$('tTodos').textContent='Consultores';document.title='Consultores — Portal Aceleradores'}
+ $('cConv').hidden=!ADM;$('xlsU').hidden=!ADM;$('bCnv').hidden=!ADM;if(!ADM){$('bUsr').textContent='Consultores';$('cPend').hidden=true;$('tNovo').textContent='Cadastrar consultor';$('tTodos').textContent='Consultores';document.title='Consultores — Portal Aceleradores'}
  draw();carregaHist()});
 </script></body></html>
