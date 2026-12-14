@@ -231,6 +231,7 @@ header.menu .tag{font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;
       try {
         if (await OmniTxt.eh(f)) { await OmniTxt.salvar(f); status('stOmniTxt', await OmniTxt.resumo(), true); continue; }
 if (await OmniAgg.eh(f)) { await publicarOmni(f); continue; }
+        if (window.BaseExtHag && await BaseExtHag(f)) { BaseExtRotear([f]); continue; } // planilha da HAG: vai para "Cadastros HAG e Topo"
         const r = await classify(f);
         if (!r.rows.length) throw new Error('tipo reconhecido, mas sem linhas válidas.');
         const txt = `✓ ${r.rows.length.toLocaleString('pt-BR')} ${r.tipo === 'acel' ? 'registros' : r.tipo === 'atend' ? 'atendimentos' : r.tipo === 'insc' ? 'inscritos' : 'candidatos'}` + (r.bad ? ` (${r.bad} ignorados)` : '') + ` · ${f.name.length > 24 ? f.name.slice(0, 22) + '…' : f.name} · ainda não publicado`;
