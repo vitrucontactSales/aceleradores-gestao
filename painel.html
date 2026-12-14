@@ -186,6 +186,9 @@ header.menu .tag{font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;
         <button type="button" class="tab" role="tab" id="tab-insc" data-t="insc" aria-selected="false" aria-controls="painel" tabindex="-1">Inscritos</button>
         <button type="button" class="tab" role="tab" id="tab-dis" data-t="dis" aria-selected="false" aria-controls="painel" tabindex="-1">Distribuição</button>
         <button type="button" class="tab" role="tab" id="tab-conf" data-t="conf" aria-selected="false" aria-controls="painel" tabindex="-1">Conferência</button>
+        <button type="button" class="tab" role="tab" id="tab-lac" data-t="lac" aria-selected="false" aria-controls="painel" tabindex="-1">Leads Acelerador</button>
+        <button type="button" class="tab" role="tab" id="tab-ltp" data-t="ltp" aria-selected="false" aria-controls="painel" tabindex="-1">Leads Topo</button>
+        <button type="button" class="tab" role="tab" id="tab-lhg" data-t="lhg" aria-selected="false" aria-controls="painel" tabindex="-1">Leads HAG</button>
         <span class="grow"></span><button type="button" class="btn" id="btnExp">Exportar Excel formatado</button>
       </div>
       <div id="painel" role="tabpanel" aria-labelledby="tab-cons" tabindex="0">
@@ -453,7 +456,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     const fl = [$('fGestor').value && 'gestor ' + $('fGestor').value, $('fCons').value && 'consultor ' + $('fCons').value, $('fEquipe').value && 'equipe ' + $('fEquipe').value].filter(Boolean);
     $('info').textContent = (fl.length ? 'FILTRADO: ' + fl.join(' + ') + ' · ' : '') + (sd ? `${sd} consultor(es) sem dados no período (listados com zero) · ` : '') + (r.excl.n ? `Fora da base (sem gestor ou gestor Jhonatan): ${r.excl.n} consultores, ${nf(r.excl.vendas)} vendas e ${nf(r.excl.qual)} qualificados · ` : '') + `Período ${dmy(S.p.ini)} a ${dmy(S.p.fim)} · ${r.nDays} dias úteis (seg-sáb, sem domingo e feriados)` +
       (t.foraDiasUteis ? ` · ${t.foraDiasUteis} venda(s) caíram em dia não útil (contam no total, não aparecem na aba Diário)` : '');
-    S.models = { md: mMedia(), sg: mSemGestor(), insc: mInscritos(), cons: mConsolidado(), sem: mSemanal(), dia: mDiario(), ges: mGestor(), cic: mCiclos(), mp: mMetaProc() };
+    S.models = { md: mMedia(), sg: mSemGestor(), insc: mInscritos(), cons: mConsolidado(), sem: mSemanal(), dia: mDiario(), ges: mGestor(), cic: mCiclos(), mp: mMetaProc(), lac: mLeads('ac'), ltp: mLeads('tp'), lhg: mLeads('hag') };
     renderTab();
     renderConf();
   }
@@ -622,7 +625,61 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   const mMetaProc = (...a) => jx(mMetaProc_(...a));
   const FONTE = { 'Acelerador': 'Acelerador (banco)', 'Topo': 'Topo (arquivo)', 'Total vendas': 'Acelerador + Topo', 'Qualificados': 'Topo (arquivo)', 'Qualificados no período': 'Topo · Data Qualificado', 'Qualificados (falta pagar)': 'Topo · qualificado sem matrícula, todas as datas',
     'Potencial': 'calculado: vendas + falta pagar', 'Meta': 'calculado: parâmetros', '% meta': 'calculado', 'Falta': 'calculado' };
-  const CAP = { mp: 'Meta do processo: vendido, o que falta e o ritmo necessário por consultor (Acelerador + Topo)', ap: 'Aproveitamento: vendas ÷ atendimentos enviados, por consultor', md: 'Média de vendas por dia útil, por consultor (Acelerador + Topo)', sg: 'Consultores sem gestor e o peso deles no total de vendas', insc: 'Inscritos e vendas do dia, por consultor (Acelerador e Topo)', cic: 'Vendas, meta e situação por consultor em cada processo', cons: 'Consolidado por consultor (Acelerador + Topo)', sem: 'Vendas por semana, meta, Home Office e Folga', dia: 'Vendas por dia (verde = bateu a meta do dia)', ges: 'Resumo por gestor' };
+  /* abas Leads: uma linha por venda/cadastro, completa. Acelerador e Topo seguem a regra de contagem do Core.compute (total da aba = card do painel); HAG lista o cadastro HAG do período. */
+  const http = u => /^https?:\/\//i.test(u || '');
+  const T = (v, t) => C(v || '', t || v || '—');
+  const L_ = u => ({ ...T(u, http(u) ? 'Abrir conversa' : ''), href: http(u) ? u : '' });
+  const D_ = v => { const k = String(v || '').slice(0, 10); return T(k, k && dmy(k)); };
+  const CPF_ = v => T(String(v || '').replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4'));
+  /* cadastros completos (portal_base_externa, portal_matriculas, CPF informado em Aprovações): lidos só ao abrir uma aba Leads; o banco (RLS) decide o que cada perfil vê */
+  async function carregarExt() {
+    const todos = async q => { let all = [], from = 0; for (;;) { const { data, error } = await q().range(from, from + 999); if (error) throw error; all = all.concat(data); if (data.length < 1000) return all; from += 1000; } };
+    const [ext, mat, trat] = await Promise.all([
+      todos(() => Auth.client.from('portal_base_externa').select('origem,candidato,ra,cpf,nome,telefone,email,consultor,polo,curso,concurso,link_conversa,id_externo,data_qualificado,data_pagamento,matricula').order('origem').order('candidato')),
+      todos(() => Auth.client.from('portal_matriculas').select('id,consultor,candidato,registrado_em,data_pagamento,polo,tipo_curso,link_conversa,observacoes').is('excluido_em', null).order('id')),
+      todos(() => Auth.client.from('portal_tratativas').select('matricula_id,cpf_aluno').order('matricula_id'))]);
+    const por = o => new Map(ext.filter(x => x.origem === o).map(x => [String(x.candidato), x])), acel = new Map();
+    for (const m of mat) { const k = String(m.candidato || '').trim(); (acel.get(k) || acel.set(k, []).get(k)).push(m); }
+    S.ext = { TOPO: por('TOPO'), HAG: por('HAG'), acel, cpf: new Map(trat.filter(t => t.cpf_aluno).map(t => [t.matricula_id, t.cpf_aluno])), em: Date.now() };
+  }
+  function mLeads_(fonte) {
+    if (!S.ext) return null;
+    const p = S.p, fg = $('fGestor').value, fc = $('fCons').value, fe = $('fEquipe').value, cons = new Map(S.res.rows.map(r => [r.chave, r]));
+    const inP = d => d && d >= p.ini && d <= p.fim, pos = /^\d{4}[489]/; // mesmo filtro de pós do core.js
+    const ordem = (a, b) => b.d.localeCompare(a.d) || a.k.localeCompare(b.k, 'pt-BR');
+    let L, head, linha, nome;
+    if (fonte === 'ac') {
+      const pagoTopo = new Set(p.topo.filter(r => r.mat && r.id && r.id !== '-' && !pos.test(r.id)).map(r => String(r.id).trim()));
+      L = p.acel.filter(r => inP(r.date) && r.gestor && !GESTORES_FORA.has(r.gestor) && !(r.cand && pagoTopo.has(String(r.cand).trim())) && cons.has(r.chave) && (!fg || r.gestor === fg)).map(r => ({ k: r.chave, g: r.gestor, d: r.date, id: String(r.cand || '').trim() }));
+      nome = 'do Acelerador';
+      head = ['Consultor', 'Gestor', 'Data da venda', 'Inscrição', 'Nome do aluno', 'CPF', 'Telefone', 'E-mail', 'Curso', 'Tipo de curso', 'Polo', 'Data de pagamento', 'Observações', 'Conversa'];
+      linha = x => { const c = S.ext.acel.get(x.id) || [], m = c.find(m => Core.norm(m.consultor) === x.k) || c[0] || {}, e = S.ext.TOPO.get(x.id) || S.ext.HAG.get(x.id) || {};
+        return [C(x.k), T(x.g), D_(x.d), T(x.id), T(e.nome), CPF_(S.ext.cpf.get(m.id) || e.cpf), T(e.telefone), T(e.email), T(e.curso), T(m.tipo_curso), T(m.polo || e.polo), D_(m.data_pagamento), T(m.observacoes), L_(m.link_conversa || e.link_conversa)]; };
+    } else if (fonte === 'tp') {
+      L = p.topo.filter(r => r.mat && inP(r.date) && !pos.test(r.id)).map(r => ({ k: p.alias[r.nome] || r.nome, d: r.date, id: String(r.id), dq: r.dq })).filter(x => cons.has(x.k)).map(x => ({ ...x, g: cons.get(x.k).gestor }));
+      const x0 = S.topoExt || { cols: [], m: {} }, vazio = v => v == null || v === '' || v === '-', usar = x0.cols.map((c, i) => i).filter(i => L.some(x => !vazio((x0.m[x.id] || [])[i])));
+      nome = 'do Topo';
+      head = ['Consultor', 'Gestor', 'Data da venda', 'Inscrição', 'Nome do aluno', 'CPF', 'RA', 'Telefone', 'E-mail', 'Curso', 'Concurso', 'Data qualificado', ...usar.map(i => x0.cols[i])];
+      linha = x => { const e = S.ext.TOPO.get(x.id) || {}, id = x.id.startsWith('-') ? '' : x.id, v = x0.m[x.id] || [];
+        return [C(x.k), T(x.g || '(Sem gestor)'), D_(x.d), T(id), T(e.nome), CPF_(e.cpf), T(e.ra), T(e.telefone), T(e.email), T(e.curso), T(e.concurso), D_(x.dq || e.data_qualificado), ...usar.map(i => T(vazio(v[i]) ? '' : String(v[i])))]; };
+    } else {
+      L = [...S.ext.HAG.values()].map(e => ({ k: Core.norm(e.consultor || ''), d: String(e.data_pagamento || '').slice(0, 10), e })).filter(x => inP(x.d) && !fg && !fe && (!fc || x.k === fc));
+      nome = 'da HAG';
+      head = ['Consultor HAG', 'Data da venda', 'Inscrição', 'Nome do aluno', 'CPF', 'Telefone', 'Curso', 'Polo', 'ID do negócio', 'Conversa'];
+      linha = ({ d, e }) => [C(e.consultor || '—'), D_(d), T(e.candidato), T(e.nome), CPF_(e.cpf), T(e.telefone), T(e.curso), T(e.polo), T(e.id_externo), L_(e.link_conversa)];
+    }
+    L.sort(ordem);
+    return { head, rows: L.map(linha), foot: null,
+      note: `${nf(L.length)} venda(s) ${nome} de ${dmy(p.ini)} a ${dmy(p.fim)}, com os filtros do painel.` + (fonte === 'hag' ? (fg || fe ? ' A HAG não tem gestor nem equipe: limpe esses filtros para ver.' : ' Lista o cadastro HAG; não soma no "Total de vendas".') : '') };
+  }
+  const mLeads = f => f === 'hag' ? mLeads_(f) : S.ext ? jx(mLeads_(f)) : null;
+  const leadTabs = () => { S.models.lac = mLeads('ac'); S.models.ltp = mLeads('tp'); S.models.lhg = mLeads('hag'); };
+  async function abrirLeads() {
+    $('err').textContent = '';
+    try { if (!S.ext || Date.now() - S.ext.em > 60000) { $('note').textContent = 'Carregando os cadastros completos…'; await carregarExt(); } leadTabs(); renderTab(); }
+    catch (e) { $('err').textContent = 'Erro ao carregar os cadastros: ' + e.message; }
+  }
+  const CAP = { lac: 'Leads Acelerador: cada venda do período', ltp: 'Leads Topo: cada venda do período', lhg: 'Leads HAG: cada venda do período', mp: 'Meta do processo: vendido, o que falta e o ritmo necessário por consultor (Acelerador + Topo)', ap: 'Aproveitamento: vendas ÷ atendimentos enviados, por consultor', md: 'Média de vendas por dia útil, por consultor (Acelerador + Topo)', sg: 'Consultores sem gestor e o peso deles no total de vendas', insc: 'Inscritos e vendas do dia, por consultor (Acelerador e Topo)', cic: 'Vendas, meta e situação por consultor em cada processo', cons: 'Consolidado por consultor (Acelerador + Topo)', sem: 'Vendas por semana, meta, Home Office e Folga', dia: 'Vendas por dia (verde = bateu a meta do dia)', ges: 'Resumo por gestor' };
   function renderTab() {
     if (S.tab === 'dis') { renderDis(); return; }
     if (S.tab === 'insc') $('inscInfo').textContent = !S.insc ? 'Inscritos ainda não publicados no banco. Importe o relatório de inscrições (Candidato, Data Inscrição, Inscrito Por) na página Base de dados, em "Arquivos"; depois ele aparece aqui para todos.' : S.models.insc ? S.models.insc.note : 'Escolha o dia.';
@@ -645,7 +702,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       hr.append(th);
     });
     thead.append(hr);
-    const cell = (c, first) => { const e = first ? el('th', '', c.t) : el('td', clsOf(c) + (c.k === 's' ? (c.c ? ' ctr' : ' txt') : ''), c.t); if (first) e.scope = 'row'; return e; };
+    const cell = (c, first) => { const e = first ? el('th', '', c.t) : el('td', clsOf(c) + (c.k === 's' ? (c.c ? ' ctr' : ' txt') : ''), c.t); if (first) e.scope = 'row'; if (c.href) { const a = el('a', '', c.t); a.href = c.href; a.target = '_blank'; a.rel = 'noopener noreferrer'; e.replaceChildren(a); } return e; };
     const tb = el('tbody');
     rows.forEach(r => { const tr = el('tr', r.tot ? 'sub' : ''); r.forEach((c, i) => tr.append(cell(c, i === 0))); tb.append(tr); });
     table.append(thead, tb);
@@ -757,7 +814,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     const hr = r; ws.getRow(hr).height = 42;
     m.head.forEach((h, i) => { const x = ws.getCell(hr, i + 1); x.value = h.split(' — ').pop(); x.font = { name: 'Arial', bold: true, color: { argb: 'FFFFFFFF' } }; x.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F3864' } }; x.alignment = { horizontal: i === 0 ? 'left' : 'center', vertical: 'middle', wrapText: true }; x.border = { top: BORD, bottom: BORD, left: BORD, right: BORD }; });
     const put = (row, cells, total) => cells.forEach((c, i) => {
-      const x = ws.getCell(row, i + 1); x.value = c.k === 's' ? (c.v ?? '') : (c.v ?? null);
+      const x = ws.getCell(row, i + 1); x.value = c.k === 's' ? (c.href || (/^\d{4}-\d{2}-\d{2}$/.test(c.v) ? c.t : c.v) || '') : (c.v ?? null);
       x.font = { name: 'Arial', size: 10, bold: !!(total || c.c === 'b'), color: { argb: c.c === 'dim' ? 'FF5D6779' : 'FF1C2433' } };
       x.border = { top: BORD, bottom: BORD, left: BORD, right: BORD };
       x.alignment = { horizontal: i === 0 || c.k === 's' && !COL[c.c] ? (i === 0 ? 'left' : 'center') : 'right', vertical: 'middle' };
@@ -779,6 +836,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     if (!S.models) return;
     const btn = $('btnExp'); btn.disabled = true; const old = btn.textContent; btn.textContent = 'Gerando…';
     try {
+      await carregarExt();
       const M = { cons: mConsolidado(true), sem: mSemanal(), dia: mDiario(), ges: mGestor(), cic: mCiclos(), cicR: mCicloResumo(), insc: mInscritos(), sg: mSemGestor(), md: mMedia() };
       const r = S.res, t = r.totals, p = S.p;
       const filt = [$('fGestor').value && 'Gestor: ' + $('fGestor').value, $('fCons').value && 'Consultor: ' + $('fCons').value, $('fEquipe').value && 'Equipe: ' + $('fEquipe').value, $('hideNoG').checked && 'Sem gestor ocultados'].filter(Boolean).join(' | ') || 'Sem filtros';
@@ -808,6 +866,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       if (M.insc) sheetOf(wb, 'Inscritos', `Inscritos e vendas do dia ${dmy($('inDia').value)}, por consultor`, sub, M.insc);
       sheetOf(wb, 'Resumo Processos', 'Resumo por processo de vendas', sub, M.cicR);
       sheetOf(wb, 'Processos', 'Vendas por consultor em cada processo', sub, M.cic);
+      sheetOf(wb, 'Leads Acelerador', 'Cada venda do Acelerador no período', sub, mLeads('ac'));
+      sheetOf(wb, 'Leads Topo', 'Cada venda do Topo no período', sub, mLeads('tp'));
+      sheetOf(wb, 'Leads HAG', 'Cada venda da HAG no período', sub, mLeads('hag'));
       const buf = await wb.xlsx.writeBuffer();
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
       a.download = `painel_vendas_${p.ini}_a_${p.fim}.xlsx`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
@@ -1167,7 +1228,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     const sel = b => {
       S.tab = b.dataset.t; tabs.forEach(x => { const on = x === b; x.setAttribute('aria-selected', on); x.tabIndex = on ? 0 : -1; });
       $('painel').setAttribute('aria-labelledby', b.id); $('cicArea').hidden = S.tab !== 'cic'; $('disArea').hidden = S.tab !== 'dis'; $('inscArea').hidden = S.tab !== 'insc'; $('mdArea').hidden = S.tab !== 'md'; $('mpArea').hidden = S.tab !== 'mp'; const x = S.tab === 'conf' || S.tab === 'dis'; $('tblWrap').hidden = x; $('conf').hidden = S.tab !== 'conf';
-      $('note').hidden = $('count').hidden = x; if (x) $('filters').hidden = true; if (S.tab !== 'conf') renderTab();
+      $('note').hidden = $('count').hidden = x; if (x) $('filters').hidden = true; if (S.tab !== 'conf') renderTab(); if (/^l(ac|tp|hg)$/.test(S.tab) && S.res) abrirLeads();
     };
     tabs.forEach((b, i) => {
       b.addEventListener('click', () => sel(b));
@@ -1219,6 +1280,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       S.topoVer = t.atualizado_em; S.topoShared = S.topo = t.valor.rows; S.temDq = !!t.valor.temDq;
       status('stTopo', `✓ ${S.topo.length.toLocaleString('pt-BR')} linhas · compartilhado (enviado por ${t.atualizado_por || '?'} em ${quando(t.atualizado_em)})`, true);
     }
+    S.topoExt = m.topo_ext && m.topo_ext.valor;
     const ins = m.insc; // inscritos publicados (só data e nome do consultor)
     if (ins && ins.atualizado_em !== S.inscVer && (!S.insc || S.insc === S.inscShared)) {
       S.inscVer = ins.atualizado_em; S.inscShared = S.insc = ins.valor.rows;
