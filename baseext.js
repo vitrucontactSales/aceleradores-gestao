@@ -44,6 +44,8 @@
     }
     return{rows:out,abas:abas,dica:dica};
   }
+  /* usado pelo bloco "Arquivos base": planilha da HAG solta lá é encaminhada para cá (prévia; só grava no clique) */
+  window.BaseExtHag=async function(f){try{return(await ler(f)).rows.some(function(x){return x.origem==='HAG'})}catch(e){return false}};
   function filtra(rows,corte){
     var m=new Map(),ign=0;
     rows.forEach(function(r){
@@ -79,6 +81,7 @@
       }catch(e){tot.textContent=''}
     }
     var ST=null;
+    window.BaseExtRotear=function(fs){var dt=new DataTransfer();fs.forEach(function(f){dt.items.add(f)});arq.files=dt.files;sec.scrollIntoView({behavior:'smooth'});bLer.click()};
     bLer.onclick=async function(){
       if(!arq.files.length)return say('Escolha ao menos um arquivo.','er');
       bLer.disabled=true;bGrava.disabled=true;ST=null;prev.textContent='';say('Lendo…');
