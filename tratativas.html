@@ -79,6 +79,7 @@ const cruz=r=>{const k=String(r.candidato||'').trim(),t=TP.get(k),h=HG.get(k),s=
  if(t&&t.mat)s.push({k:'r',t:'Retirada da contagem: este candidato já está pago no Topo ('+dt(t.date)+', consultor '+t.nome+'). Vale a venda do Topo; esta do Acelerador não conta.'});
  else if(t)s.push({k:'q',t:t.qual?'Atenção: o Topo tem este candidato qualificado por '+t.nome+', mas sem matrícula/pagamento. Confira a conversa: se o boleto foi pago, o Topo ainda não confirmou.':'Atenção: o Topo tem este número de candidato, mas a linha está vazia (sem consultor, sem qualificação, sem pagamento). Confira na conversa se o número está certo.'});
  if(h)s.push({k:'h',t:'Atenção: este candidato também consta como matriculado na HAG ('+(h.consultor||'—')+(h.data_pagamento?', '+dt(h.data_pagamento.slice(0,10)):'')+').',l:/^https?:/i.test(h.link_conversa||'')?h.link_conversa:'',n:'Conversa HAG'});
+ if(t&&!t.mat){const st=(Trat.todos()[r.id]||{}).status;s[s.length-1].t+=st==='aprovado'?' Aprovada: conta para o consultor.':' Não conta até ser aprovada.'}
  const o=k?(km().get(k)||[]).filter(x=>x.id!==r.id):[];
  if(o.length)s.push({k:'d',t:'Atenção: este candidato foi lançado '+(o.length+1)+' vezes no Acelerador (também por '+[...new Set(o.map(x=>x.consultor||'—'))].join(', ')+').',l:(o.find(x=>/^https?:/i.test(x.link_conversa||''))||{}).link_conversa||'',n:'Conversa do outro lançamento'});
  const oc=OM.get(chatK(r.link_conversa));
