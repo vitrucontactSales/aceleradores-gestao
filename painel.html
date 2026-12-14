@@ -1193,7 +1193,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     }
     await Auth.ready; // equipes da página Usuários
     gestorAprender(all.map(d => d.gestor));
-    const r = Core.parseAceleradorObjs(all.filter(CONTA_VENDA).filter(contaAprov(await topoVendas(),await statusVendas())).map((eq=>d => ({ 'CONSULTOR(A)': d.consultor, 'REGISTRADO EM': d.registrado_em, 'GESTOR': eq(d.consultor, gestorNome(d.gestor), diaBR(d.registrado_em)), 'CANDIDATO': d.candidato }))(equipeAtual(all))));
+    const r = Core.parseAceleradorObjs(all.filter(CONTA_VENDA).filter(contaAprov(await topoVendas(),await retidasVendas())).map((eq=>d => ({ 'CONSULTOR(A)': d.consultor, 'REGISTRADO EM': d.registrado_em, 'GESTOR': eq(d.consultor, gestorNome(d.gestor), diaBR(d.registrado_em)), 'CANDIDATO': d.candidato }))(equipeAtual(all))));
     S.acel = r.rows; status('stAcel', `✓ ${r.rows.length.toLocaleString('pt-BR')} registros · banco (Supabase)` + (r.bad ? ` (${r.bad} ignorados)` : ''), true);
     autoPeriod(); run();
   }
