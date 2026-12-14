@@ -84,15 +84,14 @@ var timeDe=c=>{const k=partesNome(c),j=k.join(' ');let l=TIMES.filter(x=>x.j===j
   return(l.find(x=>x.t&&x.t!==SAIU)||l.find(x=>x.t===SAIU))?.t||''};
 const timesProntos=()=>timesP||=(async()=>{try{const c=Auth.client,[m,p]=await Promise.all([c.from('portal_membros').select('*'),c.from('portal_perfis').select('email,nome')]);timesDefinir(m.data||[],p.data||[])}catch(e){console.warn('equipes',e)}})();
 if(globalThis.Auth?.ready)Auth.ready=Auth.ready.then(timesProntos);
-/* Aprovação manda na contagem: reprovada não conta; aviso do Topo (número no BI sem pagamento) só conta aprovada. .pago = candidatos pagos no Topo (vale o Topo). */
-var contaAprov=(tp,st)=>{const noTopo=new Set(),pago=new Set();for(const t of tp){const k=String(t.id).trim();noTopo.add(k);if(t.mat)pago.add(k)}
-  const f=r=>{const s=st[r.id],c=String(r.candidato||'').trim();return s!=='reprovado'&&(s==='aprovado'||!noTopo.has(c)||pago.has(c))};f.pago=pago;return f};
-var statusVendas=async()=>{const S={};for(let o=0;;o+=1000){const{data,error}=await Auth.client.from('portal_tratativas').select('matricula_id,status').in('status',['aprovado','reprovado']).order('matricula_id').range(o,o+999);if(error)throw error;data.forEach(x=>S[x.matricula_id]=x.status);if(data.length<1000)return S}};
+/* Quem não conta é decidido no banco (portal_retidas): sem aviso conta direto; só linha vazia no Topo pede o gestor; outro aviso pede gestor e analista; reprovada não conta. .pago = pagos no Topo (vale o Topo). */
+var contaAprov=(tp,retidas)=>{const pago=new Set(tp.filter(t=>t.mat).map(t=>String(t.id).trim())),f=r=>!retidas.has(r.id);f.pago=pago;return f};
+var retidasVendas=async()=>{const S=new Set();for(let o=0;;o+=1000){const{data,error}=await Auth.client.rpc('portal_retidas').order('matricula_id').range(o,o+999);if(error)throw error;data.forEach(x=>S.add(x.matricula_id));if(data.length<1000)return S}};
 var topoVendas=async()=>{const{data,error}=await Auth.client.from('portal_painel_dados').select('valor').eq('chave','topo').single();if(error)throw error;return data.valor.rows};
 /* base única de vendas (Relatório e Início): [{d,g,c,ac,tp}] */
-var vendasPortal=(m,tp,alias,st={})=>{const nz=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/\s+/g,' ').trim(),G=g=>String(gestorNome(g||'')||'').trim(),casa=aliasTopo(alias),cont={};
+var vendasPortal=(m,tp,alias,retidas=new Set())=>{const nz=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/\s+/g,' ').trim(),G=g=>String(gestorNome(g||'')||'').trim(),casa=aliasTopo(alias),cont={};
   gestorAprender(m.map(x=>x.gestor));for(const x of m){const c=nz(x.consultor),g=G(x.gestor);(cont[c]??={})[g]=(cont[c][g]||0)+1}
-  const conta=contaAprov(tp,st),V=m.filter(x=>conta(x)&&!conta.pago.has(String(x.candidato||'').trim()));
+  const conta=contaAprov(tp,retidas),V=m.filter(x=>conta(x)&&!conta.pago.has(String(x.candidato||'').trim()));
   const dono=c=>cont[c]&&Object.entries(cont[c]).sort((a,b)=>b[1]-a[1])[0][0],eq=equipeAtual(m),JA=new Set(V.map(x=>String(x.candidato||'').trim()).filter(Boolean));
   const A=V.filter(x=>x.registrado_em&&CONTA_VENDA(x)).map(x=>({d:diaBR(x.registrado_em),g:G(x.gestor),c:nz(x.consultor),ac:1,tp:0}));
   const B=tp.filter(x=>x.mat&&x.date&&!/^\d{4}[489]/.test(x.id)&&!JA.has(String(x.id).trim())).map(x=>{const c=casa(x.nome);return{d:x.date,g:dono(c)||EQUIPE_FIXA[c],c,ac:0,tp:1}});
