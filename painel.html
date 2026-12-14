@@ -659,9 +659,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       L = p.topo.filter(r => r.mat && inP(r.date) && !pos.test(r.id)).map(r => ({ k: p.alias[r.nome] || r.nome, d: r.date, id: String(r.id), dq: r.dq })).filter(x => cons.has(x.k)).map(x => ({ ...x, g: cons.get(x.k).gestor }));
       const x0 = S.topoExt || { cols: [], m: {} }, vazio = v => v == null || v === '' || v === '-', usar = x0.cols.map((c, i) => i).filter(i => L.some(x => !vazio((x0.m[x.id] || [])[i])));
       nome = 'do Topo';
-      head = ['Consultor', 'Gestor', 'Data da venda', 'Inscrição', 'Nome do aluno', 'CPF', 'RA', 'Telefone', 'E-mail', 'Curso', 'Concurso', 'Data qualificado', ...usar.map(i => x0.cols[i])];
+      head = ['Consultor', 'Gestor', 'Data da venda', 'Inscrição', 'Nome do aluno', 'CPF', 'RA', 'Telefone', 'E-mail', 'Curso', 'Data qualificado', ...usar.map(i => x0.cols[i])];
       linha = x => { const e = S.ext.TOPO.get(x.id) || {}, id = x.id.startsWith('-') ? '' : x.id, v = x0.m[x.id] || [];
-        return [C(x.k), T(x.g || '(Sem gestor)'), D_(x.d), T(id), T(e.nome), CPF_(e.cpf), T(e.ra), T(e.telefone), T(e.email), T(e.curso), T(e.concurso), D_(x.dq || e.data_qualificado), ...usar.map(i => T(vazio(v[i]) ? '' : String(v[i])))]; };
+        return [C(x.k), T(x.g || '(Sem gestor)'), D_(x.d), T(id), T(e.nome), CPF_(e.cpf), T(e.ra), T(e.telefone), T(e.email), T(e.curso), D_(x.dq || e.data_qualificado), ...usar.map(i => T(vazio(v[i]) ? '' : String(v[i])))]; };
     } else {
       L = [...S.ext.HAG.values()].map(e => ({ k: Core.norm(e.consultor || ''), d: String(e.data_pagamento || '').slice(0, 10), e })).filter(x => inP(x.d) && !fg && !fe && (!fc || x.k === fc));
       nome = 'da HAG';
