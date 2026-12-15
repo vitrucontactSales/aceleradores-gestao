@@ -122,5 +122,5 @@
     };
     totais();
   }
-  Auth.ready.then(function(){var u=Auth.current();if(!u||u.perfil==='consultor'||u.ro)return;if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',iniciar);else iniciar()});
+  Auth.ready.then(function(){var u=Auth.current();if(!u||u.perfil==='consultor')return;if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',iniciar);else iniciar()});
 })();
