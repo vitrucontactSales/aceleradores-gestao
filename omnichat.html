@@ -4,14 +4,14 @@
 <script>(function(){var u=Auth.current();if(!u||u.perfil!=="admin"){location.replace(u?"index.html":"login.html");return}topo(u,"omnichat.html")})()</script>
 <main>
 <div class="card"><h1>Análise OmniChat</h1>
-<p class="mut" style="margin:0 0 8px">Robô de análise de vendas das conversas do Omnichat. Os arquivos .txt (um por consultor) são enviados na página <a href="base.html">Base de dados</a>; aqui só são lidos e analisados. Ficam só neste computador (telefone e CPF), nada vai a servidor.</p>
+<p class="mut" style="margin:0 0 8px">Robô de análise de vendas das conversas do Omnichat. Os arquivos .txt (um por consultor) são enviados na página <a href="base.html">Base de dados</a>; aqui só são lidos e analisados. Ficam guardados no banco protegido (têm telefone e CPF) e só perfis autorizados veem.</p>
 <p id="st" role="status" class="aviso"></p></div>
 <div id="robo"></div>
 </main>
-<script src="idb.js"></script><script src="robo-vendas.js"></script>
+<script src="idb.js"></script><script src="omnitxt.js"></script><script src="robo-vendas.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-async function carregar(){
+async function carregar(){try{await OmniTxt.sync()}catch(e){console.warn(e)}
 const its=Object.values(((await IDB.get('omnitxt').catch(()=>null))||{}).itens||{});
 if(typeof RoboVendas==='undefined'){$('st').textContent='O arquivo robo-vendas.js ainda não está no repositório.';return}
 $('st').innerHTML=its.length?esc(its.length+' arquivo(s) da Base de dados: '+its.map(i=>i.consultor).join(', ')+'.'):'Nenhum arquivo carregado. Envie os .txt na <a href="base.html">Base de dados</a> e volte aqui.';
