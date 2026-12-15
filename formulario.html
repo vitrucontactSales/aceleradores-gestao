@@ -1,5 +1,19 @@
-<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Registrar matrícula — Portal Aceleradores</title><link rel="stylesheet" href="common.css"></head><body>
-<main><div id="kpis" hidden style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px"></div>
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Registrar matrícula — Portal Aceleradores</title><link rel="stylesheet" href="common.css"><style>
+#kpis{--az:#0a4694}#kpis[hidden]{display:none}
+.pn-h{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:18px}.pn-h h2{margin:0;font-size:clamp(1.15rem,1rem + .6vw,1.5rem);color:var(--ink);text-transform:none;letter-spacing:-.01em}
+.pn-rk{background:var(--navy);color:#fff;border-radius:var(--r);padding:6px 14px;font-size:.85rem}.pn-rk b{font-size:1.25rem;margin-right:4px}
+.pn-t{display:flex;flex-wrap:wrap;gap:8px clamp(24px,5vw,64px);align-items:flex-end;margin-bottom:20px}.pn-t div{display:flex;flex-direction:column}.pn-t b{font-size:clamp(1.6rem,1.2rem + 1.4vw,2.2rem);line-height:1.1}.pn-t div:first-child b{font-size:clamp(2.6rem,1.8rem + 3vw,4rem);color:var(--navy)}
+.pn-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:12px}
+.pn-m{--c:var(--az);position:relative;overflow:hidden;isolation:isolate;border:1px solid var(--line);border-radius:8px;padding:16px 18px 20px;transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s}
+.pn-m:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(14,48,67,.1)}
+.pn-m i,.pn-m u{position:absolute;left:0;bottom:0;width:var(--p);background:var(--c);z-index:-1;animation:pn 1s cubic-bezier(.2,.8,.2,1)}.pn-m i{top:0;opacity:.1}.pn-m u{height:5px}
+.pn-m.q{--c:#b7791f}.pn-m.ok{--c:var(--ok);border-color:var(--ok)}
+.pn-m p{margin:0;display:flex;justify-content:space-between;gap:8px;color:var(--mut);font-size:.82rem}.pn-m p b{color:var(--c)}
+.pn-m strong{display:block;font-size:clamp(1.5rem,1.2rem + 1vw,2rem);line-height:1.2;margin:10px 0 8px;letter-spacing:-.02em}.pn-m.ok strong{color:var(--ok)}
+.pn-cf{position:fixed;top:-12px;width:8px;height:14px;pointer-events:none;z-index:99}
+@keyframes pn{from{width:0}}@media(prefers-reduced-motion:reduce){.pn-m i,.pn-m u{animation:none}.pn-m{transition:none}}
+</style></head><body>
+<main><section id="kpis" class="card" hidden aria-live="polite"></section>
 <div class="card"><h1 id="ttl">Aceleradores</h1><p class="mut" id="procInfo" style="margin:0 0 6px"></p><div id="msg"></div>
 <div id="edInfo" class="msg" hidden><div style="display:flex;gap:10px;align-items:center;justify-content:space-between"><span id="edTxt"></span><button type="button" class="sec" id="cancEd">Cancelar edição</button></div></div>
 <form id="f"><div class="row"><div><label>Consultor</label><select id="consultor" required></select></div><div><label>Gestor</label><select id="gestor" required></select></div></div>
@@ -23,12 +37,20 @@ let pedido=0;
 async function minhas(){const nome=u.perfil==='consultor'?u.nome:$('consultor').value,k=++pedido,box=$('kpis');if(!nome)return;
 box.hidden=false;box.innerHTML='<div class="mut">Carregando resultado…</div>';
 const{data:d,error}=await Auth.client.rpc('portal_painel_consultor',{p_nome:nome});if(k!==pedido)return;if(error){box.innerHTML='<div class="mut">Resultado indisponível agora.</div>';return}if(!d){box.hidden=true;return}
-const card=(t,v,s)=>'<div class="card" style="text-align:center"><div class="mut">'+t+'</div><div style="font-size:2rem;font-weight:700">'+v+'</div><div class="mut" style="font-size:.75rem">'+s+'</div></div>';
-const num=x=>Number(x).toLocaleString('pt-BR'),m=d.metas,tot=d.ac+d.tp,pr='Processo '+esc(d.processo);
-let h='<div style="grid-column:1/-1;font-weight:700">'+esc(d.nome)+'</div>'+card('Acelerador',num(d.ac),pr)+card('Topo (BI)',num(d.tp),pr)+card('Total',num(tot),pr)+card('Posição',d.pos+'º','de '+d.qt+' consultores');
+const num=x=>Number(x).toLocaleString('pt-BR'),m=d.metas,tot=d.ac+d.tp,hoje=new Date().toLocaleDateString('sv');
+let h='<div class="pn-h"><div><h2>'+esc(d.nome)+'</h2><span class="mut">Processo '+esc(d.processo)+'</span></div><div class="pn-rk"><b>'+d.pos+'º</b> de '+d.qt+' consultores</div></div>'+
+'<div class="pn-t">'+[['Total de matrículas',tot],['Acelerador',d.ac],['Topo (BI)',d.tp]].map(([t,n])=>'<div><span class="mut">'+t+'</span><b>'+num(n)+'</b></div>').join('')+'</div>';
+let batidas=[];
 if(m){const f=String(m.feriados).split(/[,;\s]+/),n=uteis(m.inicio,m.fim,f),desc=m.porDia*(n-uteis(aPartirDe(d.nome.toUpperCase(),m.inicio),m.fim,f));
-h+=[[30,m.ck1],[60,m.ck2],[100,m.fim]].map(([p,dt])=>{const meta=Math.max(0,Math.ceil(n*m.porDia*p/100-1e-9)-desc),falta=meta-tot;return card('Meta '+p+'% até '+brD(dt),falta>0?'faltam '+num(falta):'atingida ✓','meta de '+num(meta)+' matrículas')}).join('')}
-box.innerHTML=h}
+h+='<div class="pn-g">'+[[30,m.ck1],[60,m.ck2],[100,m.fim]].map(([p,dt])=>{const meta=Math.max(0,Math.ceil(n*m.porDia*p/100-1e-9)-desc),falta=meta-tot,pc=meta?Math.min(100,Math.floor(tot/meta*100)):100,dias=uteis(hoje,dt,f);
+if(falta<=0)batidas.push(p);
+const sit=falta<=0?'Meta batida'+(falta<0?' · '+num(-falta)+' acima':''):dias?'cerca de '+num(Math.ceil(falta/dias))+' por dia útil ('+dias+' dias)':'prazo encerrado';
+return '<article class="pn-m'+(falta<=0?' ok':pc>=80?' q':'')+'" style="--p:'+pc+'%" role="progressbar" aria-label="Meta '+p+'%" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pc+'"><i></i><u></u><p><span>Meta '+p+'% até '+brD(dt)+'</span><b>'+pc+'%</b></p><strong>'+(falta>0?'Faltam '+num(falta):'Conquistada ✓')+'</strong><p><span>'+num(tot)+' de '+num(meta)+'</span></p><p><span>'+sit+'</span></p></article>'}).join('')+'</div>'}
+box.innerHTML=h;const chave=d.nome+batidas;if(batidas.length&&!festejados.has(chave)){festejados.add(chave);confete()}}
+// confete sem biblioteca; respeita quem pede menos movimento
+const festejados=new Set();
+function confete(){if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;for(let i=0;i<120;i++){const e=document.createElement('span');e.className='pn-cf';e.style.left=Math.random()*100+'vw';e.style.background=['#0e3043','#0a4694','#4bdeff','#b7791f','#157347'][i%5];document.body.append(e);
+e.animate([{transform:'translate(0,0) rotate(0)'},{transform:'translate('+(Math.random()*200-100)+'px,105vh) rotate('+(Math.random()*900)+'deg)'}],{duration:1800+Math.random()*1600,delay:Math.random()*500,easing:'cubic-bezier(.25,.6,.6,1)',fill:'backwards'}).onfinish=()=>e.remove()}}
 $('consultor').addEventListener('change',minhas);
 async function lista(){minhas();try{TODOS=await Dados.lista(LIM)}catch(x){return $('lista').innerHTML='<span class="mut">Não foi possível carregar: '+esc(x.message)+'</span>'}
 $('tl').textContent=pode()?'Registros':'Meus registros';['fCons','fData','fLimpa'].forEach(i=>$(i).style.display=pode()?'':'none');const sc=$('fCons'),cv=sc.value;sc.innerHTML='<option value="">Todos os consultores</option>'+[...new Set(TODOS.map(r=>r.consultor).filter(Boolean))].sort((x,y)=>x.localeCompare(y,'pt-BR')).map(c=>'<option>'+esc(c)+'</option>').join('');sc.value=cv;desenha()}
