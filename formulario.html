@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Registrar matrícula — Portal Aceleradores</title><link rel="stylesheet" href="common.css"></head><body>
-<main><div id="kpis" hidden style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px"></div>
+<main><div id="kpis" hidden style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px"></div>
 <div class="card"><h1 id="ttl">Aceleradores</h1><p class="mut" id="procInfo" style="margin:0 0 6px"></p><div id="msg"></div>
 <div id="edInfo" class="msg" hidden><div style="display:flex;gap:10px;align-items:center;justify-content:space-between"><span id="edTxt"></span><button type="button" class="sec" id="cancEd">Cancelar edição</button></div></div>
 <form id="f"><div class="row"><div><label>Consultor</label><select id="consultor" required></select></div><div><label>Gestor</label><select id="gestor" required></select></div></div>
@@ -17,9 +17,19 @@ const RA_OK=v=>/^\d{4,9}$/.test(v); // RA: só dígitos, 4 a 9
 const CPF_OK=v=>{v=v.replace(/\D/g,'');if(v.length!==11||/^(\d)\1{10}$/.test(v))return false;const d=n=>{let s=0;for(let i=0;i<n;i++)s+=v[i]*(n+1-i);return(s*10%11)%10};return d(9)==v[9]&&d(10)==v[10]};
 $('cpf').addEventListener('input',e=>{const v=e.target.value.replace(/\D/g,'').slice(0,11);e.target.value=v.replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d{1,2})$/,'$1-$2');$('hCpf').textContent=v.length===11&&!CPF_OK(v)?'CPF inválido':''});
 $('candidato').addEventListener('input',e=>{let v=e.target.value.replace(/\D/g,''),p=PRE();if(v.length>9&&v.startsWith(p))v=v.slice(p.length);e.target.value=v}); // colou o número inteiro → tira o prefixo
-// cards só do consultor logado: o banco identifica pela sessão (portal_minhas_vendas não recebe parâmetro)
-async function minhas(){if(u.perfil!=='consultor')return;const{data:d,error}=await Auth.client.rpc('portal_minhas_vendas');if(error||!d)return;
-$('kpis').innerHTML=[['Acelerador',d.ac],['Topo (BI)',d.tp],['Total',d.ac+d.tp]].map(([t,n])=>`<div class="card" style="text-align:center"><div class="mut">${t}</div><div style="font-size:2rem;font-weight:700">${Number(n).toLocaleString('pt-BR')}</div><div class="mut" style="font-size:.75rem">Processo ${esc(d.processo)}</div></div>`).join('');$('kpis').hidden=false}
+// painel do consultor: o banco decide quem pode ver quem (portal_painel_consultor)
+const uteis=(a,b,f)=>{let n=0;for(let t=Date.parse(a);t<=Date.parse(b);t+=864e5){const d=new Date(t);if(d.getUTCDay()%6&&!f.includes(d.toISOString().slice(0,10)))n++}return n};
+let pedido=0;
+async function minhas(){const nome=u.perfil==='consultor'?u.nome:$('consultor').value,k=++pedido,box=$('kpis');if(!nome)return;
+box.hidden=false;box.innerHTML='<div class="mut">Carregando resultado…</div>';
+const{data:d,error}=await Auth.client.rpc('portal_painel_consultor',{p_nome:nome});if(k!==pedido)return;if(error){box.innerHTML='<div class="mut">Resultado indisponível agora.</div>';return}if(!d){box.hidden=true;return}
+const card=(t,v,s)=>'<div class="card" style="text-align:center"><div class="mut">'+t+'</div><div style="font-size:2rem;font-weight:700">'+v+'</div><div class="mut" style="font-size:.75rem">'+s+'</div></div>';
+const num=x=>Number(x).toLocaleString('pt-BR'),m=d.metas,tot=d.ac+d.tp,pr='Processo '+esc(d.processo);
+let h='<div style="grid-column:1/-1;font-weight:700">'+esc(d.nome)+'</div>'+card('Acelerador',num(d.ac),pr)+card('Topo (BI)',num(d.tp),pr)+card('Total',num(tot),pr)+card('Posição',d.pos+'º','de '+d.qt+' consultores');
+if(m){const f=String(m.feriados).split(/[,;\s]+/),n=uteis(m.inicio,m.fim,f),desc=m.porDia*(n-uteis(aPartirDe(d.nome.toUpperCase(),m.inicio),m.fim,f));
+h+=[[30,m.ck1],[60,m.ck2],[100,m.fim]].map(([p,dt])=>{const meta=Math.max(0,Math.ceil(n*m.porDia*p/100-1e-9)-desc),falta=meta-tot;return card('Meta '+p+'% até '+brD(dt),falta>0?'faltam '+num(falta):'atingida ✓','meta de '+num(meta)+' matrículas')}).join('')}
+box.innerHTML=h}
+$('consultor').addEventListener('change',minhas);
 async function lista(){minhas();try{TODOS=await Dados.lista(LIM)}catch(x){return $('lista').innerHTML='<span class="mut">Não foi possível carregar: '+esc(x.message)+'</span>'}
 $('tl').textContent=pode()?'Registros':'Meus registros';['fCons','fData','fLimpa'].forEach(i=>$(i).style.display=pode()?'':'none');const sc=$('fCons'),cv=sc.value;sc.innerHTML='<option value="">Todos os consultores</option>'+[...new Set(TODOS.map(r=>r.consultor).filter(Boolean))].sort((x,y)=>x.localeCompare(y,'pt-BR')).map(c=>'<option>'+esc(c)+'</option>').join('');sc.value=cv;desenha()}
 const dBR=v=>{const m=/^([0-9]{4})-([0-9]{2})-([0-9]{2})/.exec(v||'');return m?m[3]+'/'+m[2]+'/'+m[1]:esc(v||'')},dhBR=v=>{if(!v)return '—';const d=new Date(v);return isNaN(d)?esc(v):d.toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}).replace(',','')};
