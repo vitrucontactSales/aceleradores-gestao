@@ -23,7 +23,7 @@ function opcoes(){const p=P[$('proc').value],t=$('tipo').value,hj=hojeIso(),fim=
  if(t==='sem')o=semanas(p.ini,fim);if(t==='mes')for(let m=p.ini.slice(0,7);m<=fim.slice(0,7);m=iso(Date.UTC(+m.slice(0,4),+m.slice(5),1)).slice(0,7)){const i=m+'-01',f=iso(Date.UTC(+m.slice(0,4),+m.slice(5),0));o.push({i:i<p.ini?p.ini:i,f:f>p.fim?p.fim:f,rot:m.slice(5)+'/'+m.slice(0,4)})}
  $('qual').innerHTML=o.map(x=>`<option value="${x.i}|${x.f}">${x.rot}</option>`).join('');$('qual').disabled=!o.length;if(o.length)$('qual').selectedIndex=o.length-1;corte()}
 function periodo(){const p=P[$('proc').value];return $('qual').disabled?[p.ini,p.fim]:$('qual').value.split('|')}
-function corte(){const[i,f]=periodo(),F=$('fonte').value,m=F==='soma'?(MAX.ac<MAX.tp?MAX.ac:MAX.tp):MAX[F];$('ate').value=m<i?i:m<f?m:f;$('ate').min=i;$('ate').max=f;calc()}
+function corte(){const[i,f]=periodo(),F=$('fonte').value,m=F==='soma'?(MAX.ac>MAX.tp?MAX.ac:MAX.tp):MAX[F];$('ate').value=m<i?i:m<f?m:f;$('ate').min=i;$('ate').max=f;calc()}
 function calc(){const[i,f0]=periodo(),f=$('ate').value||f0,F=$('fonte').value,G=$('ges').value,v=x=>F==='soma'?x.ac+x.tp:x[F];
  const L=D.filter(x=>x.d>=i&&x.d<=f&&v(x)&&(!G||x.g===G)).map(x=>({...x,ac:F==='tp'?0:x.ac,tp:F==='ac'?0:x.tp})),du=dias(i,f).length,M={};
  for(const x of L){const c=M[x.c]??={c:x.c,ac:0,tp:0,gs:{}};c.ac+=x.ac;c.tp+=x.tp;c.gs[x.g]=(c.gs[x.g]||0)+x.ac+x.tp/1000}
