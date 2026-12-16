@@ -158,7 +158,7 @@ document.addEventListener('change',e=>{const i=e.target;if(!i.dataset.f)return;c
  if(i.dataset.f==='cpf'){const v=dig(i.value);if(v&&!Trat.cpfOk(v)){i.classList.add('bad');m('CPF inválido — confira os 11 dígitos.','er');return}i.classList.remove('bad');m('');Trat.set(id,{cpf:v});i.value=Trat.mask(v)}
  else{Trat.set(id,{matricula:i.value.trim()});i.value=i.value.trim()}});
 ['nc','cp','mt'].forEach(i=>$(i).oninput=()=>{pag=0;filtrar()});$('fg').onchange=()=>{pag=0;opcoes();filtrar()};['fc','fs','fp','fo','fq','fx','fa'].forEach(i=>$(i).onchange=()=>{pag=0;filtrar()});
-$('lim').onclick=()=>{['nc','cp','mt','fg','fc','fs','fp','fo','fq','fx','fa'].forEach(i=>$(i).value='');pag=0;opcoes();filtrar()};
+$('lim').onclick=()=>{['nc','cp','mt','fg','fc','fs','fp','fo','fq','fx','fa'].forEach(i=>$(i).value='');$('fp').value=Proc.atual()?.rot||'';pag=0;opcoes();filtrar()};
 const U=v=>{const x=new Date(v);return v.length<=10?new Date(v+'T00:00:00Z'):new Date(Date.UTC(x.getFullYear(),x.getMonth(),x.getDate(),x.getHours(),x.getMinutes()))}; // Excel não tem fuso: grava a hora local como está
 async function exportar(rel){const LST=rel?FIL.filter(r=>Trat.H[r.id]):FIL;if(rel&&!LST.length)throw Error('nenhum chamado com tratativa nos filtros.');const T=Trat.todos(),W=new ExcelJS.Workbook(),NAVY='FF0F1F4D',agora=new Date();
  W.creator=me.nome;W.created=agora;
@@ -199,7 +199,7 @@ $('rx').onclick=()=>{$('rx').disabled=true;exportar(true).then(()=>m('Relatório
 $('pdf').onclick=pdf;
 $('ant').onclick=()=>{pag--;desenhar()};$('prox').onclick=()=>{pag++;desenhar()};
 Auth.ready.then(async()=>{me=Auth.require(['gestor','admin']);if(AUD&&me.perfil==='gestor')return location.replace('tratativas.html');topo(me,AUD?'auditoria.html':'tratativas.html');if(AUD){me.ro=false;document.title='Auditoria — Contact Sales';$('h1').textContent='Auditoria de matrículas'}if(me.ro)document.body.classList.add('ro');await Proc.carregar();
- $('fp').innerHTML='<option value="">Todos</option>'+Proc.C.map(c=>`<option value="${c.rot}">Processo ${c.rot}</option>`).join('');
+ $('fp').innerHTML='<option value="">Todos</option>'+Proc.C.map(c=>`<option value="${c.rot}">Processo ${c.rot}</option>`).join('');$('fp').value=Proc.atual()?.rot||'';
  const b=await Dados.base('real');ALL=b.rows.map((r,i)=>({...r,id:r.id??('amostra-'+i)}));const G={};ALL.forEach(r=>{if(r.consultor&&r.gestor)G[r.consultor]=r.gestor});
  await Promise.all([Trat.load(),Edic.load()]).catch(x=>m('Não foi possível carregar aprovações: '+x.message,'er'));Trat.onerr=t=>m(t,'er');
  ALL=ALL.map(Edic.aplicar.bind(Edic));
