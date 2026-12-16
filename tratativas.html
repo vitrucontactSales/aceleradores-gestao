@@ -94,7 +94,7 @@ const titulo=r=>'Candidato '+(r.candidato||'—')+' · '+(r.consultor||'—')+' 
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-h]');if(!b)return;const id=b.closest('tr').dataset.id;$('hQ').textContent=titulo(ALL.find(x=>String(x.id)===id));$('hV').innerHTML=tabela(linhas(id));$('hD').showModal()});
 function pdf(){const T=Trat.todos(),L=FIL.filter(r=>Trat.H[r.id]);if(!L.length)return m('Nenhum chamado com tratativa nos filtros.','er');
  const st=r=>sit(r.id,T[r.id]||{}),qt=Object.keys(LAB).map(k=>[LAB[k][1],L.filter(r=>st(r)===k).length]);
- $('rel').innerHTML='<h1>Relatório de tratativas: Aprovações e Auditoria</h1><p>Gerado por '+esc(me.nome)+' em '+dh(new Date())+' · '+L.length+' chamado(s)</p><table><tr>'+qt.map(q=>'<th>'+q[0]+'</th>').join('')+'</tr><tr>'+qt.map(q=>'<td>'+q[1]+'</td>').join('')+'</tr></table>'+L.map(r=>'<section><h3>'+esc(titulo(r))+'</h3><p>Situação atual: <b>'+LAB[st(r)][1]+'</b></p>'+tabela(linhas(r.id))+'</section>').join('');window.print()}
+ $('rel').innerHTML='<h1>Relatório de tratativas: Aprovações e Auditoria</h1><p>Gerado por '+esc(me.nome)+' em '+dh(new Date())+' · '+L.length+' chamado(s)</p><table><tr>'+qt.map(q=>'<th>'+q[0]+'</th>').join('')+'</tr><tr>'+qt.map(q=>'<td>'+q[1]+'</td>').join('')+'</tr></table>'+L.map(r=>'<section><h3>'+esc(titulo(r))+'</h3><p>Situação atual: <b>'+LAB[st(r)][1]+'</b></p>'+tabela(linhas(r.id))+(()=>{const k=String(r.candidato||'').trim(),tp=TP.get(k);return tp?convTopo(k,tp.nome).map(c=>'<p><a href="'+esc(c.u)+'">'+esc(rotConv(c))+'</a>: '+esc(c.u)+'</p>').join(''):''})()+'</section>').join('');window.print()}
 const CAMPOS=[['consultor','Consultor'],['gestor','Gestor'],['candidato','Nº do candidato'],['data_pagamento','Data do pagamento','date'],['polo','Polo'],['tipo_curso','Tipo de curso'],['link_conversa','Link da conversa']],
  val=(r,k,t)=>String(r[k]??'').slice(0,t==='date'?10:9999);
 function abrirEd(id){if(me.ro)return;alvo=id;const r=ALL.find(x=>String(x.id)===id);$('eQ').textContent=(r.consultor||'')+' · candidato '+(r.candidato||'—');
@@ -102,20 +102,25 @@ function abrirEd(id){if(me.ro)return;alvo=id;const r=ALL.find(x=>String(x.id)===
  $('eM').value='';$('eE').classList.add('hide');$('eML').textContent='Observação (justificativa da alteração)'+(me.perfil==='gestor'?' — obrigatória':'');
  const H=Edic.hist(id);$('eH').innerHTML=H.length?'<b>Histórico</b><br>'+H.slice().reverse().map(h=>`${dt(h.em.slice(0,10))} · ${esc(h.por)} · ${Object.keys(h.depois).map(k=>esc(k)+': '+esc(h.antes[k]||'—')+' → '+esc(h.depois[k]||'—')).join('; ')}${h.motivo?' · “'+esc(h.motivo)+'”':''}`).join('<br>'):'';
  $('ed').showModal()}
-let TP=new Map(),HG=new Map(),OM=new Map(); // OM: status das conversas do OmniChat (Base de dados) por código do chat
+let TP=new Map(),HG=new Map(),OM=new Map(),TC=new Map(); // TC: conversas por candidato do Topo; OM: status das conversas do OmniChat (Base de dados) por código do chat
 const chatK=l=>(String(l||'').match(/chat\/([A-Za-z0-9]+)/)||[])[1]||'';
 const VENDAOM=/matr[ií]culas? realizada|venda conclu/i; // Topo (base fixa) e HAG por nº de candidato, para o cruzamento
 let KM=null;const km=()=>{if(!KM||KM.n!==ALL.length){KM=new Map();KM.n=ALL.length;for(const a of ALL){const c=String(a.candidato||'').trim();if(c){if(!KM.has(c))KM.set(c,[]);KM.get(c).push(a)}}}return KM};
+// conversas do candidato (casadas pelo nome); a do consultor que está no Topo vem primeiro
+const doConsultor=(email,nome)=>{const u=norm(String(email||'').split('@')[0]),p=norm(nome||'').split(/\s+/).filter(x=>x.length>2);return!!p.length&&u.includes(p[0])&&p.slice(1).some(x=>u.includes(x))};
+const convTopo=(k,nome)=>(TC.get(k)||[]).map(c=>({u:'https://app.omni.chat/chat/'+encodeURIComponent(c.chat_id),m:doConsultor(c.consultor,nome),q:String(c.consultor||'').split('@')[0],d:String(c.criado_em||'').slice(0,10)})).sort((a,b)=>b.m-a.m||b.d.localeCompare(a.d));
+const rotConv=c=>'Conversa Topo (provável)'+(c.q?' · '+c.q:'')+(c.d?' · '+dt(c.d):'');
 const cruz=r=>{const k=String(r.candidato||'').trim(),t=TP.get(k),h=HG.get(k),s=[];
  if(t&&t.mat)s.push({k:'r',t:'Retirada da contagem: este candidato já está pago no Topo ('+dt(t.date)+', consultor '+t.nome+'). Vale a venda do Topo; esta do Acelerador não conta.'});
  else if(t)s.push({k:'q',t:t.qual?'Atenção: o Topo tem este candidato qualificado por '+t.nome+', mas sem matrícula/pagamento. Confira a conversa: se o boleto foi pago, o Topo ainda não confirmou.':'Atenção: o Topo tem este número de candidato, mas a linha está vazia (sem consultor, sem qualificação, sem pagamento). Confira na conversa se o número está certo.'});
+ if(t)s[s.length-1].ls=convTopo(k,t.nome);
  if(h)s.push({k:'h',t:'Atenção: este candidato também consta como matriculado na HAG ('+(h.consultor||'—')+(h.data_pagamento?', '+dt(h.data_pagamento.slice(0,10)):'')+').',l:/^https?:/i.test(h.link_conversa||'')?h.link_conversa:'',n:'Conversa HAG'});
  const o=k?(km().get(k)||[]).filter(x=>x.id!==r.id):[];
  if(o.length)s.push({k:'d',t:'Atenção: este candidato foi lançado '+(o.length+1)+' vezes no Acelerador (também por '+[...new Set(o.map(x=>x.consultor||'—'))].join(', ')+').',l:(o.find(x=>/^https?:/i.test(x.link_conversa||''))||{}).link_conversa||'',n:'Conversa do outro lançamento'});
  const oc=OM.get(chatK(r.link_conversa));
  if(oc){const ok=VENDAOM.test(oc.motivo||''),em=oc.equipe?' · '+oc.equipe:'';s.push(ok?{k:'v',t:'OmniChat: conversa encerrada como “'+oc.motivo+'”'+em+'.'}:{k:'o',t:'Atenção: no OmniChat esta conversa foi encerrada como “'+oc.motivo+'”'+em+'. Confira se a venda é deste aluno.'})}
  return s};
-const cruzH=r=>cruz(r).map(x=>`<div style="margin-top:4px"><span class="lk" style="background:${x.k==='r'?'#fdecec':x.k==='v'?'#e8f7ee':'#fff4e0'};color:${x.k==='r'?'#c0392b':x.k==='v'?'#2e9d5b':'#c77d0a'}">${x.k==='r'?'⛔':x.k==='v'?'✓':'⚠'} ${esc(x.t)}</span>${x.l?` <a href="${esc(x.l)}" target="_blank" rel="noopener" class="lk" title="Abrir a conversa">💬 ${esc(x.n||'Conversa')} ↗</a>`:''}</div>`).join('');
+const cruzH=r=>cruz(r).map(x=>`<div style="margin-top:4px"><span class="lk" style="background:${x.k==='r'?'#fdecec':x.k==='v'?'#e8f7ee':'#fff4e0'};color:${x.k==='r'?'#c0392b':x.k==='v'?'#2e9d5b':'#c77d0a'}">${x.k==='r'?'⛔':x.k==='v'?'✓':'⚠'} ${esc(x.t)}</span>${x.l?` <a href="${esc(x.l)}" target="_blank" rel="noopener" class="lk" title="Abrir a conversa">💬 ${esc(x.n||'Conversa')} ↗</a>`:''}${(x.ls||[]).map(c=>` <a href="${esc(c.u)}" target="_blank" rel="noopener" class="lk" title="Conversa com o aluno, casada pelo nome do candidato no Topo: confira antes de decidir">💬 ${esc(rotConv(c))} ↗</a>`).join('')}</div>`).join('');
 let CDB={},VDB={}; // VDB: registros já varridos no Omnichat (com ou sem arquivo) // comprovantes extraídos do Omnichat (banco), por registro
 const atOk=(r,l)=>{const c=norm(r.consultor||'').trim(),a=norm(l.map(x=>x.atendente_omni||'').join(' | '));return !!c&&a.includes(c)};
 const selo=(ok)=>` <span class="lk" style="background:${ok?'#e8f7ee':'#fff4e0'};color:${ok?'#2e9d5b':'#c77d0a'}" title="${ok?'O consultor do registro aparece entre os atendentes deste chat no Omnichat.':'O consultor do registro NÃO aparece entre os atendentes deste chat no Omnichat: confira quem atendeu.'}">${ok?'✓ atendente confere':'⚠ atendente não confere'}</span>`;
@@ -162,6 +167,8 @@ async function exportar(rel){const LST=rel?FIL.filter(r=>Trat.H[r.id]):FIL;if(re
   row.eachCell({includeEmpty:true},c=>{c.border={bottom:{style:'thin',color:{argb:'FFE4E7EC'}}};if(i%2&&c.col!==7)c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF7F8FA'}}})});
  const ult=Math.max(6,5+LST.length);ws.autoFilter={from:'A5',to:'L'+ult};
  ws.pageSetup={orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:'5:5'};
+ const ct=W.addWorksheet('Conversas Topo');ct.columns=[['Nº candidato',16],['Consultor (Acelerador)',34],['Consultor (Topo)',34],['Conversa',60]].map(([header,width])=>({header,width}));ct.getRow(1).font={bold:true};
+ LST.forEach(r=>{const k=String(r.candidato||'').trim(),tp=TP.get(k);if(tp)for(const c of convTopo(k,tp.nome))ct.addRow([k,r.consultor||'',tp.nome||'',{text:rotConv(c),hyperlink:c.u}]).getCell(4).font={color:{argb:'FF1D3B8B'},underline:true}});
  const rs=W.addWorksheet('Resumo');rs.columns=[{width:30},{width:14},{width:14}];
  rs.getCell('A1').value='Resumo por situação';rs.getCell('A1').font={size:14,bold:true,color:{argb:NAVY}};
  ['Situação','Registros','% do total'].forEach((t,i)=>{const c=rs.getCell(3,i+1);c.value=t;c.font={bold:true,color:{argb:'FFFFFFFF'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:NAVY}}});
@@ -189,7 +196,7 @@ Auth.ready.then(async()=>{me=Auth.require(['gestor','admin']);if(AUD&&me.perfil=
  const falhas=[]; // o cruzamento nunca falha em silêncio: mostra o motivo na tela
  try{const sb=await Dados.sb(),{data,error}=await sb.from('portal_painel_dados').select('valor').eq('chave','topo').maybeSingle();if(error)throw error;for(const x of data?.valor?.rows||[])if(x.id&&x.id!=='-'){const k=String(x.id).trim(),o=TP.get(k);if(!o||x.mat&&!o.mat)TP.set(k,x)}}catch(e){falhas.push('Topo: '+(e.message||e))}
  try{const sb=await Dados.sb();for(let o=0;;o+=1000){const{data,error}=await sb.rpc('portal_hag_cruzamento').order('candidato').range(o,o+999);if(error)throw error;data.forEach(x=>x.candidato&&HG.set(String(x.candidato).trim(),x));if(data.length<1000)break}}catch(e){falhas.push('HAG: '+(e.message||e))}
- try{const sb=await Dados.sb();for(let o=0;;o+=1000){const{data,error}=await sb.from('portal_omni_chats').select('chat_id,equipe,motivo').order('chat_id').range(o,o+999);if(error)throw error;data.forEach(x=>OM.set(x.chat_id,x));if(data.length<1000)break}}catch(e){falhas.push('Status das conversas (OmniChat): '+(e.message||e))}
+ try{const sb=await Dados.sb();for(let o=0;;o+=1000){const{data,error}=await sb.from('portal_omni_chats').select('chat_id,equipe,motivo,consultor,criado_em,candidato').order('chat_id').range(o,o+999);if(error)throw error;data.forEach(x=>{OM.set(x.chat_id,x);if(x.candidato){const k=String(x.candidato).trim();TC.has(k)?TC.get(k).push(x):TC.set(k,[x])}});if(data.length<1000)break}}catch(e){falhas.push('Status das conversas (OmniChat): '+(e.message||e))}
  try{RET=await retidasVendas()}catch(e){falhas.push('Contagem: '+(e.message||e))}
  if(falhas.length)m('Cruzamento incompleto, os selos podem faltar. Não carregou — '+falhas.join(' | '),'er');
  opcoes();filtrar()});
