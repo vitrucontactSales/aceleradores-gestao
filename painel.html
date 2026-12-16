@@ -172,6 +172,7 @@ header.menu .tag{font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;
         <div><label for="fGestor">Gestor</label><select id="fGestor"><option value="">Todos os gestores</option></select></div>
         <div><label for="fCons">Consultor</label><select id="fCons"><option value="">Todos os consultores</option></select></div>
         <div><label for="fEquipe">Equipe</label><select id="fEquipe"><option value="">Todas as equipes</option><option>Manhã</option><option>Tarde</option><option>Noite</option></select></div>
+        <div><label for="fAluno">Matrícula, CPF ou RA</label><input type="search" id="fAluno" placeholder="Digite e tecle Enter" autocomplete="off" style="width:190px;padding:4px 6px;font-size:13px"></div>
         <div class="chk" style="display:none"><input type="checkbox" id="hideNoG" checked><label for="hideNoG" style="color:inherit;font-size:13px;margin:0">Ocultar consultores sem gestor</label></div>
         <button type="button" class="btn sec" id="fLimpar">Limpar filtros</button>
       </form>
@@ -642,35 +643,50 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     for (const m of mat) { const k = String(m.candidato || '').trim(); (acel.get(k) || acel.set(k, []).get(k)).push(m); }
     S.ext = { TOPO: por('TOPO'), HAG: por('HAG'), acel, cpf: new Map(trat.filter(t => t.cpf_aluno).map(t => [t.matricula_id, t.cpf_aluno])), em: Date.now() };
   }
+  /* busca por aluno: compara só os dígitos com matrícula/inscrição, CPF e RA; com busca ativa o período é ignorado */
+  const qAluno = () => $('fAluno').value.replace(/\D/g, '');
+  const bate = (q, docs) => !q || docs.some(v => String(v || '').replace(/\D/g, '').includes(q));
+  async function buscarAluno() {
+    if (!S.res) return;
+    await abrirLeads();
+    if (!qAluno() || !S.ext) return;
+    const tem = t => S.models[t] && S.models[t].rows.length;
+    if (!(/^l(ac|tp|hg)$/.test(S.tab) && tem(S.tab))) $('tab-' + (['ltp', 'lac', 'lhg'].find(tem) || 'ltp')).click();
+  }
   function mLeads_(fonte) {
     if (!S.ext) return null;
     const p = S.p, fg = $('fGestor').value, fc = $('fCons').value, fe = $('fEquipe').value, cons = new Map(S.res.rows.map(r => [r.chave, r]));
-    const inP = d => d && d >= p.ini && d <= p.fim, pos = /^\d{4}[489]/; // mesmo filtro de pós do core.js
+    const q = qAluno(), inP = d => !!d && (!!q || (d >= p.ini && d <= p.fim)), pos = /^\d{4}[489]/; // mesmo filtro de pós do core.js
     const ordem = (a, b) => b.d.localeCompare(a.d) || a.k.localeCompare(b.k, 'pt-BR');
-    let L, head, linha, nome;
+    let L, head, linha, nome, docs;
     if (fonte === 'ac') {
       const pagoTopo = new Set(p.topo.filter(r => r.mat && r.id && r.id !== '-' && !pos.test(r.id)).map(r => String(r.id).trim()));
       L = p.acel.filter(r => inP(r.date) && r.gestor && !GESTORES_FORA.has(r.gestor) && !(r.cand && pagoTopo.has(String(r.cand).trim())) && cons.has(r.chave) && (!fg || r.gestor === fg)).map(r => ({ k: r.chave, g: r.gestor, d: r.date, id: String(r.cand || '').trim() }));
       nome = 'do Acelerador';
-      head = ['Consultor', 'Gestor', 'Data da venda', 'Inscrição', 'Nome do aluno', 'CPF', 'Telefone', 'E-mail', 'Curso', 'Tipo de curso', 'Polo', 'Data de pagamento', 'Observações', 'Conversa'];
-      linha = x => { const c = S.ext.acel.get(x.id) || [], m = c.find(m => Core.norm(m.consultor) === x.k) || c[0] || {}, e = S.ext.TOPO.get(x.id) || S.ext.HAG.get(x.id) || {};
-        return [C(x.k), T(x.g), D_(x.d), T(x.id), T(e.nome), CPF_(S.ext.cpf.get(m.id) || e.cpf), T(e.telefone), T(e.email), T(e.curso), T(m.tipo_curso), T(m.polo || e.polo), D_(m.data_pagamento), T(m.observacoes), L_(m.link_conversa || e.link_conversa)]; };
+      const cad = x => { const c = S.ext.acel.get(x.id) || [], m = c.find(m => Core.norm(m.consultor) === x.k) || c[0] || {}, e = S.ext.TOPO.get(x.id) || S.ext.HAG.get(x.id) || {};
+        return { m, e, cpf: S.ext.cpf.get(m.id) || e.cpf }; };
+      docs = x => { const d = cad(x); return [x.id, d.cpf, d.e.ra]; };
+      head = ['Consultor', 'Gestor', 'Data da venda', 'Inscrição', 'Nome do aluno', 'CPF', 'RA', 'Telefone', 'E-mail', 'Curso', 'Tipo de curso', 'Polo', 'Data de pagamento', 'Observações', 'Conversa'];
+      linha = x => { const { m, e, cpf } = cad(x);
+        return [C(x.k), T(x.g), D_(x.d), T(x.id), T(e.nome), CPF_(cpf), T(e.ra), T(e.telefone), T(e.email), T(e.curso), T(m.tipo_curso), T(m.polo || e.polo), D_(m.data_pagamento), T(m.observacoes), L_(m.link_conversa || e.link_conversa)]; };
     } else if (fonte === 'tp') {
       L = p.topo.filter(r => r.mat && inP(r.date) && !pos.test(r.id)).map(r => ({ k: p.alias[r.nome] || r.nome, d: r.date, id: String(r.id), dq: r.dq })).filter(x => cons.has(x.k)).map(x => ({ ...x, g: cons.get(x.k).gestor }));
       const x0 = S.topoExt || { cols: [], m: {} }, vazio = v => v == null || v === '' || v === '-', usar = x0.cols.map((c, i) => i).filter(i => L.some(x => !vazio((x0.m[x.id] || [])[i])));
       nome = 'do Topo';
+      docs = x => { const e = S.ext.TOPO.get(x.id) || {}; return [x.id.startsWith('-') ? '' : x.id, e.cpf, e.ra]; };
       head = ['Consultor', 'Gestor', 'Data da venda', 'Inscrição', 'Nome do aluno', 'CPF', 'RA', 'Telefone', 'E-mail', 'Curso', 'Data qualificado', ...usar.map(i => x0.cols[i])];
       linha = x => { const e = S.ext.TOPO.get(x.id) || {}, id = x.id.startsWith('-') ? '' : x.id, v = x0.m[x.id] || [];
         return [C(x.k), T(x.g || '(Sem gestor)'), D_(x.d), T(id), T(e.nome), CPF_(e.cpf), T(e.ra), T(e.telefone), T(e.email), T(e.curso), D_(x.dq || e.data_qualificado), ...usar.map(i => T(vazio(v[i]) ? '' : String(v[i])))]; };
     } else {
       L = [...S.ext.HAG.values()].map(e => ({ k: Core.norm(e.consultor || ''), d: String(e.data_pagamento || '').slice(0, 10), e })).filter(x => inP(x.d) && !fg && !fe && (!fc || x.k === fc));
       nome = 'da HAG';
-      head = ['Consultor HAG', 'Data da venda', 'Inscrição', 'Nome do aluno', 'CPF', 'Telefone', 'Curso', 'Polo', 'ID do negócio', 'Conversa'];
-      linha = ({ d, e }) => [C(e.consultor || '—'), D_(d), T(e.candidato), T(e.nome), CPF_(e.cpf), T(e.telefone), T(e.curso), T(e.polo), T(e.id_externo), L_(e.link_conversa)];
+      docs = ({ e }) => [e.candidato, e.cpf, e.ra];
+      head = ['Consultor HAG', 'Data da venda', 'Inscrição', 'Nome do aluno', 'CPF', 'RA', 'Telefone', 'Curso', 'Polo', 'ID do negócio', 'Conversa'];
+      linha = ({ d, e }) => [C(e.consultor || '—'), D_(d), T(e.candidato), T(e.nome), CPF_(e.cpf), T(e.ra), T(e.telefone), T(e.curso), T(e.polo), T(e.id_externo), L_(e.link_conversa)];
     }
-    L.sort(ordem);
+    L = L.filter(x => bate(q, docs(x))).sort(ordem);
     return { head, rows: L.map(linha), foot: null,
-      note: `${nf(L.length)} venda(s) ${nome} de ${dmy(p.ini)} a ${dmy(p.fim)}, com os filtros do painel.` + (fonte === 'hag' ? (fg || fe ? ' A HAG não tem gestor nem equipe: limpe esses filtros para ver.' : ' Lista o cadastro HAG; não soma no "Total de vendas".') : '') };
+      note: `${nf(L.length)} venda(s) ${nome} ${q ? `com “${q}” na matrícula, CPF ou RA, em todas as datas` : `de ${dmy(p.ini)} a ${dmy(p.fim)}`}, com os filtros do painel.` + (fonte === 'hag' ? (fg || fe ? ' A HAG não tem gestor nem equipe: limpe esses filtros para ver.' : ' Lista o cadastro HAG; não soma no "Total de vendas".') : '') };
   }
   const mLeads = f => f === 'hag' ? mLeads_(f) : S.ext ? jx(mLeads_(f)) : null;
   const leadTabs = () => { S.models.lac = mLeads('ac'); S.models.ltp = mLeads('tp'); S.models.lhg = mLeads('hag'); };
@@ -839,7 +855,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       await carregarExt();
       const M = { cons: mConsolidado(true), sem: mSemanal(), dia: mDiario(), ges: mGestor(), cic: mCiclos(), cicR: mCicloResumo(), insc: mInscritos(), sg: mSemGestor(), md: mMedia() };
       const r = S.res, t = r.totals, p = S.p;
-      const filt = [$('fGestor').value && 'Gestor: ' + $('fGestor').value, $('fCons').value && 'Consultor: ' + $('fCons').value, $('fEquipe').value && 'Equipe: ' + $('fEquipe').value, $('hideNoG').checked && 'Sem gestor ocultados'].filter(Boolean).join(' | ') || 'Sem filtros';
+      const filt = [$('fGestor').value && 'Gestor: ' + $('fGestor').value, $('fCons').value && 'Consultor: ' + $('fCons').value, $('fEquipe').value && 'Equipe: ' + $('fEquipe').value, $('hideNoG').checked && 'Sem gestor ocultados', qAluno() && 'Leads filtrados por matrícula/CPF/RA: ' + qAluno()].filter(Boolean).join(' | ') || 'Sem filtros';
       const sub = `Período ${dmy(p.ini)} a ${dmy(p.fim)} · ${r.nDays} dias úteis · meta ${p.metaDia}/dia · ${filt} · gerado em ${new Date().toLocaleString('pt-BR')}`;
       const wb = new ExcelJS.Workbook(); wb.creator = 'Painel de Vendas'; wb.created = new Date();
       // Resumo
@@ -1239,7 +1255,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     $('fCons').addEventListener('change', applyView);
     $('fEquipe').addEventListener('change', () => { fillCons(); applyView(); });
     $('hideNoG').addEventListener('change', () => { fillFilters(); applyView(); });
-    $('fLimpar').addEventListener('click', () => { $('fGestor').value = ''; fillCons(); $('fCons').value = ''; $('fEquipe').value = ''; applyView(); });
+    $('fLimpar').addEventListener('click', () => { $('fGestor').value = ''; fillCons(); $('fCons').value = ''; $('fEquipe').value = ''; $('fAluno').value = ''; applyView(); });
+    $('fAluno').addEventListener('change', buscarAluno);
+    $('fAluno').addEventListener('input', () => { if (!$('fAluno').value) buscarAluno(); });
   }
   document.addEventListener('DOMContentLoaded', init);
 
