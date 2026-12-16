@@ -43,8 +43,8 @@ dialog{border:1px solid var(--line);border-radius:var(--r);padding:22px;max-widt
 const AUD=/[?&]modo=auditoria/.test(location.search); // Auditoria = esta mesma lista, para o analista (admin/gerente/analista); a reprovação volta para o gestor
 const $=i=>document.getElementById(i),TAM=50,LAB={pendente:['p','⏳ Pendente'],aprovado:['a','✔ Aprovado'],reprovado:['r','✖ Reprovado'],devolvido:['r','↩ Devolvido ao gestor'],justificado:['p','↪ Justificado · com o analista']};
 let me,ALL=[],FIL=[],BASE=[],pag=0,alvo=null,RET=new Set();
-/* situação final: reprovado por qualquer um; aprovado = os dois, ou o gestor quando a venda já conta */
-const sit=(id,t)=>t.status==='reprovado'||t.aud==='reprovado'?'reprovado':t.aud==='devolvido'||t.aud==='justificado'?t.aud:t.status==='aprovado'&&(t.aud==='aprovado'||!RET.has(id))?'aprovado':'pendente';
+/* situação final: a aprovação do analista já vale; reprovado; ou o gestor quando a venda já conta */
+const sit=(id,t)=>t.aud==='aprovado'&&(t.status!=='reprovado'||Date.parse(t.audEm)>=Date.parse(t.em))?'aprovado':t.status==='reprovado'||t.aud==='reprovado'?'reprovado':t.aud==='devolvido'||t.aud==='justificado'?t.aud:t.status==='aprovado'&&(t.aud==='aprovado'||!RET.has(id))?'aprovado':'pendente';
 const lado=t=>{const c=me.cargo;if(c==='admin')return t.status===t.aud?t.status||'pendente':'misto';return(['analista','gerente'].includes(c)?t.aud:t.status)||'pendente'};
 const parcial=(id,t)=>sit(id,t)!=='pendente'?'':t.status==='aprovado'?'Gestor ✔ · aguardando analista':t.aud==='aprovado'?'Analista ✔ · aguardando gestor':'';
 const dig=s=>String(s||'').replace(/\D/g,''),norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
