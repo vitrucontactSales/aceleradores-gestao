@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sistemas — Portal Aceleradores</title><link rel="stylesheet" href="common.css">
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sistemas — Contact Sales</title><link rel="stylesheet" href="common.css">
 <style>
 main{max-width:1240px;margin:0 auto;padding-top:clamp(20px,6vh,64px)}
 .marcas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px;margin-top:20px}
@@ -8,8 +8,8 @@ main{max-width:1240px;margin:0 auto;padding-top:clamp(20px,6vh,64px)}
 .marcas a{display:flex;justify-content:space-between;gap:12px;padding:13px 14px;margin-top:8px;border:1px solid var(--line);border-radius:var(--r);color:var(--ink);text-decoration:none;font-weight:600;transition:border-color .2s,background .2s}
 .marcas a:hover{border-color:var(--cor);background:#f6f7fa;box-shadow:inset 4px 0 0 var(--cor)}.marcas small{font-weight:500;color:var(--mut)}.marcas a.pronto small{color:var(--ok)}
 </style></head><body>
-<header><b>Portal Aceleradores</b><span class="sp"></span><span class="mut" id="nome"></span><a href="#" id="sair">Sair</a></header>
-<main><h1>Escolha o sistema</h1><p class="mut">Contact Sales</p><div class="marcas" id="marcas"></div><div id="funil"></div></main>
+<header><b>Contact Sales</b><span class="sp"></span><span class="mut" id="nome"></span><a href="#" id="sair">Sair</a></header>
+<main><div id="inicio"><h1>Escolha o sistema</h1><div class="marcas" id="marcas"></div></div><div id="funil"></div></main>
 <script src="auth.js"></script><script src="common.js"></script><script>
 Auth.ready.then(()=>{
   const u=Auth.require();
@@ -22,13 +22,49 @@ Auth.ready.then(()=>{
   if(['admin','gerente'].includes(u.cargo))programa();
 });
 // Quadro de pessoas e custo: vem do banco (RLS: só admin e gerente). Nada de salário neste repositório.
+// Entra na própria página: CSS preso em #quadro (@scope) e as abas dele vão para o menu do portal.
+const BS='https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/';
+const ABAS=[['inicio','Início'],['t-geral','Pessoas e custo'],['t-sim','Necessário e próximo processo'],['t-custo','Custo da equipe'],['notas','Premissas']];
 async function programa(){
-  const box=document.getElementById('funil');
-  const {data,error}=await Auth.client.from('portal_privado').select('html').eq('chave','quadro').maybeSingle();
-  if(error||!data){box.innerHTML='<p class="mut">Quadro de pessoas e custo indisponível.</p>';return}
-  const f=document.createElement('iframe');
-  f.title='Pessoas, venda diária e custo';f.sandbox='allow-scripts';f.srcdoc=data.html;
-  f.style.cssText='display:block;border:0;width:calc(100vw - 40px);height:calc(100vh - 40px);margin:32px 0 0 50%;transform:translateX(-50%)';
-  box.replaceChildren(f);
+  const funil=document.getElementById('funil');
+  try{
+    const {data,error}=await Auth.client.from('portal_privado').select('html').eq('chave','quadro').maybeSingle();
+    if(error||!data)throw error;
+    const d=new DOMParser().parseFromString(data.html,'text/html');
+    const r=await fetch(BS+'css/bootstrap.min.css',{integrity:'sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH'});
+    let css=(await r.text()).replace(/@charset[^;]+;|\/\*#.*?\*\//g,'');
+    css+=[...d.querySelectorAll('style')].map(x=>x.textContent).join('\n');
+    d.querySelectorAll('link[rel=stylesheet]').forEach(l=>{if(!l.href.includes('bootstrap.min'))document.head.append(l.cloneNode())});
+    const st=document.createElement('style');
+    st.textContent='@scope (#quadro){'+css.replace(/:root|(?<![\w.#-])(?:html|body)(?=\s*[,{\[:])/g,':scope')+'}'
+      +'main:has(>#quadro:not([hidden])){max-width:none;padding:0}#quadro nav.navbar{display:none}'
+      +'#quadro h2,#quadro th{text-transform:none;letter-spacing:normal}#quadro h2{color:inherit}#quadro th{background-color:var(--bs-table-bg,transparent)}';
+    document.head.append(st);
+    const box=document.createElement('div');box.id='quadro';box.hidden=true;
+    for(const e of d.body.children){
+      if(e.tagName==='SCRIPT')continue;
+      // header e main viram div para não herdar o estilo do portal
+      const n=document.createElement(/^(HEADER|MAIN)$/.test(e.tagName)?'div':e.tagName);
+      for(const a of e.attributes)n.setAttribute(a.name,a.value);
+      n.innerHTML=e.innerHTML;box.append(n);
+    }
+    funil.replaceWith(box);
+    const bs=document.createElement('script');bs.src=BS+'js/bootstrap.bundle.min.js';bs.integrity='sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz';bs.crossOrigin='anonymous';
+    await new Promise((ok,er)=>{bs.onload=ok;bs.onerror=er;document.body.append(bs)});
+    for(const x of d.querySelectorAll('script:not([src])')){const n=document.createElement('script');n.textContent='{'+x.textContent+'}';document.body.append(n)}
+    menu(box);
+  }catch(e){console.warn('quadro',e);funil.innerHTML='<p class="mut">Quadro de pessoas e custo indisponível.</p>'}
+}
+function menu(box){
+  const head=document.querySelector('header'),ini=document.getElementById('inicio');
+  head.querySelector('b').insertAdjacentHTML('afterend',ABAS.map(([i,t])=>`<a href="#" data-aba="${i}" class="${i==='inicio'?'on':''}">${t}</a>`).join(''));
+  head.addEventListener('click',ev=>{
+    const a=ev.target.closest('[data-aba]');if(!a)return;ev.preventDefault();
+    const i=a.dataset.aba;
+    head.querySelectorAll('[data-aba]').forEach(x=>x.classList.toggle('on',x===a));
+    ini.hidden=i!=='inicio';box.hidden=i==='inicio';
+    if(i.startsWith('t-'))document.getElementById(i)?.click();
+    i==='notas'?document.getElementById('notas')?.scrollIntoView():scrollTo(0,0);
+  });
 }
 </script></body></html>

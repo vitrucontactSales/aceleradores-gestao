@@ -1,4 +1,4 @@
-PROTÓTIPO — Portal Aceleradores com login por perfil
+PROTÓTIPO — Contact Sales com login por perfil
 Abrir: dê dois cliques em login.html (Chrome). Nada é enviado ao Supabase.
 
 Contas de demonstração (fictícias, só neste navegador):

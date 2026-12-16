@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Aprovações — Portal Aceleradores</title><link rel="stylesheet" href="common.css">
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Aprovações — Contact Sales</title><link rel="stylesheet" href="common.css">
 <style>
 .bar-f{display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;padding:16px 18px;margin-bottom:20px}.bar-f>div{min-width:140px;flex:1}.bar-f label{margin-top:0}.bar-f input,.bar-f select{height:42px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin-bottom:20px}.kpi{background:var(--surf);border:1px solid var(--line);border-radius:var(--r);padding:16px 20px;border-top:3px solid var(--navy)}
@@ -148,7 +148,7 @@ async function exportar(rel){const LST=rel?FIL.filter(r=>Trat.H[r.id]):FIL;if(re
  W.creator=me.nome;W.created=agora;
  const ws=W.addWorksheet('Aprovações',{views:[{state:'frozen',ySplit:5,xSplit:2}]}),cols=[['Registro',13],['Consultor',34],['Gestor',30],['Nº candidato',16],['CPF do novo aluno',18],['Matrícula',16],['Situação',14],['Decidido por',28],['Decidido em',17],['Motivo / justificativa de aprovação ou reprovação',40],['Conversa',12],['Ação Auditoria',18]];
  ws.columns=cols.map(([,w])=>({width:w}));
- ws.mergeCells('A1:L1');ws.getCell('A1').value='Aprovação de matrículas — Portal Aceleradores';ws.getCell('A1').font={name:'Calibri',size:16,bold:true,color:{argb:NAVY}};ws.getRow(1).height=26;
+ ws.mergeCells('A1:L1');ws.getCell('A1').value='Aprovação de matrículas — Contact Sales';ws.getCell('A1').font={name:'Calibri',size:16,bold:true,color:{argb:NAVY}};ws.getRow(1).height=26;
  const filt=[['Gestor',$('fg').value],['Consultor',$('fc').value],['Nº candidato',$('nc').value],['CPF',$('cp').value],['Matrícula',$('mt').value],['Situação',$('fs').value],['Analista',$('fa').value==='-'?'Sem análise':$('fa').value],['Processo',$('fp').value&&'Processo '+(Proc.C.find(c=>c.rot===$('fp').value)||{}).rot]].filter(f=>f[1]).map(f=>f.join(': ')).join('  ·  ')||'sem filtros';
  ws.mergeCells('A2:L2');ws.getCell('A2').value='Filtros: '+filt+(me.perfil==='gestor'?'  ·  Equipe de '+me.nome:'');ws.getCell('A2').font={italic:true,color:{argb:'FF5B6678'}};
  ws.mergeCells('A3:L3');ws.getCell('A3').value='Gerado por '+me.nome+' em '+agora.toLocaleString('pt-BR')+' — contém CPF (dado pessoal): uso restrito.';ws.getCell('A3').font={size:9,color:{argb:'FF98A2B3'}};
@@ -178,7 +178,7 @@ $('xl').onclick=()=>{$('xl').disabled=true;exportar().then(()=>m(FIL.length.toLo
 $('rx').onclick=()=>{$('rx').disabled=true;exportar(true).then(()=>m('Relatório gerado.','ok')).catch(e=>m('Falha ao exportar: '+e.message,'er')).finally(()=>$('rx').disabled=false)};
 $('pdf').onclick=pdf;
 $('ant').onclick=()=>{pag--;desenhar()};$('prox').onclick=()=>{pag++;desenhar()};
-Auth.ready.then(async()=>{me=Auth.require(['gestor','admin']);if(AUD&&me.perfil==='gestor')return location.replace('tratativas.html');topo(me,AUD?'auditoria.html':'tratativas.html');if(AUD){me.ro=false;document.title='Auditoria — Portal Aceleradores';$('h1').textContent='Auditoria de matrículas'}if(me.ro)document.body.classList.add('ro');await Proc.carregar();
+Auth.ready.then(async()=>{me=Auth.require(['gestor','admin']);if(AUD&&me.perfil==='gestor')return location.replace('tratativas.html');topo(me,AUD?'auditoria.html':'tratativas.html');if(AUD){me.ro=false;document.title='Auditoria — Contact Sales';$('h1').textContent='Auditoria de matrículas'}if(me.ro)document.body.classList.add('ro');await Proc.carregar();
  $('fp').innerHTML='<option value="">Todos</option>'+Proc.C.map(c=>`<option value="${c.rot}">Processo ${c.rot}</option>`).join('');
  const b=await Dados.base('real');ALL=b.rows.map((r,i)=>({...r,id:r.id??('amostra-'+i)}));const G={};ALL.forEach(r=>{if(r.consultor&&r.gestor)G[r.consultor]=r.gestor});
  await Promise.all([Trat.load(),Edic.load()]).catch(x=>m('Não foi possível carregar aprovações: '+x.message,'er'));Trat.onerr=t=>m(t,'er');
