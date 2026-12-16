@@ -17,7 +17,7 @@ th,td{padding:7px 8px;text-align:right;white-space:nowrap}th:first-child,td:firs
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}.deck{display:block;width:100%;height:max(320px,min(calc(100vh - 220px),calc((100vw - 40px)*9/16 + 56px)));border:0;margin-bottom:12px}.er{color:var(--er)}.ok{color:var(--ok)}.am{color:var(--hi)}td input{min-width:80px}
 </style></head><body>
 <main><div id="aviso" role="status"></div><div id="main"></div></main>
-<script src="auth.js"></script><script src="common.js"></script><script src="terceira.js?v=2"></script>
+<script src="auth.js"></script><script src="common.js?v=5"></script><script src="terceira.js?v=2"></script>
 <script>
 const FERIADOS='2026-11-02, 2026-11-20, 2026-12-25, 2027-01-01';
 const vazio=()=>({processo:'51.2027',inicio:'2026-10-27',fim:'2027-03-23',feriados:FERIADOS,porDia:3,metaTotal:0,hcTerceira:0,diaTerceira:3,
@@ -179,7 +179,7 @@ async function confere(arquivo){
   for(let o=0;;o+=1000){const{data,error}=await sb.from('portal_matriculas').select('consultor,gestor,candidato').is('excluido_em',null).ilike('tipo_curso','Gradua%').order('id').range(o,o+999);if(error)throw error;m.push(...data);if(data.length<1000)break}
   const [cf,tp,om]=await Promise.all(['config','topo','omni'].map(um)),casa=aliasTopo(cf?.alias);
   if(!tp?.rows?.length||!m.length)throw new Error('Sem BI ou Acelerador para conferir. Atualize a Base de dados.');
-  return conferirTerceira(lerTerceira(abas),m,tp.rows.map(r=>({...r,nome:casa(r.nome)})),om?.linhas||[],cfg(bandeira+'|EAD'));
+  return conferirTerceira(lerTerceira(abas),m,(await topoCorrigido(tp.rows)).map(r=>({...r,nome:casa(r.nome)})),om?.linhas||[],cfg(bandeira+'|EAD'));
 }
 
 function terceira(){

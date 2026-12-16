@@ -99,7 +99,7 @@ header.menu{display:flex;gap:4px;align-items:center;padding:0 12px;min-height:56
 header.menu b{margin-right:18px}header.menu .sp{flex:1}header.menu .mut{color:#b9c3e0;font-size:.85rem;margin-right:6px}
 header.menu a{color:#c9d2ec;text-decoration:none;padding:17px 12px;font-size:.9rem;border-bottom:2px solid transparent}header.menu a:hover{color:#fff}header.menu a.on{color:#fff;border-bottom-color:#f2b84b}
 header.menu .tag{font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;padding:3px 8px;border-radius:3px;background:rgba(255,255,255,.12);color:#f2d28a}</style></head>
-<body><script src="auth.js"></script><script src="common.js"></script><script>(function(){var u=Auth.current();if(!u||(u.perfil!=="gestor"&&u.perfil!=="admin")){location.replace(u?"index.html":"login.html");return}topo(u,"painel.html");try{sessionStorage.setItem("dash_auth","1");sessionStorage.setItem("painel_nome",u.nome)}catch(e){}})()</script>
+<body><script src="auth.js"></script><script src="common.js?v=5"></script><script>(function(){var u=Auth.current();if(!u||(u.perfil!=="gestor"&&u.perfil!=="admin")){location.replace(u?"index.html":"login.html");return}topo(u,"painel.html");try{sessionStorage.setItem("dash_auth","1");sessionStorage.setItem("painel_nome",u.nome)}catch(e){}})()</script>
 <a class="skip" href="#resultados">Ir para os resultados</a>
 <header class="topo"><h1>Painel de Vendas — Acelerador + Topo</h1><p>Acesso restrito a gestores e administradores. Acelerador, Topo e Inscritos vêm do banco (publicados na Base de dados); Atendimentos ficam só no seu computador.</p></header>
 <section class="card" id="gate" style="max-width:380px;margin:60px auto"><h2>🔒 Acesso restrito a gestores</h2>
@@ -1277,7 +1277,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     if (m.config && m.config.atualizado_em !== S.cfgVer) { S.cfgVer = m.config.atualizado_em; aplicarCfg(m.config.valor); S.cfgTxt = `Parâmetros: salvos por ${m.config.atualizado_por || '?'} em ${quando(m.config.atualizado_em)}`; }
     const t = m.topo; // não sobrescreve um Topo que o gestor subiu localmente e ainda não publicou
     if (t && t.atualizado_em !== S.topoVer && (!S.topo || S.topo === S.topoShared)) {
-      S.topoVer = t.atualizado_em; S.topoShared = S.topo = t.valor.rows; S.temDq = !!t.valor.temDq;
+      S.topoVer = t.atualizado_em; S.topoShared = S.topo = await topoCorrigido(t.valor.rows); S.temDq = !!t.valor.temDq;
       status('stTopo', `✓ ${S.topo.length.toLocaleString('pt-BR')} linhas · compartilhado (enviado por ${t.atualizado_por || '?'} em ${quando(t.atualizado_em)})`, true);
     }
     S.topoExt = m.topo_ext && m.topo_ext.valor;
@@ -1287,7 +1287,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       status('stInsc', `✓ ${S.insc.length.toLocaleString('pt-BR')} inscritos · compartilhado (enviado por ${ins.atualizado_por || '?'} em ${quando(ins.atualizado_em)})`, true);
     }
     const lt = await IDB.get('topo').catch(() => null); // importado neste computador e ainda não publicado: vale o mais novo
-    if (lt && (!t || lt.em > t.atualizado_em) && S.topo !== lt.rows) { S.topo = lt.rows; S.temDq = !!lt.temDq; status('stTopo', `✓ ${lt.rows.length.toLocaleString('pt-BR')} linhas · importado neste computador (não publicado)`, true); }
+    if (lt && (!t || lt.em > t.atualizado_em) && S.topoLt !== lt.em) { S.topoLt = lt.em; S.topo = await topoCorrigido(lt.rows); S.temDq = !!lt.temDq; status('stTopo', `✓ ${lt.rows.length.toLocaleString('pt-BR')} linhas · importado neste computador (não publicado)`, true); }
     const li = await IDB.get('insc').catch(() => null);
     if (li && (!ins || li.em > ins.atualizado_em) && S.insc !== li.rows) { S.insc = li.rows; status('stInsc', `✓ ${li.rows.length.toLocaleString('pt-BR')} inscritos · importado neste computador (não publicado)`, true); }
     const la = await IDB.get('atend').catch(() => null); // Atendimentos (telefone/CPF) nunca saem deste computador

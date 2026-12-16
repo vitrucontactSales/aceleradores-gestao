@@ -40,7 +40,7 @@ details{margin-top:10px;font-size:.84rem}summary{cursor:pointer;color:var(--ac);
 <section class="card"><div class="ct"><h2>Evolução semanal</h2><span id="c2s"></span></div><div id="c2"></div></section>
 <section class="card"><div class="ct"><h2>Detalhamento por consultor</h2><span id="dtS"></span></div><div class="tbl-wrap"><table id="dt"></table></div></section>
 </main><div id="tip" role="tooltip"></div>
-<script src="auth.js"></script><script src="common.js"></script><script src="data.js"></script><script src="config.js"></script><script src="processos.js"></script><script>
+<script src="auth.js"></script><script src="common.js?v=5"></script><script src="data.js"></script><script src="config.js"></script><script src="processos.js"></script><script>
 const $=id=>document.getElementById(id),nf=n=>n.toLocaleString('pt-BR'),nd=(n,d=1)=>n.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
 const pad=n=>String(n).padStart(2,'0'),iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const fromIso=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)},addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x},diff=(a,b)=>Math.round((fromIso(b)-fromIso(a))/864e5);

@@ -87,7 +87,9 @@ if(globalThis.Auth?.ready)Auth.ready=Auth.ready.then(timesProntos);
 /* Quem não conta é decidido no banco (portal_retidas): sem aviso conta direto; só linha vazia no Topo pede o gestor; outro aviso pede gestor e analista; reprovada não conta. .pago = pagos no Topo (vale o Topo). */
 var contaAprov=(tp,retidas)=>{const pago=new Set(tp.filter(t=>t.mat).map(t=>String(t.id).trim())),f=r=>!retidas.has(r.id);f.pago=pago;return f};
 var retidasVendas=async()=>{const S=new Set();for(let o=0;;o+=1000){const{data,error}=await Auth.client.rpc('portal_retidas').order('matricula_id').range(o,o+999);if(error)throw error;data.forEach(x=>S.add(x.matricula_id));if(data.length<1000)return S}};
-var topoVendas=async()=>{const{data,error}=await Auth.client.from('portal_painel_dados').select('valor').eq('chave','topo').single();if(error)throw error;return data.valor.rows};
+/* dono da venda corrigido pelo analista (portal_topo_correcoes) vale por cima do Topo; o Topo original não muda */
+var topoCorrigido=async rows=>{const M=new Map();for(let o=0;;o+=1000){const{data,error}=await Auth.client.from('portal_topo_correcoes').select('candidato,de,para,observacao,por_nome,em').order('id').range(o,o+999);if(error)throw error;data.forEach(c=>M.set(c.candidato,c));if(data.length<1000)break}return rows.map(r=>{const c=M.get(String(r.id).trim());return c&&c.para?{...r,nome:c.para,nomeTopo:r.nome,corr:c}:r})};
+var topoVendas=async()=>{const{data,error}=await Auth.client.from('portal_painel_dados').select('valor').eq('chave','topo').single();if(error)throw error;return topoCorrigido(data.valor.rows)};
 /* base única de vendas (Relatório e Início): [{d,g,c,ac,tp}] */
 var vendasPortal=(m,tp,alias,retidas=new Set())=>{const nz=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/\s+/g,' ').trim(),G=g=>String(gestorNome(g||'')||'').trim(),casa=aliasTopo(alias),cont={};
   gestorAprender(m.map(x=>x.gestor));for(const x of m){const c=nz(x.consultor),g=G(x.gestor);(cont[c]??={})[g]=(cont[c][g]||0)+1}
