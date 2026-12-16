@@ -38,7 +38,11 @@ async function programa(){
     const st=document.createElement('style');
     st.textContent='@scope (#quadro){'+css.replace(/:root|(?<![\w.#-])(?:html|body)(?=\s*[,{\[:])/g,':scope')+'}'
       +'main:has(>#quadro:not([hidden])){max-width:none;padding:0}#quadro nav.navbar{display:none}'
-      +'#quadro h2,#quadro th{text-transform:none;letter-spacing:normal}#quadro h2{color:inherit}#quadro th{background-color:var(--bs-table-bg,transparent)}';
+      +'#quadro h2,#quadro th{text-transform:none;letter-spacing:normal}#quadro h2{color:inherit}#quadro th{background-color:var(--bs-table-bg,transparent)}'
+      // bandeiras sempre lado a lado (>=768px); abaixo de 1700px reduz para caber, e a tabela rola dentro do card
+      +'@media (min-width:768px){#quadro .row:has(>.col-xl-6>.band){flex-wrap:nowrap}#quadro .col-xl-6:has(>.band){flex:1 1 0;width:0;min-width:0}'
+      +'#quadro :has(>.mb-4>.band){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:12px;align-items:start}#quadro :has(>.mb-4>.band)>:not(:has(>.band)){grid-column:1/-1}}'
+      +'@media (768px<=width<1700px){#quadro :is(.col-xl-6,.mb-4):has(>.band){zoom:.7}}';
     document.head.append(st);
     const box=document.createElement('div');box.id='quadro';box.hidden=true;
     for(const e of d.body.children){
