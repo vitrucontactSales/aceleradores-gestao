@@ -127,7 +127,7 @@ async function carregar(){$('msg').innerHTML='<div class="msg in">Carregando dad
  $('msg').innerHTML=r.aviso?`<div class="msg er">${esc(r.aviso)}</div>`:'';
  $('sub').textContent=`Fonte: ${r.fonte==='real'?'banco protegido':'amostra local'} · ${nf(BASE.length)} registros na base · atualizado às ${new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}`;desenhar()}
 Auth.ready.then(async()=>{const u=Auth.require(['gestor','admin']);topo(u,'dashboard.html');await Proc.carregar();
- $('fp').innerHTML='<option value="">Todos / por período</option>'+Proc.C.map(c=>`<option value="${c.rot}">Processo ${c.rot}</option>`).join('');carregar();setInterval(()=>{if(!document.hidden)carregar()},5*60*1000)});
+ $('fp').innerHTML='<option value="">Todos / por período</option>'+Proc.C.map(c=>`<option value="${c.rot}">Processo ${c.rot}</option>`).join('');carregar();});
 </script></body></html>
  
  
