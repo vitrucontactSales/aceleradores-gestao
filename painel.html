@@ -1327,7 +1327,6 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   async function abrir() {
     $('gate').hidden = true; document.querySelector('main').hidden = false;
     await atualizarTudo();
-    setInterval(atualizarTudo, 5 * 60 * 1000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - S.ultimo > 60000) atualizarTudo(); });
   }
   async function gateInit() {
