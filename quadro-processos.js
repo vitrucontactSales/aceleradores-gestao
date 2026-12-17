@@ -23,28 +23,31 @@ function qpMarcos(ini,fim,feriados,metas,band,cfg,eq){
   if(!sx.length)return '';
   const br=d=>d.split('-').reverse().join('/'),n0=x=>x.toLocaleString('pt-BR'),ritmo=(t,d)=>d?n0(Math.ceil(t/d)):'-';
   const [cor,letra]=band==='Uniasselvi'?['#ffea00','#000']:['#124e78','#fff'],lista=qpCfg(cfg);
+  // Terceiro fica fora da bonificação: só entra com a marca "+t" (caixa "Incluir Terceiro")
+  const terc=String(cfg||'').includes('+t'),etapas=['EAD','Terceiro','Presencial'],usa=i=>terc||i!==1,hoje=new Date().toLocaleDateString('sv-SE');
   const porCons=[],cards=lista.map(([p,data])=>{
     const manual=data>=ini&&data<=fim,n=l=>manual?l.filter(d=>d<=data).length:Math.ceil(l.length*p/100);
-    const a=n(sx),b=n(sb),ate=manual?data:sx[a-1],ateSab=manual?data:sb[b-1],v=metas.map(m=>Math.round(m*p/100)),tot=v[0]+v[1]+v[2];
-    if(eq)porCons.push(qpCardConsultor(p,ate,v,eq,a,b,cor,letra,ini,fim,manual));
+    const a=n(sx),b=n(sb),ate=manual?data:sx[a-1],ateSab=manual?data:sb[b-1],v=metas.map((m,i)=>usa(i)?Math.round(m*p/100):0),tot=v[0]+v[1]+v[2];
+    const selo=ate<hoje?' <span class="badge bg-danger align-middle" style="font-size:.75rem">Vencido</span>':'';
+    if(eq)porCons.push(qpCardConsultor(p,ate,v,eq.map((x,i)=>usa(i)?x:[0,0]),a,b,cor,letra,ini,fim,manual,etapas.map((t,i)=>[t,i]).filter(([,i])=>usa(i)),selo));
     return `<div class="rounded-3 shadow-sm overflow-hidden bg-white" style="border:2px solid ${cor}">
-      <div class="d-flex justify-content-between align-items-center gap-2 px-3 py-2" style="background:${cor};color:${letra}"><span class="fs-2 fw-bold">${p}%</span><label class="small text-end" style="color:inherit">vender até<input type="date" class="form-control form-control-sm fw-bold qp-mdata" data-p="${p}" value="${ate}" min="${ini}" max="${fim}"></label></div>
+      <div class="d-flex justify-content-between align-items-center gap-2 px-3 py-2" style="background:${cor};color:${letra}"><span class="fs-2 fw-bold">${p}%${selo}</span><label class="small text-end" style="color:inherit">vender até<input type="date" class="form-control form-control-sm fw-bold qp-mdata" data-p="${p}" value="${ate}" min="${ini}" max="${fim}"></label></div>
       <div class="p-3"><div class="fs-2 fw-bold lh-1">${n0(tot)}</div><div class="small text-muted mb-2">vendas acumuladas${manual?` · data ajustada <button type="button" class="btn btn-link btn-sm p-0 align-baseline qp-auto" data-p="${p}">voltar à automática</button>`:''}</div>
-      ${['EAD','Terceiro','Presencial'].map((t,i)=>`<div class="d-flex justify-content-between border-top py-1"><span>${t}</span><b>${n0(v[i])}</b></div>`).join('')}
+      ${etapas.map((t,i)=>usa(i)?`<div class="d-flex justify-content-between border-top py-1"><span>${t}</span><b>${n0(v[i])}</b></div>`:'').join('')}
       <div class="small bg-light rounded p-2 mt-2">${n0(tot)} vendas ÷ ${a} dias (seg–sex) = <b>${ritmo(tot,a)} por dia</b><span class="d-block text-muted">com sábado: ${b} dias, ${ritmo(tot,b)} por dia, até ${br(ateSab)}</span></div></div></div>`;
   });
   const atalho=t=>`<button type="button" class="btn btn-sm btn-outline-secondary qp-atalho" data-v="${t}">${t.replace(/;/g,' · ')}%</button>`;
-  return `<div class="d-flex flex-wrap gap-2 align-items-center mt-3 mb-2"><h6 class="fw-bold mb-0 me-2">Marcos do processo (vendas acumuladas)</h6>${atalho('30;60;100')}${atalho('25;50;75;100')}<label class="small d-flex align-items-center gap-1">Percentuais<input class="form-control form-control-sm qp-pct" value="${lista.map(x=>x[0]).join(', ')}" style="width:11rem"></label></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px">${cards.join('')}</div>`+(eq?`<h6 class="fw-bold mt-3">Marcos por consultor (vendas acumuladas de cada um)</h6><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px">${porCons.join('')}</div>`:'');
+  return `<div class="d-flex flex-wrap gap-2 align-items-center mt-3 mb-2"><h6 class="fw-bold mb-0 me-2">Marcos do processo (vendas acumuladas)</h6>${atalho('30;60;100')}${atalho('25;50;75;100')}<label class="small d-flex align-items-center gap-1">Percentuais<input class="form-control form-control-sm qp-pct" value="${lista.map(x=>x[0]).join(', ')}" style="width:11rem"></label><label class="small d-flex align-items-center gap-1"><input type="checkbox" class="form-check-input mt-0 qp-terc"${terc?' checked':''}>Incluir Terceiro</label></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px">${cards.join('')}</div>`+(eq?`<h6 class="fw-bold mt-3">Marcos por consultor (vendas acumuladas de cada um)</h6><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px">${porCons.join('')}</div>`:'');
 }
 // quanto cada consultor precisa vender até o marco; eq = [[planejado, real]] de EAD, Terceiro e Presencial
-function qpCardConsultor(p,ate,v,eq,a,b,cor,letra,ini,fim,manual){
+function qpCardConsultor(p,ate,v,eq,a,b,cor,letra,ini,fim,manual,etapas,selo){
   const soma=l=>l.reduce((t,x)=>t+x,0),tot=soma(v),pl=soma(eq.map(x=>x[0])),re=soma(eq.map(x=>x[1]));
   const cada=(x,n)=>n?Math.ceil(x/n).toLocaleString('pt-BR'):'-',dia=(n,d)=>n&&d?(tot/n/d).toLocaleString('pt-BR',{maximumFractionDigits:1}):'-';
   const linha=(t,x,y,c='')=>`<div class="d-flex border-top py-1 ${c}"><span class="flex-fill">${t}</span><span class="text-end" style="width:5.5rem">${x}</span><b class="text-end" style="width:4rem">${y}</b></div>`;
   return `<div class="rounded-3 shadow-sm overflow-hidden bg-white" style="border:2px solid ${cor}">
-    <div class="d-flex justify-content-between align-items-center px-3 py-2" style="background:${cor};color:${letra}"><span class="fs-2 fw-bold">${p}%</span><label class="small text-end" style="color:inherit">até<input type="date" class="form-control form-control-sm fw-bold qp-mdata" data-p="${p}" value="${ate}" min="${ini}" max="${fim}"></label></div>
-    <div class="p-3"><div class="fs-2 fw-bold lh-1">${cada(tot,re)}</div><div class="small text-muted mb-2">vendas por consultor, com os ${re} atuais${manual?` · data ajustada <button type="button" class="btn btn-link btn-sm p-0 align-baseline qp-auto" data-p="${p}">voltar à automática</button>`:''}</div>
-    ${linha('Etapa','Planejado','Real','small text-muted')}${['EAD','Terceiro','Presencial'].map((t,i)=>linha(t,cada(v[i],eq[i][0]),cada(v[i],eq[i][1]))).join('')}${linha('Média geral',cada(tot,pl),cada(tot,re),'fw-bold')}
+    <div class="d-flex justify-content-between align-items-center px-3 py-2" style="background:${cor};color:${letra}"><span class="fs-2 fw-bold">${p}%${selo}</span><label class="small text-end" style="color:inherit">até<input type="date" class="form-control form-control-sm fw-bold qp-mdata" data-p="${p}" value="${ate}" min="${ini}" max="${fim}"></label></div>
+    <div class="p-3"><div class="fw-bold lh-1" style="font-size:3.2rem">${dia(re,a)}</div><div class="fw-bold">vendas por dia, por consultor</div><div class="small text-muted mb-2">${cada(tot,re)} vendas de cada um até a data, com os ${re} atuais${manual?` · data ajustada <button type="button" class="btn btn-link btn-sm p-0 align-baseline qp-auto" data-p="${p}">voltar à automática</button>`:''}</div>
+    ${linha('Etapa','Planejado','Real','small text-muted')}${etapas.map(([t,i])=>linha(t,cada(v[i],eq[i][0]),cada(v[i],eq[i][1]))).join('')}${linha('Média geral',cada(tot,pl),cada(tot,re),'fw-bold')}
     <div class="small bg-light rounded p-2 mt-2">Por dia (seg–sex): <b>${dia(re,a)} real</b> · ${dia(pl,a)} planejado<span class="d-block text-muted">com sábado: ${dia(re,b)} real · ${dia(pl,b)} planejado</span></div></div></div>`;
 }
 // domingo de Páscoa (algoritmo de Meeus/Butcher)
@@ -124,6 +127,47 @@ function qpSelecao(cal,col){
   limpar.onclick=()=>{a='';pintar()};
   new MutationObserver(pintar).observe(grade,{childList:true});
 }
+// ticket x salário no processo, por etapa. Meses = dias úteis / 21 (mesma base do "Custo por venda" do quadro)
+// linhas do quadro "Custo da equipe" que correspondem a cada etapa (b = bandeira)
+const QP_RH={Unicesumar:{b:0,0:3,1:4,2:5},Uniasselvi:{b:1,1:3,2:4}};
+// custo mensal por consultor = salário + comissão (bonificação) + premiação; 21 dias úteis por mês
+function qpRetorno(meta,consultores,ticket,salario,dias,bon=0,pre=0){
+  const vendas=consultores?meta/consultores:0,receita=vendas*ticket,mes=salario+bon+pre,sal=mes*dias/21;
+  const vendasDia=dias?vendas/dias:0,por=x=>vendas?x*dias/21/vendas:0;
+  return {vendas,receita,sal,vendasDia,valorDia:vendasDia*ticket,equilibrio:ticket?mes/21/ticket:0,salDia:mes/21,vezes:sal?receita/sal:0,porVenda:por(mes),porSal:por(salario),porBon:por(bon),porPre:por(pre),receitaEquipe:meta*ticket,salEquipe:sal*consultores};
+}
+// ticket na tabela "Resultado" e cards de retorno logo abaixo (o quadro redesenha a tabela a cada mudança)
+function qpTicketResultado(col){
+  const tb=[...col.querySelectorAll('table')].find(t=>/Consultores necessários.*\(ticket\)/s.test(t.rows[0]?.textContent));
+  if(!tb||tb.querySelector('.qp-tkc'))return;
+  const linha={EAD:0,Presencial:1,Terceiro:2},v=(i,k)=>qpNum(col.querySelector(`.sim-in[data-i="${i}"][data-k="${k}"]`)?.value);
+  const rs=(x,c=0)=>x?x.toLocaleString('pt-BR',{style:'currency',currency:'BRL',minimumFractionDigits:c,maximumFractionDigits:c}):'R$ 0,00',n1=x=>x?x.toLocaleString('pt-BR',{maximumFractionDigits:1}):'-';
+  const ehU=/uniasselvi/i.test(col.querySelector(':scope>.band')?.textContent),[cor,letra]=ehU?['#ffea00','#000']:['#124e78','#fff'],rh=QP_RH[ehU?'Uniasselvi':'Unicesumar'];
+  // comissão (bon) e premiação (pre) vêm da aba Custo da equipe, em R$/mês por consultor
+  const custo=(i,k)=>qpNum(document.querySelector(`#p-custo input[data-k="${k}"][data-b="${rh.b}"][data-i="${rh[i]}"]`)?.value);
+  const cards=[],casa={receitaEquipe:0,salEquipe:0};
+  [...tb.rows].forEach((tr,n)=>{
+    const nome=tr.cells[0].textContent.trim(),i=linha[nome],dias=qpNum(tr.cells[1]?.textContent),c=tr.insertCell(1);c.className='qp-tkc text-end';
+    if(!n){c.textContent='Ticket médio';c.classList.add('fw-bold');return}
+    if(i===undefined)return;
+    const tk=v(i,'tk');c.textContent=rs(tk,2);
+    const r=qpRetorno(v(i,'meta'),v(i,'hc'),tk,v(i,'sal'),dias,custo(i,'bon'),custo(i,'pre'));
+    if(r.sal){casa.receitaEquipe+=r.receitaEquipe;casa.salEquipe+=r.salEquipe}
+    cards.push(qpCardRetorno(nome,cor,letra,r.sal?{total:rs(r.porVenda,2),sal:rs(r.porSal,2),bon:rs(r.porBon,2),pre:rs(r.porPre,2),sobra:rs(tk-r.porVenda,2)}:null,rs(tk,2),r.porVenda?tk/r.porVenda:0,[n1(r.vendasDia),rs(r.valorDia,2),rs(r.salDia,2),n1(r.equilibrio)],rs(r.receitaEquipe),r.sal?rs(r.salEquipe):'',n1));
+  });
+  cards.push(qpCardRetorno('Total com custo',cor,letra,null,'',casa.salEquipe?casa.receitaEquipe/casa.salEquipe:0,null,rs(casa.receitaEquipe),rs(casa.salEquipe),n1));
+  tb.insertAdjacentHTML('afterend',`<div class="qp-ret mt-3"><div class="fw-bold text-dark">Uma venda: custo do consultor x ticket médio do curso</div><div class="small text-muted mb-2">Custo = salário + comissão + premiação (R$/mês por consultor, da aba Custo da equipe) ÷ 21 dias úteis</div><div class="d-flex gap-3 overflow-auto pb-2">${cards.join('')}</div></div>`);
+}
+function qpCardRetorno(nome,cor,letra,c,ticket,vezes,dia,rec,sal,n1){
+  const ok=vezes>=1,bloco=(t,x,f)=>`<div class="flex-fill text-center p-2 rounded" style="background:${f}"><div class="small fw-bold">${t}</div><div class="fw-bold lh-1 fs-4">${x}</div></div>`,l=(t,x)=>`<span class="d-flex justify-content-between"><span>${t}</span><b>${x}</b></span>`;
+  return `<div class="rounded-3 shadow-sm overflow-hidden bg-white" style="border:2px solid ${cor};flex:1 0 17rem">
+    <div class="px-3 py-2 fs-5 fw-bold" style="background:${cor};color:${letra}">${nome}</div>
+    <div class="p-3">${c?`<div class="d-flex gap-2 mb-2">${bloco('Custo de 1 venda',c.total,'#fde8e8')}${bloco('Ticket de 1 venda',ticket,'#e3f6e8')}</div>
+    <div class="small mb-2">${l('Salário',c.sal)}${l('Comissão',c.bon)}${l('Premiação',c.pre)}${l('Sobra por venda',c.sobra)}</div>
+    <div class="mb-2"><span class="badge fs-6 ${ok?'bg-success':'bg-danger'}">${vezes?n1(vezes)+'x · ':''}${ok?'Ticket cobre o custo':'Custo maior que o ticket'}</span></div>`:nome==='Total com custo'?(vezes?`<div class="mb-2"><span class="badge fs-6 ${ok?'bg-success':'bg-danger'}">${n1(vezes)}x · ${ok?'Ticket cobre o custo':'Custo maior que o ticket'}</span></div>`:''):`<div class="text-center p-2 rounded mb-2" style="background:#e3f6e8"><div class="small fw-bold">Ticket de 1 venda</div><div class="fw-bold lh-1 fs-4">${ticket}</div></div><div class="small text-muted mb-2">Sem salário: contrato do terceiro não entra por consultor</div>`}
+    ${dia?`<div class="small bg-light rounded p-2 mb-2">Por dia, por consultor: vende <b>${dia[0]}</b> → <b>${dia[1]}</b> de ticket · custo <b>${dia[2]}</b>${c?`<span class="d-block text-muted">Para pagar o custo bastam ${dia[3]} venda/dia</span>`:''}</div>`:''}
+    <div class="small text-muted">Equipe: ticket ${rec}${sal?` · custo ${sal}`:''}</div></div></div>`;
+}
 // divide o total entre EAD e Terceiro na proporção das metas atuais; sem metas, dos consultores
 function qpRateio(total,metas,hc){
   const p=metas[0]+metas[1]?metas:hc,s=p[0]+p[1],a=s?Math.round(total*p[0]/s):total;
@@ -146,7 +190,7 @@ async function QuadroProcessos(box){
   // linhas do quadro: data-i 0=EAD, 1=Presencial, 2=Terceiro
   const ETAPAS=[[0,'EAD'],[2,'Terceiro'],[1,'Presencial']];
   // consultores "Real" da aba Custo da equipe: b = bandeira; para cada etapa, a linha do nível
-  const RH={Unicesumar:{b:0,0:3,1:4,2:5},Uniasselvi:{b:1,1:3,2:4}};
+  const RH=QP_RH;
   for(const col of box.querySelectorAll('#p-sim .col-xl-6')){
     const band=col.querySelector(':scope>.band');if(!band)continue;
     const b=/uniasselvi/i.test(band.textContent)?'Uniasselvi':'Unicesumar';
@@ -206,11 +250,12 @@ async function QuadroProcessos(box){
       mostrar(sub,ead);mostrar(pe,tudo);por_(tEad,ead[0]||'');por_(tPres,g[1][0]||'');
       geral.textContent=`Total do processo: ${n0(tudo[0])}`+(tudo[3]?` · Perda: ${n0(Math.round(tudo[3]))} vendas`:'');
     };
-    const marcos=q.querySelector('.qp-marcos'),salvarCfg=l=>{cfg.value=l.filter(([p])=>p>=1&&p<=100).map(([p,d])=>d?p+'='+d:p).join(';');pintar()};
+    const marcos=q.querySelector('.qp-marcos'),salvarCfg=(l,terc=cfg.value.includes('+t'))=>{cfg.value=l.filter(([p])=>p>=1&&p<=100).map(([p,d])=>d?p+'='+d:p).join(';')+(terc?';+t':'');pintar()};
     marcos.onclick=e=>{const t=e.target;
       if(t.matches('.qp-atalho'))salvarCfg(t.dataset.v.split(';').map(p=>[+p,'']));
       if(t.matches('.qp-auto'))salvarCfg(qpCfg(cfg.value).map(([p,d])=>[p,p===+t.dataset.p?'':d]))};
     marcos.onchange=e=>{const t=e.target,l=qpCfg(cfg.value);
+      if(t.matches('.qp-terc'))salvarCfg(l,t.checked);
       if(t.matches('.qp-pct')){const antes=new Map(l);salvarCfg(t.value.split(/\D+/).filter(Boolean).map(p=>[+p,antes.get(+p)||'']))}
       // ignora data incompleta ou fora do período (o navegador dispara enquanto o ano é digitado)
       if(t.matches('.qp-mdata')&&t.value>=t.min&&t.value<=t.max)salvarCfg(l.map(([p,d])=>[p,p===+t.dataset.p?t.value:d]))};
@@ -237,6 +282,8 @@ async function QuadroProcessos(box){
     bs.onclick=()=>{const n=nome.value.trim();if(!n)return msg.textContent='Informe o nome do processo.';tentar(async()=>{await db.salvar(b,n,ler());await carregar(n)},'Salvo.')};
     bx.onclick=()=>{const n=sel.value;if(n&&confirm('Excluir o processo '+n+' da '+b+'?'))tentar(async()=>{await db.excluir(b,n);await carregar()},'Excluído.')};
     qpCalendario(q,col);
+    new MutationObserver(()=>qpTicketResultado(col)).observe(col,{childList:true,subtree:true});qpTicketResultado(col);
+    box.querySelector('#p-custo')?.addEventListener('input',()=>{col.querySelectorAll('.qp-ret,.qp-tkc').forEach(x=>x.remove());qpTicketResultado(col)});
     await tentar(()=>carregar(),'');
   }
   qpAbas(box);
@@ -253,6 +300,10 @@ function qpAbas(box){
     try{sessionStorage.setItem('qp_aba',n)}catch(e){}
   };
   bts.forEach(b=>b.onclick=()=>abrir(b.dataset.b));
+  // o aviso grande vira um ícone ⓘ na faixa de cada bandeira (popover nativo: fecha com Esc ou clique fora)
+  const nota=box.querySelector('#p-sim>.alert');
+  if(nota){nota.id='qp-nota';nota.popover='auto';nota.style.cssText='position:fixed;max-width:40rem';
+    cols.forEach(c=>c.querySelector(':scope>.band').insertAdjacentHTML('afterbegin','<button type="button" popovertarget="qp-nota" aria-label="Sobre esta visão" title="Sobre esta visão" class="btn btn-light btn-sm rounded-circle fw-bold" style="float:left;margin-right:auto;width:2rem;height:2rem;background:#fff;color:#000;border:2px solid #333">i</button>'))}
   let ult;try{ult=sessionStorage.getItem('qp_aba')}catch(e){}
   abrir(nomes.includes(ult)?ult:nomes[0]);
 }
