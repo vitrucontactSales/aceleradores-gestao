@@ -13,7 +13,7 @@ const novo=o=>window.supabase.createClient(URL,KEY,o),cli=()=>C||(window.supabas
 const msg=e=>{const t=String(e&&e.message||e);return /Invalid login/i.test(t)?'E-mail ou senha incorretos.':/already registered/i.test(t)?'Este e-mail já está cadastrado.':/Password should/i.test(t)?'A senha precisa de pelo menos 8 caracteres.':/rate limit/i.test(t)?'Muitas tentativas. Aguarde alguns minutos.':t};
 const limpo=(u,raw)=>u&&({id:u.id,email:u.email,nome:u.nome,perfil:raw?u.perfil:(EFET[u.perfil]||u.perfil),cargo:u.perfil,ro:u.perfil==='analista',status:u.status,perfil_solicitado:u.perfil_solicitado,criado_em:u.criado_em});
 async function carregaPerfil(id){const {data,error}=await C.from('portal_perfis').select('id,email,nome,perfil,status,perfil_solicitado,criado_em').eq('id',id).maybeSingle();if(error)throw error;return data}
-if(/type=recovery/.test(location.hash)&&!/login\.html$/.test(location.pathname))location.replace('login.html'+location.hash);const limparCache=()=>{localStorage.removeItem(CK);try{sessionStorage.removeItem('dash_auth')}catch(e){}};
+if(/type=recovery/.test(location.hash)&&!/login\.html$/.test(location.pathname))location.replace('login.html'+location.hash);const limparCache=()=>{localStorage.removeItem(CK);try{indexedDB.deleteDatabase('mat_cache')}catch(e){}try{sessionStorage.removeItem('dash_auth')}catch(e){}};
 const Auth={
   get client(){return cli()},
   ready:(async()=>{
@@ -100,27 +100,10 @@ const restaura=setInterval(()=>{
 },400);
 const foto=()=>{const s=ler();ids.forEach(i=>{const e=$(i);if(e&&!pend.has(i))s[i]=marca(e)?e.checked:e.value});gravar(s)};
 
-/* ---- atualização automática ---- */
-let toque=Date.now(),usou=0,sujo=false,velho=false,lido=Date.now();
-['input','change','click','keydown'].forEach(t=>addEventListener(t,ev=>{if(!ev.isTrusted)return;toque=usou=Date.now();
-  const e=ev.target;if((t==='input'||t==='change')&&e.matches&&e.matches('input,select,textarea')){pend.delete(e.id);if(!ids.includes(e.id))sujo=true}
+/* ---- salva filtros e abas (sem atualização automática: os dados recarregam ao atualizar a página) ---- */
+['input','change','click','keydown'].forEach(t=>addEventListener(t,ev=>{if(!ev.isTrusted)return;
+  const e=ev.target;if((t==='input'||t==='change')&&e.matches&&e.matches('input,select,textarea')){pend.delete(e.id)}
   if(t==='click'){const b=e.closest&&e.closest('button,a,[role=tab]');if(b)abas.forEach(a=>{const v=b.getAttribute(a);if(v!=null&&(a!=='id'||/^a[vo]$/.test(v))){const s=ler();s['@'+a]=v;abaPend.delete(a);gravar(s)}})}
   setTimeout(foto,0)},true));
 addEventListener('pagehide',()=>{foto();const s=ler();s['@y']=scrollY;gravar(s)});
-
-const canal=window.BroadcastChannel?new BroadcastChannel('contact-sales'):null;
-if(canal)canal.onmessage=()=>{velho=true};
-const RPC=/\/rpc\/(portal_decidir|portal_set_user|portal_del_user|portal_membro_set|portal_historico_registra|portal_historico_remove|uniasselvi_dono)\b/,original=window.fetch.bind(window);
-window.fetch=async(u,o)=>{const r=await original(u,o),url=String(u&&u.url||u),m=String(o&&o.method||u&&u.method||'GET').toUpperCase();
-  // só avisa gravação feita por ação do usuário (evita páginas se recarregando em círculo)
-  if(r.ok&&m!=='GET'&&m!=='HEAD'&&Date.now()-usou<60000&&(RPC.test(url)||/\/(rest|storage)\/v1\/(?!rpc\/)/.test(url))){sujo=false;if(canal)canal.postMessage(1)}
-  return r};
-const MANUAL=['login.html','base.html','cpf.html','uniasselvi.html','uniasselvi-bi.html','omnichat.html','coletor.html','apresentacao.html'];
-function atualiza(){
-  const a=document.activeElement;
-  if(document.hidden||sujo||pend.size&&n<15||MANUAL.includes(PG)||document.querySelector('dialog[open]')||a&&a.matches('input:not([type=checkbox]):not([type=radio]),textarea,select')||Date.now()-toque<5000||!velho&&(Date.now()-lido<120000||Date.now()-toque<30000))return;
-  velho=false;lido=Date.now();foto();
-  if(PG==='painel.html'&&$('btnSb'))$('btnSb').click();else if(PG==='dashboard.html'&&typeof carregar==='function')carregar();else{const s=ler();s['@y']=scrollY;gravar(s);location.reload()}
-}
-setInterval(atualiza,3000);
 })();
