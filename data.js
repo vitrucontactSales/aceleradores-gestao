@@ -29,11 +29,11 @@ const Edic={H:{},
     dbe((await sb.from('portal_matriculas_hist').insert({matricula_id:id,por_nome:por,motivo:motivo||null,antes,depois:novos})).error);
     (this.H[id]=this.H[id]||[]).push({em:new Date().toISOString(),por,motivo,antes,depois:novos})}};
 /* Comprovante de pagamento anexado à mão: arquivo no bucket privado "comprovantes" + linha em aceleradores_comprovantes (a mesma tabela do Omnichat).
-   Imagem é reduzida (JPEG até 1200px); PDF até 350 KB. */
+   Imagem é reduzida (JPEG até 1200px); PDF até 5 MB. */
 const Comp={
   get(){return null},
   async ler(f){
-    if(f.type==='application/pdf'){if(f.size>350e3)throw Error('PDF acima de 350 KB: envie como foto ou print.');return f}
+    if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){if(f.size>5e6)throw Error('PDF acima de 5 MB: envie como foto ou print.');return f.type==='application/pdf'?f:new Blob([f],{type:'application/pdf'})}
     if(!f.type.startsWith('image/'))throw Error('Envie uma imagem ou um PDF.');
     const b=await createImageBitmap(f),k=Math.min(1,1200/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);c.getContext('2d').drawImage(b,0,0,c.width,c.height);
     return await new Promise(ok=>c.toBlob(ok,'image/jpeg',.7))},
