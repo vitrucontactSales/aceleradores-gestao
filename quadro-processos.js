@@ -11,16 +11,29 @@ function qpUteis(ini,fim,feriados,sab){
   return l;
 }
 function qpDias(...a){return qpUteis(...a).length}
-// marcos 30/60/100%: venda acumulada e data limite em ritmo igual por dia trabalhado; metas = [EAD, Terceiro, Presencial]
-function qpMarcos(ini,fim,feriados,metas){
+// marcos configuráveis, gravados como "30;60=2027-01-20;100" (percentual e, opcional, data ajustada). Só números e datas ISO passam
+function qpCfg(cfg){
+  const m=new Map();
+  for(const s of String(cfg||'').split(';')){const r=s.match(/^(\d{1,3})(?:=(\d{4}-\d\d-\d\d))?$/);if(r&&+r[1]>=1&&+r[1]<=100)m.set(+r[1],r[2]||'')}
+  return m.size?[...m].sort((x,y)=>x[0]-y[0]).slice(0,8):[[30,''],[60,''],[100,'']];
+}
+// venda acumulada por marco; data automática = ritmo igual por dia trabalhado; metas = [EAD, Terceiro, Presencial]
+function qpMarcos(ini,fim,feriados,metas,band,cfg){
   const sx=qpUteis(ini,fim,feriados),sb=qpUteis(ini,fim,feriados,true);
   if(!sx.length)return '';
-  const br=d=>d.split('-').reverse().join('/'),n0=x=>x.toLocaleString('pt-BR'),sub=t=>`<small class="d-block text-muted">c/ sáb: ${t}</small>`;
-  const linhas=[30,60,100].map(p=>{
-    const a=Math.ceil(sx.length*p/100),b=Math.ceil(sb.length*p/100),v=metas.map(m=>Math.round(m*p/100));
-    return `<tr><th>${p}%<td class="fw-bold">${br(sx[a-1])}${sb[b-1]!==sx[a-1]?sub(br(sb[b-1])):''}<td>${a}${sub(b)}${v.map(x=>`<td>${n0(x)}`).join('')}<td class="fw-bold">${n0(v.reduce((t,x)=>t+x,0))}`;
+  const br=d=>d.split('-').reverse().join('/'),n0=x=>x.toLocaleString('pt-BR'),ritmo=(t,d)=>d?n0(Math.ceil(t/d)):'-';
+  const [cor,letra]=band==='Uniasselvi'?['#ffea00','#000']:['#124e78','#fff'],lista=qpCfg(cfg);
+  const cards=lista.map(([p,data])=>{
+    const manual=data>=ini&&data<=fim,n=l=>manual?l.filter(d=>d<=data).length:Math.ceil(l.length*p/100);
+    const a=n(sx),b=n(sb),ate=manual?data:sx[a-1],ateSab=manual?data:sb[b-1],v=metas.map(m=>Math.round(m*p/100)),tot=v[0]+v[1]+v[2];
+    return `<div class="rounded-3 shadow-sm overflow-hidden bg-white" style="border:2px solid ${cor}">
+      <div class="d-flex justify-content-between align-items-center gap-2 px-3 py-2" style="background:${cor};color:${letra}"><span class="fs-2 fw-bold">${p}%</span><label class="small text-end">vender até<input type="date" class="form-control form-control-sm fw-bold qp-mdata" data-p="${p}" value="${ate}" min="${ini}" max="${fim}"></label></div>
+      <div class="p-3"><div class="fs-2 fw-bold lh-1">${n0(tot)}</div><div class="small text-muted mb-2">vendas acumuladas${manual?` · data ajustada <button type="button" class="btn btn-link btn-sm p-0 align-baseline qp-auto" data-p="${p}">voltar à automática</button>`:''}</div>
+      ${['EAD','Terceiro','Presencial'].map((t,i)=>`<div class="d-flex justify-content-between border-top py-1"><span>${t}</span><b>${n0(v[i])}</b></div>`).join('')}
+      <div class="small bg-light rounded p-2 mt-2">${n0(tot)} vendas ÷ ${a} dias (seg–sex) = <b>${ritmo(tot,a)} por dia</b><span class="d-block text-muted">com sábado: ${b} dias, ${ritmo(tot,b)} por dia, até ${br(ateSab)}</span></div></div></div>`;
   });
-  return `<h6 class="fw-bold mt-3">Marcos do processo (vendas acumuladas)</h6><table class="table table-sm align-middle mb-0"><thead><tr><th>Meta<th>Vender até<th>Dias trabalhados<th>EAD<th>Terceiro<th>Presencial<th>Total</thead><tbody>${linhas.join('')}</tbody></table>`;
+  const atalho=t=>`<button type="button" class="btn btn-sm btn-outline-secondary qp-atalho" data-v="${t}">${t.replace(/;/g,' · ')}%</button>`;
+  return `<div class="d-flex flex-wrap gap-2 align-items-center mt-3 mb-2"><h6 class="fw-bold mb-0 me-2">Marcos do processo (vendas acumuladas)</h6>${atalho('30;60;100')}${atalho('25;50;75;100')}<label class="small d-flex align-items-center gap-1">Percentuais<input class="form-control form-control-sm qp-pct" value="${lista.map(x=>x[0]).join(', ')}" style="width:11rem"></label></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px">${cards.join('')}</div>`;
 }
 // domingo de Páscoa (algoritmo de Meeus/Butcher)
 function qpPascoa(y){const a=y%19,b=Math.floor(y/100),c=y%100,h=(19*a+b-(b>>2)-Math.floor((b-Math.floor((b+8)/25)+1)/3)+15)%30,l=(32+2*(b%4)+2*(c>>2)-h-c%4)%7,m=Math.floor((a+11*h+22*l)/451),n=h+l-7*m+114;return Date.UTC(y,Math.floor(n/31)-1,n%31+1)}
@@ -125,7 +138,9 @@ async function QuadroProcessos(box){
   for(const col of box.querySelectorAll('#p-sim .col-xl-6')){
     const band=col.querySelector(':scope>.band');if(!band)continue;
     const b=/uniasselvi/i.test(band.textContent)?'Uniasselvi':'Unicesumar';
-    const campos=()=>[...col.querySelectorAll('.sim-in')];
+    // .qp-cfg guarda os marcos do processo junto com os campos do quadro, sem interferir nas contas dele
+    col.insertAdjacentHTML('beforeend','<input type="hidden" class="qp-cfg" data-k="marcos">');
+    const cfg=col.querySelector('.qp-cfg'),campos=()=>[...col.querySelectorAll('.sim-in,.qp-cfg')];
     const ler=()=>Object.fromEntries(campos().map(e=>[JSON.stringify({...e.dataset}),e.value]));
     const aplicar=d=>Object.entries(d).forEach(([k,v])=>{const e=campos().find(x=>JSON.stringify({...x.dataset})===k);if(e&&e.value!==v){e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))}});
     band.insertAdjacentHTML('afterend',`<div class="card mb-3 qp"><div class="card-body">
@@ -175,10 +190,18 @@ async function QuadroProcessos(box){
       });
       // totais somam as perdas de cada etapa: sobra numa não cobre falta em outra
       const soma=(...l)=>l[0].map((_,k)=>l.reduce((t,x)=>t+x[k],0)),ead=soma(g[0],g[2]),tudo=soma(ead,g[1]);
-      q.querySelector('.qp-marcos').innerHTML=qpMarcos(datas[0].value,datas[1].value,fer,[g[0][0],g[2][0],g[1][0]]);
+      q.querySelector('.qp-marcos').innerHTML=qpMarcos(datas[0].value,datas[1].value,fer,[g[0][0],g[2][0],g[1][0]],b,cfg.value);
       mostrar(sub,ead);mostrar(pe,tudo);por_(tEad,ead[0]||'');por_(tPres,g[1][0]||'');
       geral.textContent=`Total do processo: ${n0(tudo[0])}`+(tudo[3]?` · Perda: ${n0(Math.round(tudo[3]))} vendas`:'');
     };
+    const marcos=q.querySelector('.qp-marcos'),salvarCfg=l=>{cfg.value=l.filter(([p])=>p>=1&&p<=100).map(([p,d])=>d?p+'='+d:p).join(';');pintar()};
+    marcos.onclick=e=>{const t=e.target;
+      if(t.matches('.qp-atalho'))salvarCfg(t.dataset.v.split(';').map(p=>[+p,'']));
+      if(t.matches('.qp-auto'))salvarCfg(qpCfg(cfg.value).map(([p,d])=>[p,p===+t.dataset.p?'':d]))};
+    marcos.onchange=e=>{const t=e.target,l=qpCfg(cfg.value);
+      if(t.matches('.qp-pct')){const antes=new Map(l);salvarCfg(t.value.split(/\D+/).filter(Boolean).map(p=>[+p,antes.get(+p)||'']))}
+      // ignora data incompleta ou fora do período (o navegador dispara enquanto o ano é digitado)
+      if(t.matches('.qp-mdata')&&t.value>=t.min&&t.value<=t.max)salvarCfg(l.map(([p,d])=>[p,p===+t.dataset.p?t.value:d]))};
     const meta=i=>qpNum(campo(i,'meta')?.value),hc=i=>qpNum(campo(i,'hc')?.value);
     tEad.onchange=()=>{const [a,t]=qpRateio(+tEad.value||0,[meta(0),meta(2)],[hc(0),hc(2)]);gravar(0,'meta',a);gravar(2,'meta',t)};
     tPres.onchange=()=>gravar(1,'meta',+tPres.value||0);
@@ -187,7 +210,7 @@ async function QuadroProcessos(box){
     datas.forEach(e=>e.onchange=()=>ETAPAS.forEach(([i])=>gravar(i,e.dataset.c,e.value)));
     linhas.forEach(tr=>tr.querySelectorAll('input').forEach(e=>e.oninput=()=>gravar(tr.dataset.i,e.dataset.c,e.value)));
     col.addEventListener('input',e=>{if(e.target.matches('.sim-in'))pintar()});
-    const abrir=n=>{const p=lista.find(x=>x.nome===n);sel.value=nome.value=p?n:'';if(p)aplicar(p.dados);ligar();pintar()};
+    const abrir=n=>{const p=lista.find(x=>x.nome===n);sel.value=nome.value=p?n:'';cfg.value='';if(p)aplicar(p.dados);ligar();pintar()};
     const carregar=async atual=>{
       const hoje=new Date().toLocaleDateString('sv-SE');
       lista=(await db.listar(b)).map(p=>({...p,...qpResumo(p.dados,hoje)})).sort((x,y)=>x.ini.localeCompare(y.ini));
