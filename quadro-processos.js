@@ -18,22 +18,34 @@ function qpCfg(cfg){
   return m.size?[...m].sort((x,y)=>x[0]-y[0]).slice(0,8):[[30,''],[60,''],[100,'']];
 }
 // venda acumulada por marco; data automática = ritmo igual por dia trabalhado; metas = [EAD, Terceiro, Presencial]
-function qpMarcos(ini,fim,feriados,metas,band,cfg){
+function qpMarcos(ini,fim,feriados,metas,band,cfg,eq){
   const sx=qpUteis(ini,fim,feriados),sb=qpUteis(ini,fim,feriados,true);
   if(!sx.length)return '';
   const br=d=>d.split('-').reverse().join('/'),n0=x=>x.toLocaleString('pt-BR'),ritmo=(t,d)=>d?n0(Math.ceil(t/d)):'-';
   const [cor,letra]=band==='Uniasselvi'?['#ffea00','#000']:['#124e78','#fff'],lista=qpCfg(cfg);
-  const cards=lista.map(([p,data])=>{
+  const porCons=[],cards=lista.map(([p,data])=>{
     const manual=data>=ini&&data<=fim,n=l=>manual?l.filter(d=>d<=data).length:Math.ceil(l.length*p/100);
     const a=n(sx),b=n(sb),ate=manual?data:sx[a-1],ateSab=manual?data:sb[b-1],v=metas.map(m=>Math.round(m*p/100)),tot=v[0]+v[1]+v[2];
+    if(eq)porCons.push(qpCardConsultor(p,ate,v,eq,a,b,cor,letra,ini,fim,manual));
     return `<div class="rounded-3 shadow-sm overflow-hidden bg-white" style="border:2px solid ${cor}">
-      <div class="d-flex justify-content-between align-items-center gap-2 px-3 py-2" style="background:${cor};color:${letra}"><span class="fs-2 fw-bold">${p}%</span><label class="small text-end">vender até<input type="date" class="form-control form-control-sm fw-bold qp-mdata" data-p="${p}" value="${ate}" min="${ini}" max="${fim}"></label></div>
+      <div class="d-flex justify-content-between align-items-center gap-2 px-3 py-2" style="background:${cor};color:${letra}"><span class="fs-2 fw-bold">${p}%</span><label class="small text-end" style="color:inherit">vender até<input type="date" class="form-control form-control-sm fw-bold qp-mdata" data-p="${p}" value="${ate}" min="${ini}" max="${fim}"></label></div>
       <div class="p-3"><div class="fs-2 fw-bold lh-1">${n0(tot)}</div><div class="small text-muted mb-2">vendas acumuladas${manual?` · data ajustada <button type="button" class="btn btn-link btn-sm p-0 align-baseline qp-auto" data-p="${p}">voltar à automática</button>`:''}</div>
       ${['EAD','Terceiro','Presencial'].map((t,i)=>`<div class="d-flex justify-content-between border-top py-1"><span>${t}</span><b>${n0(v[i])}</b></div>`).join('')}
       <div class="small bg-light rounded p-2 mt-2">${n0(tot)} vendas ÷ ${a} dias (seg–sex) = <b>${ritmo(tot,a)} por dia</b><span class="d-block text-muted">com sábado: ${b} dias, ${ritmo(tot,b)} por dia, até ${br(ateSab)}</span></div></div></div>`;
   });
   const atalho=t=>`<button type="button" class="btn btn-sm btn-outline-secondary qp-atalho" data-v="${t}">${t.replace(/;/g,' · ')}%</button>`;
-  return `<div class="d-flex flex-wrap gap-2 align-items-center mt-3 mb-2"><h6 class="fw-bold mb-0 me-2">Marcos do processo (vendas acumuladas)</h6>${atalho('30;60;100')}${atalho('25;50;75;100')}<label class="small d-flex align-items-center gap-1">Percentuais<input class="form-control form-control-sm qp-pct" value="${lista.map(x=>x[0]).join(', ')}" style="width:11rem"></label></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px">${cards.join('')}</div>`;
+  return `<div class="d-flex flex-wrap gap-2 align-items-center mt-3 mb-2"><h6 class="fw-bold mb-0 me-2">Marcos do processo (vendas acumuladas)</h6>${atalho('30;60;100')}${atalho('25;50;75;100')}<label class="small d-flex align-items-center gap-1">Percentuais<input class="form-control form-control-sm qp-pct" value="${lista.map(x=>x[0]).join(', ')}" style="width:11rem"></label></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px">${cards.join('')}</div>`+(eq?`<h6 class="fw-bold mt-3">Marcos por consultor (vendas acumuladas de cada um)</h6><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px">${porCons.join('')}</div>`:'');
+}
+// quanto cada consultor precisa vender até o marco; eq = [[planejado, real]] de EAD, Terceiro e Presencial
+function qpCardConsultor(p,ate,v,eq,a,b,cor,letra,ini,fim,manual){
+  const soma=l=>l.reduce((t,x)=>t+x,0),tot=soma(v),pl=soma(eq.map(x=>x[0])),re=soma(eq.map(x=>x[1]));
+  const cada=(x,n)=>n?Math.ceil(x/n).toLocaleString('pt-BR'):'-',dia=(n,d)=>n&&d?(tot/n/d).toLocaleString('pt-BR',{maximumFractionDigits:1}):'-';
+  const linha=(t,x,y,c='')=>`<div class="d-flex border-top py-1 ${c}"><span class="flex-fill">${t}</span><span class="text-end" style="width:5.5rem">${x}</span><b class="text-end" style="width:4rem">${y}</b></div>`;
+  return `<div class="rounded-3 shadow-sm overflow-hidden bg-white" style="border:2px solid ${cor}">
+    <div class="d-flex justify-content-between align-items-center px-3 py-2" style="background:${cor};color:${letra}"><span class="fs-2 fw-bold">${p}%</span><label class="small text-end" style="color:inherit">até<input type="date" class="form-control form-control-sm fw-bold qp-mdata" data-p="${p}" value="${ate}" min="${ini}" max="${fim}"></label></div>
+    <div class="p-3"><div class="fs-2 fw-bold lh-1">${cada(tot,re)}</div><div class="small text-muted mb-2">vendas por consultor, com os ${re} atuais${manual?` · data ajustada <button type="button" class="btn btn-link btn-sm p-0 align-baseline qp-auto" data-p="${p}">voltar à automática</button>`:''}</div>
+    ${linha('Etapa','Planejado','Real','small text-muted')}${['EAD','Terceiro','Presencial'].map((t,i)=>linha(t,cada(v[i],eq[i][0]),cada(v[i],eq[i][1]))).join('')}${linha('Média geral',cada(tot,pl),cada(tot,re),'fw-bold')}
+    <div class="small bg-light rounded p-2 mt-2">Por dia (seg–sex): <b>${dia(re,a)} real</b> · ${dia(pl,a)} planejado<span class="d-block text-muted">com sábado: ${dia(re,b)} real · ${dia(pl,b)} planejado</span></div></div></div>`;
 }
 // domingo de Páscoa (algoritmo de Meeus/Butcher)
 function qpPascoa(y){const a=y%19,b=Math.floor(y/100),c=y%100,h=(19*a+b-(b>>2)-Math.floor((b-Math.floor((b+8)/25)+1)/3)+15)%30,l=(32+2*(b%4)+2*(c>>2)-h-c%4)%7,m=Math.floor((a+11*h+22*l)/451),n=h+l-7*m+114;return Date.UTC(y,Math.floor(n/31)-1,n%31+1)}
@@ -190,7 +202,7 @@ async function QuadroProcessos(box){
       });
       // totais somam as perdas de cada etapa: sobra numa não cobre falta em outra
       const soma=(...l)=>l[0].map((_,k)=>l.reduce((t,x)=>t+x[k],0)),ead=soma(g[0],g[2]),tudo=soma(ead,g[1]);
-      q.querySelector('.qp-marcos').innerHTML=qpMarcos(datas[0].value,datas[1].value,fer,[g[0][0],g[2][0],g[1][0]],b,cfg.value);
+      q.querySelector('.qp-marcos').innerHTML=qpMarcos(datas[0].value,datas[1].value,fer,[g[0][0],g[2][0],g[1][0]],b,cfg.value,[g[0],g[2],g[1]].map(x=>[x[1],x[2]]));
       mostrar(sub,ead);mostrar(pe,tudo);por_(tEad,ead[0]||'');por_(tPres,g[1][0]||'');
       geral.textContent=`Total do processo: ${n0(tudo[0])}`+(tudo[3]?` · Perda: ${n0(Math.round(tudo[3]))} vendas`:'');
     };
