@@ -10,7 +10,7 @@ main{max-width:1240px;margin:0 auto;padding-top:clamp(20px,6vh,64px)}
 </style></head><body>
 <header><b>Contact Sales</b><span class="sp"></span><span class="mut" id="nome"></span><a href="#" id="sair">Sair</a></header>
 <main><div id="inicio"><h1>Escolha o sistema</h1><div class="marcas" id="marcas"></div></div><div id="funil"></div></main>
-<script src="auth.js"></script><script src="common.js"></script><script>
+<script src="auth.js"></script><script src="common.js"></script><script src="quadro-processos.js"></script><script>
 Auth.ready.then(()=>{
   const u=Auth.require();
   if(u.perfil==='consultor')return location.replace('index.html');
@@ -57,6 +57,7 @@ async function programa(){
     await new Promise((ok,er)=>{bs.onload=ok;bs.onerror=er;document.body.append(bs)});
     for(const x of d.querySelectorAll('script:not([src])')){const n=document.createElement('script');n.textContent='{'+x.textContent+'}';document.body.append(n)}
     menu(box);
+    await QuadroProcessos(box);
   }catch(e){console.warn('quadro',e);funil.innerHTML='<p class="mut">Quadro de pessoas e custo indisponível.</p>'}
 }
 function menu(box){
