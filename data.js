@@ -41,6 +41,22 @@ const Comp={
     dbe((await sb.storage.from('comprovantes').upload(path,blob,{contentType:blob.type})).error);
     /* sem .select(): o consultor pode inserir, mas não ler a tabela (RLS), e o retorno derrubava o insert */
     dbe((await sb.from('aceleradores_comprovantes').insert({registro_id:id,arquivo_nome:'manual · '+por,mime:blob.type,tamanho:blob.size,storage_path:path,atendente_omni:null})).error);return null}};
+/* Cópia local das matrículas de Graduação: baixa só o que mudou (atualizado_em); se a contagem não bater, baixa tudo de novo. */
+const matDB=()=>new Promise((ok,no)=>{const r=indexedDB.open('mat_cache',1);r.onupgradeneeded=()=>r.result.createObjectStore('c');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const matIO=async(modo,fn)=>{try{const d=await matDB();return await new Promise((ok,no)=>{const t=d.transaction('c',modo),q=fn(t.objectStore('c'));t.oncomplete=()=>{d.close();ok(q.result)};t.onerror=()=>no(t.error)})}catch(e){return null}};
+async function matriculasGrad(sb){
+  const uid=(await sb.auth.getSession()).data.session?.user.id||'',c=await matIO('readonly',s=>s.get(uid));
+  const baixa=async desde=>{const l=[];for(let o=0;;o+=1000){let q=sb.from('portal_matriculas').select('id,consultor,candidato,registrado_em,gestor,polo,tipo_curso,data_pagamento,link_conversa,atualizado_em,excluido_em').ilike('tipo_curso','Gradua%');
+    q=desde?q.gt('atualizado_em',desde):q.is('excluido_em',null);const{data,error}=await q.order('id').range(o,o+999);if(error)throw error;l.push(...data);if(data.length<1000)return l}};
+  const junta=(m,l)=>{for(const r of l)r.excluido_em?m.delete(r.id):m.set(r.id,r);return m};
+  let m=new Map((c||[]).map(r=>[r.id,r]));
+  if(m.size){const ult=c.reduce((a,r)=>Math.max(a,Date.parse(r.atualizado_em)),0);junta(m,await baixa(new Date(ult-3e5).toISOString())); // 5 min de folga
+    const{count,error}=await sb.from('portal_matriculas').select('id',{count:'exact',head:true}).is('excluido_em',null).ilike('tipo_curso','Gradua%');if(error)throw error;
+    if(count!==m.size)m=new Map()}
+  if(!m.size)junta(m,await baixa());
+  const l=[...m.values()].sort((a,b)=>a.id<b.id?-1:1);
+  await matIO('readwrite',s=>s.put(l,uid));return l;
+}
 const Dados={
   async sb(){await Auth.ready;if(!Auth.client)throw new Error('Sem conexão com o Supabase.');return Auth.client},
   async lista(n=300){const sb=await this.sb(),{data,error}=await sb.from('portal_matriculas').select('id,consultor,candidato,data_pagamento,polo,tipo_curso,registrado_em').is('excluido_em',null).order('registrado_em',{ascending:false}).limit(n);dbe(error);return data},   async um(id){const sb=await this.sb(),a=await sb.from('portal_matriculas').select('id,consultor,gestor,candidato,data_pagamento,polo,tipo_curso,link_conversa,observacoes').eq('id',id).single();dbe(a.error);const t=await sb.from('portal_tratativas').select('cpf_aluno').eq('matricula_id',id).maybeSingle();dbe(t.error);return{...a.data,cpf:(t.data&&t.data.cpf_aluno)||''}},   async existeOutro(c,id){const sb=await this.sb(),{data,error}=await sb.from('portal_matriculas').select('id').eq('candidato',c).neq('id',id).is('excluido_em',null).limit(1);dbe(error);return data.length>0},   async salvarCpf(id,cpf,hist){const sb=await this.sb();dbe((await sb.from('portal_tratativas').upsert({matricula_id:id,cpf_aluno:cpf},{onConflict:'matricula_id'})).error);if(hist)dbe((await sb.from('portal_matriculas_hist').insert({matricula_id:id,por_nome:hist.por,motivo:hist.motivo+' [CPF alterado]',antes:{},depois:{cpf:'alterado'}})).error)},
@@ -53,9 +69,7 @@ const Dados={
   async base(fonte){ // fonte: 'real' | 'amostra'
     if(fonte==='real'){
       try{
-        const sb=await this.sb(); let tudo=[],from=0;
-        while(true){const {data,error}=await sb.from('portal_matriculas').select('id,consultor,candidato,registrado_em,gestor,polo,tipo_curso,data_pagamento,link_conversa').is('excluido_em',null).ilike('tipo_curso','Gradua%').order('id').range(from,from+999);
-          if(error) throw error; tudo=tudo.concat(data||[]); if(!data||data.length<1000) break; from+=1000}
+        const tudo=await matriculasGrad(await this.sb());
         gestorAprender(tudo.map(r=>r.gestor));return {rows:tudo.map(r=>({...r,gestor:gestorNome(r.gestor)})).filter(r=>!gestorFora(r.gestor)),fonte:'real'};
       }catch(e){return {rows:[],fonte:'real',aviso:'Não foi possível ler o banco ('+(e.message||e)+'). Entre novamente ou fale com um administrador.'}}
     }
