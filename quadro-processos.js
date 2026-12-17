@@ -1,9 +1,113 @@
 /* Vários processos por bandeira na aba "Necessário": cada processo = cópia dos campos digitáveis (datas, meta, ticket, consultores, feriados...).
    Grava em quadro_processos (RLS: admin e gerente). window.QP_STORE permite demonstrar sem banco. */
+// aceita "596.08" (valor de input number) e "1.234,56" (texto em pt-BR)
+function qpNum(x){const t=String(x??'');return +(t.includes(',')?t.replace(/\./g,'').replace(',','.'):t)||0}
+// vendas que ficam sem cobertura quando há menos consultores que o planejado, mantida a média planejada
+function qpPerda(meta,plan,real){return plan>real?meta*(plan-real)/plan:0}
+// dias trabalhados: segunda a sexta (ou a sábado), menos os feriados da bandeira (mesma regra do quadro)
+function qpUteis(ini,fim,feriados,sab){
+  const f=new Set(feriados.split(/[\s,;]+/)),l=[];
+  if(ini&&fim)for(let t=Date.parse(ini);t<=Date.parse(fim);t+=864e5){const d=new Date(t),w=d.getUTCDay(),iso=d.toISOString().slice(0,10);if(w&&w<(sab?7:6)&&!f.has(iso))l.push(iso)}
+  return l;
+}
+function qpDias(...a){return qpUteis(...a).length}
+// marcos 30/60/100%: venda acumulada e data limite em ritmo igual por dia trabalhado; metas = [EAD, Terceiro, Presencial]
+function qpMarcos(ini,fim,feriados,metas){
+  const sx=qpUteis(ini,fim,feriados),sb=qpUteis(ini,fim,feriados,true);
+  if(!sx.length)return '';
+  const br=d=>d.split('-').reverse().join('/'),n0=x=>x.toLocaleString('pt-BR'),sub=t=>`<small class="d-block text-muted">c/ sáb: ${t}</small>`;
+  const linhas=[30,60,100].map(p=>{
+    const a=Math.ceil(sx.length*p/100),b=Math.ceil(sb.length*p/100),v=metas.map(m=>Math.round(m*p/100));
+    return `<tr><th>${p}%<td class="fw-bold">${br(sx[a-1])}${sb[b-1]!==sx[a-1]?sub(br(sb[b-1])):''}<td>${a}${sub(b)}${v.map(x=>`<td>${n0(x)}`).join('')}<td class="fw-bold">${n0(v.reduce((t,x)=>t+x,0))}`;
+  });
+  return `<h6 class="fw-bold mt-3">Marcos do processo (vendas acumuladas)</h6><table class="table table-sm align-middle mb-0"><thead><tr><th>Meta<th>Vender até<th>Dias trabalhados<th>EAD<th>Terceiro<th>Presencial<th>Total</thead><tbody>${linhas.join('')}</tbody></table>`;
+}
+// domingo de Páscoa (algoritmo de Meeus/Butcher)
+function qpPascoa(y){const a=y%19,b=Math.floor(y/100),c=y%100,h=(19*a+b-(b>>2)-Math.floor((b-Math.floor((b+8)/25)+1)/3)+15)%30,l=(32+2*(b%4)+2*(c>>2)-h-c%4)%7,m=Math.floor((a+11*h+22*l)/451),n=h+l-7*m+114;return Date.UTC(y,Math.floor(n/31)-1,n%31+1)}
+// feriados nacionais e de Maringá. Aniversário (Lei 5.719/2002): 2ª segunda de maio, salvo se 10/05 for domingo
+function qpFeriados(y){
+  const iso=t=>new Date(t).toISOString().slice(0,10),p=qpPascoa(y),mai=new Date(Date.UTC(y,4,1)).getUTCDay();
+  const aniv=new Date(Date.UTC(y,4,10)).getUTCDay()?Date.UTC(y,4,1+(8-mai)%7+7):Date.UTC(y,4,10);
+  const f=Object.fromEntries([['01-01','Confraternização'],['04-21','Tiradentes'],['05-01','Trabalho'],['08-15','N. Sra. da Glória (Maringá)'],['09-07','Independência'],['10-12','N. Sra. Aparecida'],['11-02','Finados'],['11-15','República'],['11-20','Consciência Negra'],['12-25','Natal']].map(([d,n])=>[`${y}-${d}`,n]));
+  f[iso(p-2*864e5)]='Sexta-feira Santa';f[iso(p+60*864e5)]='Corpus Christi (Maringá)';f[iso(aniv)]='Aniversário de Maringá';
+  return f;
+}
+// calendário por bandeira: os feriados continuam gravados no campo de texto do quadro (escondido), que alimenta as contas
+function qpCalendario(q,col){
+  const txt=col.querySelector('textarea.sim-in');if(!txt)return;
+  (txt.closest('.card')||txt.parentElement).classList.add('d-none');
+  const periodo=()=>['ini','fim'].map(k=>col.querySelector(`.sim-in[data-i="0"][data-k="${k}"]`)?.value||'');
+  const marcados=()=>new Set(txt.value.split(/[\s,;]+/).filter(Boolean));
+  const gravar=s=>{txt.value=[...s].sort().join('\n');txt.dispatchEvent(new Event('input',{bubbles:true}))};
+  const oficiais=(ini,fim)=>{const o={};for(let y=+ini.slice(0,4);y<=+fim.slice(0,4);y++)Object.assign(o,qpFeriados(y));return o};
+  const cal=document.createElement('details');cal.className='qp-cal mt-3';cal.open=true;
+  cal.innerHTML=`<summary class="fw-bold fs-5">Calendário e dias úteis</summary><style>.qp-meses{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}.qp-mes{border:1px solid #dde3ea;border-radius:12px;padding:10px;background:#fff}.qp-sem{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}.qp-nm::first-letter{text-transform:uppercase}.qp-d{border:0;border-radius:6px;background:#198754;color:#fff;font-weight:700;font-size:.85rem;padding:4px 0}.qp-d.sab{background:#9ec5fe;color:#052c65}.qp-d.dom{background:#e9ecef;color:#495057}.qp-d.of{background:#dc3545;color:#fff}.qp-d.man{background:#ffc107;color:#000}.qp-d.fora{opacity:.3}</style>
+    <div class="d-flex flex-wrap gap-3 align-items-center my-2"><select class="form-select form-select-sm w-auto" aria-label="Período do calendário"><option value="">Período do processo</option><option>2026</option><option>2027</option><option>2028</option></select><b class="qp-res"></b>
+    <span class="small text-muted">Verde: dia útil · Azul: sábado · Cinza: domingo · Vermelho: feriado · Amarelo: folga marcada por você (clique ou arraste nos dias)</span></div><div class="qp-meses"></div>`;
+  q.querySelector('.qp-geral').parentElement.after(cal);
+  const sel=cal.querySelector('select'),grade=cal.querySelector('.qp-meses'),res=cal.querySelector('.qp-res');
+  const pintar=()=>{
+    const [pi,pf]=periodo(),[ini,fim]=sel.value?[sel.value+'-01-01',sel.value+'-12-31']:[pi,pf];
+    if(!ini||!fim||ini>fim){grade.textContent='Informe a data inicial e a final.';res.textContent='';return}
+    const of=oficiais(ini,fim),man=marcados(),todos=[...man,...Object.keys(of)].join(' ');
+    const meses=[];
+    for(let d=new Date(ini.slice(0,7)+'-01');d.toISOString().slice(0,7)<=fim.slice(0,7);d.setUTCMonth(d.getUTCMonth()+1)){
+      const y=d.getUTCFullYear(),m=d.getUTCMonth(),ult=new Date(Date.UTC(y,m+1,0)).getUTCDate(),mm=d.toISOString().slice(0,8);
+      let h='<span></span>'.repeat(d.getUTCDay());
+      for(let k=1;k<=ult;k++){const iso=mm+String(k).padStart(2,'0'),w=new Date(iso).getUTCDay();
+        h+=`<button type="button" class="qp-d${w===6?' sab':w?'':' dom'}${of[iso]?' of':man.has(iso)?' man':''}${iso<ini||iso>fim?' fora':''}" data-d="${iso}" title="${of[iso]||''}" aria-pressed="${!!(of[iso]||man.has(iso))}">${k}</button>`}
+      const a=mm+'01'>ini?mm+'01':ini,z=mm+ult<fim?mm+ult:fim;
+      meses.push(`<div class="qp-mes"><div class="fw-bold qp-nm">${d.toLocaleDateString('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'})}</div><div class="qp-sem small text-muted">${[...'DSTQQSS'].map(x=>`<span>${x}</span>`).join('')}</div><div class="qp-sem">${h}</div><div class="small mt-1"><b>${qpDias(a,z,todos)}</b> dias seg–sex · <b>${qpDias(a,z,todos,true)}</b> com sábado</div></div>`);
+    }
+    grade.innerHTML=meses.join('');
+    res.textContent=`${qpDias(ini,fim,todos)} dias seg–sex · ${qpDias(ini,fim,todos,true)} com sábado`;
+  };
+  // feriados oficiais do período entram sozinhos nas contas do quadro
+  const completar=()=>{const [i,f]=periodo();if(!i||!f||i>f)return;const s=marcados(),n=s.size;Object.keys(oficiais(i,f)).filter(d=>d>=i&&d<=f).forEach(d=>s.add(d));if(s.size>n)gravar(s)};
+  sel.onchange=pintar;
+  col.addEventListener('input',e=>{if(e.target.matches('.sim-in')){completar();pintar()}});
+  qpSelecao(cal,col);
+  completar();pintar();
+}
+// clicar e arrastar no calendário: conta os dias do intervalo; nada muda até escolher uma ação
+function qpSelecao(cal,col){
+  const grade=cal.querySelector('.qp-meses'),txt=col.querySelector('textarea.sim-in');
+  grade.insertAdjacentHTML('beforebegin','<style>.qp-meses .qp-d{user-select:none;touch-action:none}.qp-meses .qp-d.marc{outline:3px solid #fd7e14;outline-offset:-1px}</style>');
+  // barra depois do calendário: se ficasse antes, empurraria os dias no meio do arraste
+  grade.insertAdjacentHTML('afterend','<div class="qp-barra d-none alert alert-warning py-2 mt-2 position-sticky bottom-0 d-flex flex-wrap gap-2 align-items-center"><b role="status"></b><button type="button" class="btn btn-sm btn-primary">Usar como período do processo</button><button type="button" class="btn btn-sm btn-warning">Marcar / desmarcar folga</button><button type="button" class="btn btn-sm btn-outline-secondary">Limpar</button></div>');
+  const barra=cal.querySelector('.qp-barra'),res=barra.querySelector('b'),[usar,folga,limpar]=barra.querySelectorAll('button');
+  let a='',z='',arrastando=false;
+  const faixa=()=>[a,z].sort(),dias=()=>{const [i,f]=faixa();return[...grade.querySelectorAll('.qp-d')].filter(b=>b.dataset.d>=i&&b.dataset.d<=f)};
+  const br=d=>d.split('-').reverse().join('/'),dia=e=>e.target.closest('.qp-d')?.dataset.d;
+  const pintar=()=>{
+    grade.querySelectorAll('.marc').forEach(b=>b.classList.remove('marc'));
+    barra.classList.toggle('d-none',!a);if(!a)return;
+    const l=dias(),uteis=l.filter(b=>!b.matches('.dom,.of,.man')),ss=uteis.filter(b=>!b.matches('.sab'));
+    l.forEach(b=>b.classList.add('marc'));
+    res.textContent=`${br(faixa()[0])} a ${br(faixa()[1])}: ${ss.length} dias seg–sex · ${uteis.length} com sábado`;
+  };
+  const escolher=(d,estender)=>{if(!d)return;if(!estender||!a)a=d;z=d;pintar()};
+  grade.onpointerdown=e=>{if(!dia(e))return;e.preventDefault();e.target.releasePointerCapture?.(e.pointerId);arrastando=true;escolher(dia(e),e.shiftKey)};
+  grade.onpointerover=e=>{if(arrastando)escolher(dia(e),true)};
+  addEventListener('pointerup',()=>arrastando=false);addEventListener('pointercancel',()=>arrastando=false);
+  grade.onclick=e=>{if(!e.detail)escolher(dia(e),e.shiftKey)}; // teclado: Enter escolhe, Shift+Enter estende
+  usar.onclick=()=>{const v=faixa(),campos=['ini','fim'].flatMap((k,n)=>[...col.querySelectorAll(`.sim-in[data-i][data-k="${k}"]`)].map(e=>(e.value=v[n],e)));a='';campos.forEach(e=>e.dispatchEvent(new Event('input',{bubbles:true})));pintar()};
+  folga.onclick=()=>{
+    const l=dias().filter(b=>!b.matches('.dom,.of')),tirar=l.every(b=>b.matches('.man')),s=new Set(txt.value.split(/[\s,;]+/).filter(Boolean));
+    l.forEach(b=>tirar?s.delete(b.dataset.d):s.add(b.dataset.d));txt.value=[...s].sort().join('\n');txt.dispatchEvent(new Event('input',{bubbles:true}));
+  };
+  limpar.onclick=()=>{a='';pintar()};
+  new MutationObserver(pintar).observe(grade,{childList:true});
+}
+// divide o total entre EAD e Terceiro na proporção das metas atuais; sem metas, dos consultores
+function qpRateio(total,metas,hc){
+  const p=metas[0]+metas[1]?metas:hc,s=p[0]+p[1],a=s?Math.round(total*p[0]/s):total;
+  return [a,total-a];
+}
 function qpResumo(dados,hoje){
   const v=k=>Object.entries(dados).filter(([c])=>JSON.parse(c).k===k).map(([,x])=>x).filter(Boolean);
   const ini=v('ini').sort()[0]||'',fim=v('fim').sort().pop()||'';
-  const meta=v('meta').reduce((s,x)=>s+(+String(x).replace(/\./g,'').replace(',','.')||0),0);
+  const meta=v('meta').reduce((s,x)=>s+qpNum(x),0);
   const sit=!ini||!fim?'sem datas':hoje<ini?'futuro':hoje>fim?'encerrado':'em andamento · '+Math.round((Date.parse(hoje)-Date.parse(ini))/(Date.parse(fim)-Date.parse(ini)||1)*100)+'% do período';
   return {ini,fim,meta,sit};
 }
@@ -13,7 +117,11 @@ async function QuadroProcessos(box){
     listar:async b=>ok(await T().select('nome,dados').eq('bandeira',b)),
     salvar:async(b,nome,dados)=>ok(await T().upsert({bandeira:b,nome,dados,atualizado_em:new Date().toISOString()})),
     excluir:async(b,nome)=>ok(await T().delete().eq('bandeira',b).eq('nome',nome))};
-  const br=d=>d?d.split('-').reverse().join('/'):'-';
+  const br=d=>d?d.split('-').reverse().join('/'):'-',n0=x=>x.toLocaleString('pt-BR');
+  // linhas do quadro: data-i 0=EAD, 1=Presencial, 2=Terceiro
+  const ETAPAS=[[0,'EAD'],[2,'Terceiro'],[1,'Presencial']];
+  // consultores "Real" da aba Custo da equipe: b = bandeira; para cada etapa, a linha do nível
+  const RH={Unicesumar:{b:0,0:3,1:4,2:5},Uniasselvi:{b:1,1:3,2:4}};
   for(const col of box.querySelectorAll('#p-sim .col-xl-6')){
     const band=col.querySelector(':scope>.band');if(!band)continue;
     const b=/uniasselvi/i.test(band.textContent)?'Uniasselvi':'Unicesumar';
@@ -21,25 +129,95 @@ async function QuadroProcessos(box){
     const ler=()=>Object.fromEntries(campos().map(e=>[JSON.stringify({...e.dataset}),e.value]));
     const aplicar=d=>Object.entries(d).forEach(([k,v])=>{const e=campos().find(x=>JSON.stringify({...x.dataset})===k);if(e&&e.value!==v){e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))}});
     band.insertAdjacentHTML('afterend',`<div class="card mb-3 qp"><div class="card-body">
+      <button type="button" class="btn btn-success fw-bold mb-2">+ Novo processo</button>
       <div class="d-flex flex-wrap gap-2 align-items-center"><b>Processo</b><select class="form-select form-select-sm w-auto" aria-label="Processo ${b}"></select>
       <input class="form-control form-control-sm w-auto" maxlength="20" placeholder="Nome (ex.: ${b==='Unicesumar'?'52.2027':'27.2'})" aria-label="Nome do processo ${b}">
       <button type="button" class="btn btn-sm btn-primary">Salvar</button><button type="button" class="btn btn-sm btn-outline-danger">Excluir</button><span class="small" role="status"></span></div>
-      <div class="table-responsive mt-2"><table class="table table-sm mb-0"><thead><tr><th>Processo<th>Início<th>Fim<th>Meta<th>Situação</thead><tbody></tbody></table></div></div></div>`);
-    const q=col.querySelector('.qp'),sel=q.querySelector('select'),nome=q.querySelector('input'),[bs,bx]=q.querySelectorAll('button'),msg=q.querySelector('[role=status]'),tb=q.querySelector('tbody');
+      <div class="d-flex flex-wrap gap-3 align-items-end mt-3">${[['ini','Data inicial'],['fim','Data final']].map(([k,t])=>`<label class="small">${t}<input type="date" class="form-control form-control-sm qp-data" data-c="${k}"></label>`).join('')}<span class="fw-bold qp-dias"></span>
+      <label class="small">Total EAD + Terceiro<input type="number" min="0" class="form-control form-control-sm qp-tot" data-g="ead"></label>
+      <label class="small">Total Presencial<input type="number" min="0" class="form-control form-control-sm qp-tot" data-g="pres"></label>
+      ${[['0','Ticket médio EAD (R$)'],['1','Ticket médio Presencial (R$)']].map(([i,t])=>`<label class="small">${t}<input type="number" min="0" step="0.01" class="form-control form-control-sm qp-tk" data-i="${i}"></label>`).join('')}
+      <span class="fw-bold fs-5 qp-geral"></span></div>
+      <div class="table-responsive mt-2"><table class="table table-sm align-middle mb-0"><thead><tr><th>Etapa<th>Meta de vendas<th>Consultor planejado<th>Consultor real<th>Falta de consultor<th>Vendas/dia da equipe<th>Por consultor no processo: planejado<th>Por consultor no processo: real<th>Por consultor por dia: planejado<th>Por consultor por dia: real<th>Vendas perdidas</thead><tbody class="qp-calc">${ETAPAS.map(([i,t])=>(i===1?'<tr class="qp-sub table-secondary fw-bold"><th>EAD + Terceiro'+'<td>'.repeat(10):'')+`<tr data-i="${i}"><th>${t}<td><input type="number" min="0" class="form-control form-control-sm" data-c="meta" aria-label="Meta ${t}" style="min-width:6rem"><td><td><input type="number" min="0" class="form-control form-control-sm" style="min-width:4.5rem" data-c="hc" readonly title="Vem da aba Custo da equipe (Real)" aria-label="Consultores ${t}">${'<td>'.repeat(7)}`).join('')}</tbody><tfoot><tr class="fw-bold"><th>Total${'<td>'.repeat(10)}</tfoot></table></div>
+      <div class="table-responsive qp-marcos"></div>
+      <div class="table-responsive mt-2"><table class="table table-sm mb-0"><thead><tr><th>Processo<th>Início<th>Fim<th>Meta total<th>Situação</thead><tbody></tbody></table></div></div></div>`);
+    const q=col.querySelector('.qp'),sel=q.querySelector('select'),nome=q.querySelector('input'),[bn,bs,bx]=q.querySelectorAll('button'),datas=[...q.querySelectorAll('.qp-data')],linhas=[...q.querySelectorAll('.qp-calc tr[data-i]')],sub=q.querySelector('.qp-sub'),[tEad,tPres]=q.querySelectorAll('.qp-tot'),geral=q.querySelector('.qp-geral'),pe=q.querySelector('tfoot tr'),dias=q.querySelector('.qp-dias'),msg=q.querySelector('[role=status]'),tb=q.querySelector('tbody:not(.qp-calc)');
     let lista=[];
-    const abrir=n=>{const p=lista.find(x=>x.nome===n);sel.value=nome.value=p?n:'';if(p)aplicar(p.dados)};
+    // o bloco é um espelho dos campos do quadro: lê deles e grava neles (nada duplicado no banco)
+    const campo=(i,k)=>col.querySelector(`.sim-in[data-i="${i}"][data-k="${k}"]`);
+    const gravar=(i,k,v)=>{const e=campo(i,k);if(e){e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))}};
+    const por=(a,d)=>d?a/d:0,f1=x=>x?x.toLocaleString('pt-BR',{maximumFractionDigits:1}):'-';
+    const rh=RH[b],custo=(i,k)=>box.querySelector(`#p-custo input[data-k="${k}"][data-b="${rh.b}"][data-i="${rh[i]}"]`);
+    // ticket do EAD vale também para o Terceiro (mesmo curso)
+    const tks=[...q.querySelectorAll('.qp-tk')];
+    tks.forEach(e=>e.oninput=()=>(e.dataset.i==='0'?[0,2]:[1]).forEach(i=>gravar(i,'tk',e.value)));
+    const pintar=()=>{
+      const por_ = (e,v)=>{if(e!==document.activeElement)e.value=v};
+      datas.forEach(e=>por_(e,campo(0,e.dataset.c)?.value??''));
+      tks.forEach(e=>por_(e,campo(e.dataset.i,'tk')?.value??''));
+      const fer=col.querySelector('textarea.sim-in')?.value??'',n=qpDias(datas[0].value,datas[1].value,fer),ns=qpDias(datas[0].value,datas[1].value,fer,true);
+      dias.textContent=`${n} dias (seg–sex) · ${ns} com sábado`;
+      const g={};
+      // colunas 2 em diante; nas linhas de etapa, meta (1) e real (3) são campos
+      const mostrar=(tr,[m,pl,h,v])=>{
+        const c=tr.cells,d=pl?pl-h:0;
+        if(!tr.dataset.i){c[1].textContent=n0(m);c[3].textContent=n0(h)}
+        c[2].textContent=pl?n0(pl):'-';c[4].textContent=d>0?'Faltam '+n0(d):d<0?'Sobram '+n0(-d):pl?'0':'-';c[4].className=d>0?'text-danger fw-bold':'';
+        [por(m,pl),por(m,h)].forEach((x,i)=>c[6+i].textContent=f1(x));
+        // por dia: valor seg–sex em cima, contando sábado embaixo
+        [[5,m],[8,por(m,pl)],[9,por(m,h)]].forEach(([j,x])=>c[j].innerHTML=`${f1(por(x,n))}<small class="d-block text-muted">c/ sáb: ${f1(por(x,ns))}</small>`);
+        c[10].textContent=v?n0(Math.round(v)):'-';c[10].className=v?'text-danger':'';
+      };
+      linhas.forEach(tr=>{
+        const [em,eh]=tr.querySelectorAll('input'),i=+tr.dataset.i;por_(em,campo(i,'meta')?.value??'');por_(eh,campo(i,'hc')?.value??'');
+        const m=qpNum(em.value),h=qpNum(eh.value),pl=i in rh?qpNum(custo(i,'plan')?.value):0,v=qpPerda(m,pl,h);
+        g[i]=[m,pl,h,v];mostrar(tr,g[i]);
+      });
+      // totais somam as perdas de cada etapa: sobra numa não cobre falta em outra
+      const soma=(...l)=>l[0].map((_,k)=>l.reduce((t,x)=>t+x[k],0)),ead=soma(g[0],g[2]),tudo=soma(ead,g[1]);
+      q.querySelector('.qp-marcos').innerHTML=qpMarcos(datas[0].value,datas[1].value,fer,[g[0][0],g[2][0],g[1][0]]);
+      mostrar(sub,ead);mostrar(pe,tudo);por_(tEad,ead[0]||'');por_(tPres,g[1][0]||'');
+      geral.textContent=`Total do processo: ${n0(tudo[0])}`+(tudo[3]?` · Perda: ${n0(Math.round(tudo[3]))} vendas`:'');
+    };
+    const meta=i=>qpNum(campo(i,'meta')?.value),hc=i=>qpNum(campo(i,'hc')?.value);
+    tEad.onchange=()=>{const [a,t]=qpRateio(+tEad.value||0,[meta(0),meta(2)],[hc(0),hc(2)]);gravar(0,'meta',a);gravar(2,'meta',t)};
+    tPres.onchange=()=>gravar(1,'meta',+tPres.value||0);
+    const ligar=()=>ETAPAS.forEach(([i])=>{const v=i in rh?custo(i,'real')?.value:'0';if(v!==undefined&&campo(i,'hc')?.value!==v)gravar(i,'hc',v)});
+    box.querySelector('#p-custo')?.addEventListener('input',e=>{if(e.target.dataset.k==='real')ligar();if(e.target.dataset.k==='plan')pintar()});
+    datas.forEach(e=>e.onchange=()=>ETAPAS.forEach(([i])=>gravar(i,e.dataset.c,e.value)));
+    linhas.forEach(tr=>tr.querySelectorAll('input').forEach(e=>e.oninput=()=>gravar(tr.dataset.i,e.dataset.c,e.value)));
+    col.addEventListener('input',e=>{if(e.target.matches('.sim-in'))pintar()});
+    const abrir=n=>{const p=lista.find(x=>x.nome===n);sel.value=nome.value=p?n:'';if(p)aplicar(p.dados);ligar();pintar()};
     const carregar=async atual=>{
       const hoje=new Date().toLocaleDateString('sv-SE');
       lista=(await db.listar(b)).map(p=>({...p,...qpResumo(p.dados,hoje)})).sort((x,y)=>x.ini.localeCompare(y.ini));
       sel.replaceChildren(new Option('— novo —',''),...lista.map(p=>new Option(p.nome,p.nome)));
       tb.replaceChildren(...lista.map(p=>{const tr=document.createElement('tr');tr.style.cursor='pointer';tr.onclick=()=>abrir(p.nome);
-        for(const t of [p.nome,br(p.ini),br(p.fim),p.meta.toLocaleString('pt-BR'),p.sit])tr.insertCell().textContent=t;return tr}));
+        for(const t of [p.nome,br(p.ini),br(p.fim),n0(p.meta),p.sit])tr.insertCell().textContent=t;return tr}));
       abrir(atual??(lista.find(p=>p.sit.startsWith('em andamento'))||lista[0])?.nome);
     };
     const tentar=async(f,txt)=>{try{await f();msg.textContent=txt}catch(e){console.warn('processos',e);msg.textContent='Falha: '+(e.message||e)}};
+    bn.onclick=()=>{abrir('');ETAPAS.forEach(([i])=>gravar(i,'meta',''));pintar();msg.textContent='Novo: preencha o nome, as datas e as metas e clique em Salvar.';nome.focus()};
     sel.onchange=()=>{abrir(sel.value);msg.textContent=''};
     bs.onclick=()=>{const n=nome.value.trim();if(!n)return msg.textContent='Informe o nome do processo.';tentar(async()=>{await db.salvar(b,n,ler());await carregar(n)},'Salvo.')};
     bx.onclick=()=>{const n=sel.value;if(n&&confirm('Excluir o processo '+n+' da '+b+'?'))tentar(async()=>{await db.excluir(b,n);await carregar()},'Excluído.')};
+    qpCalendario(q,col);
     await tentar(()=>carregar(),'');
   }
+  qpAbas(box);
+}
+// uma aba por bandeira (largura inteira, sem zoom); a escolha vale até fechar o navegador
+function qpAbas(box){
+  const root=box.querySelector('#sim-root'),cols=[...root.children].filter(c=>c.querySelector(':scope>.band'));
+  const nomes=cols.map(c=>/uniasselvi/i.test(c.querySelector('.band').textContent)?'Uniasselvi':'Unicesumar');
+  root.insertAdjacentHTML('beforebegin',`<div class="d-flex gap-2 mb-3" role="tablist">${nomes.map(n=>`<button type="button" role="tab" class="btn btn-lg fw-bold px-4" data-b="${n}">${n}</button>`).join('')}</div>`);
+  const bts=[...root.previousElementSibling.children],cor={Unicesumar:['#124e78','#fff'],Uniasselvi:['#ffea00','#000']};
+  const abrir=n=>{
+    cols.forEach((c,i)=>{c.classList.toggle('d-none',nomes[i]!==n);c.style.zoom=1});
+    bts.forEach(b=>{const on=b.dataset.b===n,[f,t]=on?cor[n]:['#fff','#333'];b.setAttribute('aria-selected',on);Object.assign(b.style,{background:f,color:t,border:'2px solid '+(on?f:'#ccc')})});
+    try{sessionStorage.setItem('qp_aba',n)}catch(e){}
+  };
+  bts.forEach(b=>b.onclick=()=>abrir(b.dataset.b));
+  let ult;try{ult=sessionStorage.getItem('qp_aba')}catch(e){}
+  abrir(nomes.includes(ult)?ult:nomes[0]);
 }
