@@ -64,7 +64,7 @@ svg text{font-family:Arial,Helvetica,sans-serif}.b-ok{fill:#2e9d4f}.b-go{fill:#2
 footer{text-align:center;color:var(--mut);font-size:12px;padding:0 0 24px}
 
 .arq{display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap}.arq h2{margin:0}.arq .st{margin:0;padding:3px 10px;border:1px solid var(--line);border-radius:999px;background:#f7f9fd}.arq .hint{margin:0;flex:1 1 260px}
-#sec-arq{padding:10px 16px}#sec-arq .drop{display:none}#sec-arq #stGeral{margin:4px 0 0}
+#sec-arq{padding:10px 16px}#sec-arq .arq{display:none}#sec-arq:has(#stGeral:empty){display:none}.filtros input[type=date]{padding:4px 6px;font-size:13px;width:140px}#sec-arq .drop{display:none}#sec-arq #stGeral{margin:4px 0 0}
 #zDrop.drag{background:#eaf0fb;outline:2px dashed var(--pri);outline-offset:4px;border-radius:8px}
 .pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:0 14px}.pgrid fieldset{margin:10px 0 0}.pgrid fieldset:has(#cicInputs){grid-column:1/-1}#cicInputs{grid-template-columns:repeat(4,minmax(0,1fr))}@media(max-width:800px){#cicInputs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 details>summary{font-size:15px}details>summary .hint{font-weight:400}
@@ -121,14 +121,6 @@ header.menu .tag{font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;
     </div>
     <p class="st" id="stGeral" role="alert"></p>
   </section>
-  <section class="card" id="sec-per">
-    <fieldset><legend>Período</legend>
-      <div class="grid">
-        <div><label for="ini">Data início</label><input type="date" id="ini"></div>
-        <div><label for="fim">Data fim</label><input type="date" id="fim"></div>
-      </div>
-    </fieldset>
-  </section>
 
   <div id="sec-par" hidden>
     <div class="pgrid">
@@ -170,6 +162,8 @@ header.menu .tag{font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;
       <p id="info" role="status" aria-live="polite"></p>
       <form class="card filtros" id="filtros" aria-label="Filtros dos resultados" onsubmit="return false">
         <div><label for="fCiclo">Processo de vendas</label><select id="fCiclo"><option value="">Período manual</option><option value="51">Processo 51</option><option value="52">Processo 52</option><option value="53">Processo 53</option><option value="54">Processo 54</option></select></div>
+        <div><label for="ini">Data início</label><input type="date" id="ini"></div>
+        <div><label for="fim">Data fim</label><input type="date" id="fim"></div>
         <div><label for="fGestor">Gestor</label><select id="fGestor"><option value="">Todos os gestores</option></select></div>
         <div><label for="fCons">Consultor</label><select id="fCons"><option value="">Todos os consultores</option></select></div>
         <div><label for="fEquipe">Equipe</label><select id="fEquipe"><option value="">Todas as equipes</option><option>Manhã</option><option>Tarde</option><option>Noite</option></select></div>
