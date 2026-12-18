@@ -287,6 +287,55 @@ async function QuadroProcessos(box){
     await tentar(()=>carregar(),'');
   }
   qpAbas(box);
+  qpCusto(box);
+}
+// aba "Custo da equipe": premissas fixas no topo, uma aba por bandeira e cada nível num card.
+// Só CSS e rótulos: os campos e as contas do quadro não mudam.
+function qpCusto(box){
+  const p=box.querySelector('#p-custo'),w=p?.firstElementChild;if(!w||p.dataset.qp)return;p.dataset.qp=1;
+  const blocos=[...w.querySelectorAll(':scope>div.mb-4')].filter(d=>d.querySelector(':scope>.band'));if(!blocos.length)return;
+  const nomes=blocos.map(d=>/uniasselvi/i.test(d.querySelector('.band').textContent)?'Uniasselvi':'Unicesumar'),cor={Unicesumar:['#124e78','#fff'],Uniasselvi:['#ffea00','#000']};
+  document.head.insertAdjacentHTML('beforeend',`<style>#p-custo .qp-ent{border:0;background:transparent}
+#p-custo .qp-ent thead{display:none}
+#p-custo .qp-ent tbody{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(22rem,100%),1fr));gap:14px}
+#p-custo .qp-ent tr{display:grid;grid-template-columns:1fr 1fr;gap:.5rem .75rem;padding-bottom:.75rem;border:2px solid var(--qc);border-radius:.75rem;overflow:hidden;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+#p-custo .qp-ent tr,#p-custo .qp-ent td{min-width:0}
+#p-custo .qp-ent td{display:block;border:0;padding:0 .75rem;background:transparent;box-shadow:none;white-space:normal;overflow-wrap:anywhere}
+#p-custo .qp-ent td:first-child{grid-column:1/-1;padding:.5rem .75rem;margin-bottom:.25rem;background:var(--qc);color:var(--ql);font-size:1.3rem}
+#p-custo .qp-ent td:first-child *{color:inherit!important}
+#p-custo .qp-ent td+td::before{content:attr(data-label);display:block;font-size:.85rem;font-weight:700;color:#333;margin-bottom:.15rem;line-height:1.2;white-space:normal}
+#p-custo .qp-ent td:nth-child(4){grid-column:1/-1}
+#p-custo .qp-ent input{width:100%;min-width:0!important;font-size:1rem;padding:.3rem .5rem}
+#p-custo .tbl-pro td{font-size:.92rem}
+#p-custo .tbl-pro th{font-size:.82rem}
+#p-custo .res{background:#fff;border:2px solid var(--qc);border-radius:.75rem;padding:.75rem;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+#p-custo>div>.card.mb-3 .card-body{padding:.5rem .75rem!important}
+#p-custo>div>.card.mb-3 .row{display:grid;grid-template-columns:repeat(auto-fill,minmax(7.5rem,1fr));gap:.3rem .6rem;margin:0}
+#p-custo>div>.card.mb-3 .row>*{width:auto;max-width:none;flex:none;padding:0;margin:0;min-width:0}
+#p-custo>div>.card.mb-3 .row input{width:100%;min-width:0!important}
+#p-custo>div>.card.mb-3 .form-label{font-size:.8rem;line-height:1.15;margin:0 0 .1rem!important;min-height:1.8rem}
+#p-custo>div>.card.mb-3 .row input{font-size:.95rem}
+#p-custo>div>.card.mb-3 .form-check,#p-custo>div>.card.mb-3 label.small{font-size:.85rem}</style>`);
+  blocos.forEach((d,i)=>{d.style.setProperty('--qc',cor[nomes[i]][0]);d.style.setProperty('--ql',cor[nomes[i]][1]);d.style.gridColumn='1/-1'});
+  const rotular=()=>p.querySelectorAll('table').forEach(t=>{
+    if(!/^Nível/.test(t.tHead?.rows[0].cells[0].textContent.trim()||''))return;
+    t.classList.add('qp-ent');const h=[...t.tHead.rows[0].cells].map(c=>c.textContent.trim());
+    t.querySelectorAll('tbody tr').forEach(tr=>[...tr.cells].forEach((c,i)=>c.dataset.label=h[i]))});
+  rotular();new MutationObserver(rotular).observe(p,{childList:true,subtree:true});
+  blocos[0].insertAdjacentHTML('beforebegin',`<div class="d-flex gap-2 mb-3" role="tablist">${nomes.map(n=>`<button type="button" role="tab" class="btn btn-lg fw-bold px-4" data-b="${n}">${n}</button>`).join('')}</div>`);
+  const bts=[...blocos[0].previousElementSibling.children];
+  const abrir=n=>{
+    blocos.forEach((d,i)=>d.classList.toggle('d-none',nomes[i]!==n));
+    bts.forEach(b=>{const on=b.dataset.b===n,[f,t]=on?cor[n]:['#fff','#333'];b.setAttribute('aria-selected',on);Object.assign(b.style,{background:f,color:t,border:'2px solid '+(on?f:'#ccc')})});
+    try{sessionStorage.setItem('qp_aba',n)}catch(e){}
+  };
+  bts.forEach(b=>b.onclick=()=>abrir(b.dataset.b));
+  // o aviso de preenchimento vira um ícone ⓘ na faixa de cada bandeira
+  const nota=w.querySelector(':scope>.alert');
+  if(nota){nota.id='qp-nota2';nota.popover='auto';nota.style.cssText='position:fixed;max-width:40rem';
+    blocos.forEach(d=>d.querySelector('.band').insertAdjacentHTML('afterbegin','<button type="button" popovertarget="qp-nota2" aria-label="Como preencher" title="Como preencher" class="btn btn-light btn-sm rounded-circle fw-bold" style="float:left;margin-right:auto;width:2rem;height:2rem;background:#fff;color:#000;border:2px solid #333">i</button>'))}
+  let ult;try{ult=sessionStorage.getItem('qp_aba')}catch(e){}
+  abrir(nomes.includes(ult)?ult:nomes[0]);
 }
 // uma aba por bandeira (largura inteira, sem zoom); a escolha vale até fechar o navegador
 function qpAbas(box){
