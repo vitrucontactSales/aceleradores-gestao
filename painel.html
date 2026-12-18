@@ -36,7 +36,7 @@ textarea{min-height:70px;resize:vertical}
 /* resultados */
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:0 0 12px}
 .kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px}.kpi dt{font-size:12px;color:var(--mut)}.kpi dd{margin:0}.kv{font-size:26px;font-weight:700;color:var(--pri)}.ks{font-size:12px;color:var(--mut)}
-.kmeta{grid-column:1/-1}.kmeta .kn{display:flex;flex-wrap:wrap;gap:8px 36px;margin:4px 0 10px}.kmeta .kn div{min-width:120px}.kmeta .kn span{display:block;font-size:12px;color:var(--mut)}.kmeta .kn b{font-size:24px;font-weight:700;color:var(--pri)}.kmeta .kn .ok{color:#2e9d4f}.kbar{display:flex;height:22px;border-radius:11px;overflow:hidden;background:#f8c9c4}.kbar i{display:block;height:100%}.kbar .a{background:#2f5597}.kbar .t{background:#6c9bd2}.kbar.ok .a,.kbar.ok .t{background:#2e9d4f}.klg{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:8px;font-size:12px;color:var(--mut)}.klg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.kbar{position:relative}.kbar u{position:absolute;top:0;bottom:0;width:2px;background:#fff;opacity:.9}.kmc{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}.kmk{flex:1 1 200px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mut)}.kmk b{font-size:13px;color:var(--pri)}.kmk input{width:140px;padding:3px 6px;font-size:13px}.kmk.ok{border-color:#2e9d4f}.kmk.ok span{color:#2e9d4f;font-weight:650}.kmk.late{border-color:#c0392b}.kmk.late span{color:#c0392b;font-weight:650}.kmeta{grid-column:1/-1}.kmeta .kn{display:flex;flex-wrap:wrap;gap:8px 36px;margin:4px 0 10px}.kmeta .kn div{min-width:120px}.kmeta .kn span{display:block;font-size:12px;color:var(--mut)}.kmeta .kn b{font-size:24px;font-weight:700;color:var(--pri)}.kmeta .kn .ok{color:#2e9d4f}.kbar{display:flex;height:22px;border-radius:11px;overflow:hidden;background:#f8c9c4}.kbar i{display:block;height:100%}.kbar .a{background:#2f5597}.kbar .t{background:#6c9bd2}.kbar.ok .a,.kbar.ok .t{background:#2e9d4f}.klg{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:8px;font-size:12px;color:var(--mut)}.klg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 #info{color:var(--mut);font-size:12px;margin:0 0 10px}#err{color:var(--bad);font-weight:700}
 .filtros{display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;margin:0 0 12px;border:0;padding:0}.filtros label{margin:0}.filtros select{min-width:230px}.filtros .chk{display:flex;gap:6px;align-items:center;color:var(--ink);font-size:13px;padding-bottom:8px}.chk input{width:auto}
 .bar{display:flex;gap:4px;flex-wrap:wrap;align-items:flex-end;border-bottom:2px solid var(--pri)}
@@ -447,6 +447,19 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     [['a', pa], ['t', pt]].forEach(([c, w]) => { const i = el('i', c); i.style.width = w + '%'; bar.append(i); });
     const lg = el('div', 'klg'), li = (c, tx) => { const s = el('span'), i = el('i'); i.style.background = c; s.append(i, tx); return s; };
     lg.append(li('#2f5597', `Acelerador ${nf(t.ac)}`), li('#6c9bd2', `Topo ${nf(t.tp)}`), li('#f8c9c4', 'O que falta para a meta'));
+    if (m > 0) { // marcos 30/60/100% da meta: data padrão = dia útil em que o período chega a esse % (editável, salva neste navegador)
+      [30, 60].forEach(p => { const u = el('u'); u.style.left = p + '%'; bar.append(u); });
+      const dias = (S.res && S.res.days) || [], hj = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10), mk = 'marcos_' + S.p.ini + '_' + S.p.fim, mc = el('div', 'kmc');
+      let sv = {}; try { sv = JSON.parse(localStorage.getItem(mk) || '{}') || {}; } catch (e) { sv = {}; }
+      [30, 60, 100].forEach(p => {
+        const alvo = Math.round(m * p / 100), dt = sv[p] || (dias.length ? dias[Math.min(dias.length - 1, Math.ceil(dias.length * p / 100) - 1)] : ''), feito = t.tot >= alvo, atras = !feito && dt && hj > dt;
+        const b = el('div', 'kmk' + (feito ? ' ok' : atras ? ' late' : '')), i = el('input'); i.type = 'date'; i.value = dt; i.setAttribute('aria-label', 'Data do marco de ' + p + '%');
+        i.addEventListener('change', () => { if (i.value) sv[p] = i.value; else delete sv[p]; try { localStorage.setItem(mk, JSON.stringify(sv)); } catch (e) {} draw(); });
+        b.append(el('b', '', p + '% da meta · ' + nf(alvo) + ' vendas'), i, el('span', '', feito ? '✔ Atingido' : (atras ? 'Atrasado: faltam ' : 'Faltam ') + nf(alvo - t.tot)));
+        mc.append(b);
+      });
+      d.append(el('dt', 'kl', 'Meta do período: quanto falta'), n, bar, lg, mc); return d;
+    }
     d.append(el('dt', 'kl', 'Meta do período: quanto falta'), n, bar, lg); return d;
   }
   function draw() {
