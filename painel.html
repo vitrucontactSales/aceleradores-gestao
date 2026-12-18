@@ -99,7 +99,7 @@ header.menu{display:flex;gap:4px;align-items:center;padding:0 12px;min-height:56
 header.menu b{margin-right:18px}header.menu .sp{flex:1}header.menu .mut{color:#b9c3e0;font-size:.85rem;margin-right:6px}
 header.menu a{color:#c9d2ec;text-decoration:none;padding:17px 12px;font-size:.9rem;border-bottom:2px solid transparent}header.menu a:hover{color:#fff}header.menu a.on{color:#fff;border-bottom-color:#f2b84b}
 header.menu .tag{font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;padding:3px 8px;border-radius:3px;background:rgba(255,255,255,.12);color:#f2d28a}</style></head>
-<body><script src="auth.js"></script><script src="common.js?v=5"></script><script>(function(){var u=Auth.current();if(!u||(u.perfil!=="gestor"&&u.perfil!=="admin")){location.replace(u?"index.html":"login.html");return}topo(u,"painel.html");try{sessionStorage.setItem("dash_auth","1");sessionStorage.setItem("painel_nome",u.nome)}catch(e){}})()</script>
+<body><script src="auth.js"></script><script src="common.js?v=6"></script><script>(function(){var u=Auth.current();if(!u||(u.perfil!=="gestor"&&u.perfil!=="admin")){location.replace(u?"index.html":"login.html");return}topo(u,"painel.html");try{sessionStorage.setItem("dash_auth","1");sessionStorage.setItem("painel_nome",u.nome)}catch(e){}})()</script>
 <a class="skip" href="#resultados">Ir para os resultados</a>
 <header class="topo"><h1>Painel de Vendas — Acelerador + Topo</h1><p>Acesso restrito a gestores e administradores. Acelerador, Topo e Inscritos vêm do banco (publicados na Base de dados); Atendimentos ficam só no seu computador.</p></header>
 <section class="card" id="gate" style="max-width:380px;margin:60px auto"><h2>🔒 Acesso restrito a gestores</h2>
@@ -629,7 +629,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   /* abas Leads: uma linha por venda/cadastro, completa. Acelerador e Topo seguem a regra de contagem do Core.compute (total da aba = card do painel); HAG lista o cadastro HAG do período. */
   const http = u => /^https?:\/\//i.test(u || '');
   const T = (v, t) => C(v || '', t || v || '—');
-  const L_ = u => ({ ...T(u, http(u) ? 'Abrir conversa' : ''), href: http(u) ? u : '' });
+  const L_ = u => ({ ...T(u, linkOmni(u) ? 'Abrir conversa' : ''), href: linkOmni(u) });
   const D_ = v => { const k = String(v || '').slice(0, 10); return T(k, k && dmy(k)); };
   const CPF_ = v => T(String(v || '').replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4'));
   /* cadastros completos (portal_base_externa, portal_matriculas, CPF informado em Aprovações): lidos só ao abrir uma aba Leads; o banco (RLS) decide o que cada perfil vê */
