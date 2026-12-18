@@ -183,7 +183,7 @@ function qpResumo(dados,hoje){
 async function QuadroProcessos(box){
   const T=()=>Auth.client.from('quadro_processos'),ok=r=>{if(r.error)throw r.error;return r.data};
   const db=window.QP_STORE||{
-    listar:async b=>ok(await T().select('nome,dados').eq('bandeira',b)),
+    listar:async b=>ok(await T().select('nome,dados').eq('bandeira',b).neq('nome','__equipe')),
     salvar:async(b,nome,dados)=>ok(await T().upsert({bandeira:b,nome,dados,atualizado_em:new Date().toISOString()})),
     excluir:async(b,nome)=>ok(await T().delete().eq('bandeira',b).eq('nome',nome))};
   const br=d=>d?d.split('-').reverse().join('/'):'-',n0=x=>x.toLocaleString('pt-BR');
@@ -289,6 +289,7 @@ async function QuadroProcessos(box){
   qpAbas(box);
   qpCusto(box);
   qpGeral(box);
+  qpEquipe(box);
 }
 // aba "Custo da equipe": premissas fixas no topo, uma aba por bandeira e cada nível num card.
 // Só CSS e rótulos: os campos e as contas do quadro não mudam.
@@ -381,4 +382,124 @@ function qpAbas(box){
     cols.forEach(c=>c.querySelector(':scope>.band').insertAdjacentHTML('afterbegin','<button type="button" popovertarget="qp-nota" aria-label="Sobre esta visão" title="Sobre esta visão" class="btn btn-light btn-sm rounded-circle fw-bold" style="float:left;margin-right:auto;width:2rem;height:2rem;background:#fff;color:#000;border:2px solid #333">i</button>'))}
   let ult;try{ult=sessionStorage.getItem('qp_aba')}catch(e){}
   abrir(nomes.includes(ult)?ult:nomes[0]);
+}
+// Equipe e férias: cada nível (menos Terceiro) abre uma lista de pessoas com admissão e férias planejadas.
+// Férias a vencer (CLT): período aquisitivo de 12 meses a partir da admissão; limite para tirar = +12 meses.
+function qpFeriasCalc(adm,per,hoje){
+  const iso=d=>d.toISOString().slice(0,10),mais=(s,a)=>{const d=new Date(s+'T00:00:00Z');d.setUTCFullYear(d.getUTCFullYear()+a);return iso(d)},
+    dias=(i,f)=>Math.round((Date.parse(f)-Date.parse(i))/864e5)+1;
+  if(!adm)return [];
+  const fimH=(+hoje.slice(0,4)+1)+'-12-31',out=[];
+  for(let k=1;k<=60;k++){
+    const aq=mais(adm,k),lim=iso(new Date(Date.parse(mais(adm,k+1))-864e5));
+    if(aq>fimH)break;if(lim<mais(hoje,-1))continue;
+    const tirados=per.filter(([i,f])=>i&&f&&f>=i&&i>=aq&&i<=lim).reduce((s,[i,f])=>s+dias(i,f),0);
+    out.push({aq,lim,tirados,ok:tirados>=30,vencida:tirados<30&&lim<hoje});
+  }
+  return out;
+}
+function qpEquipe(box,opt={}){
+  const p=box.querySelector('#p-custo');if(!p||p.dataset.qpEq)return;p.dataset.qpEq=1;
+  const hoje=opt.hoje||new Date().toISOString().slice(0,10),br=d=>d?d.split('-').reverse().join('/'):'-';
+  const NIV=['Gerente','Supervisor','Analista','Consultor EAD','Consultor Presencial','Consultor Interno (presencial)'];
+  const store=opt.store||{
+    async carregar(b){const r=await Auth.client.from('quadro_processos').select('dados').eq('bandeira',b).eq('nome','__equipe');if(r.error)throw r.error;return r.data[0]?.dados||{}},
+    async salvar(b,d){const r=await Auth.client.from('quadro_processos').upsert({bandeira:b,nome:'__equipe',dados:d,atualizado_em:new Date().toISOString()});if(r.error)throw r.error}};
+  document.head.insertAdjacentHTML('beforeend',`<style>
+#p-custo .qp-car{border:0;background:transparent;color:inherit;font-size:1.1rem;font-weight:700;padding:0;text-align:left;cursor:pointer}
+#p-custo .qp-car::before{content:"\\25B8";display:inline-block;width:1.2rem;transition:transform .15s}
+#p-custo .qp-car[aria-expanded=true]::before{transform:rotate(90deg)}
+#p-custo .qp-ent tr.qp-abre{border-bottom-left-radius:0;border-bottom-right-radius:0}
+#p-custo .qp-ent tr.qp-pn{margin-top:-12px;border-top:0;border-radius:0 0 .75rem .75rem;padding:0;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+#p-custo .qp-ent tr.qp-pn td:first-child{flex:1 1 100%;align-self:auto;margin:0;padding:.75rem 1rem;display:block;background:#fff;color:#222;font-size:1rem}
+#p-custo .qp-ent tr.qp-pn[hidden]{display:none}
+#p-custo .qp-ent tr.qp-pn table{display:table;width:100%;table-layout:auto}
+#p-custo .qp-ent tr.qp-pn thead{display:table-header-group!important}
+#p-custo .qp-ent tr.qp-pn tbody{display:table-row-group}
+#p-custo .qp-ent tr.qp-pn table tr{display:table-row;border:0;border-radius:0;box-shadow:none;padding:0;margin:0;background:transparent;overflow:visible}
+#p-custo .qp-ent tr.qp-pn table tr+tr{border-top:1px solid #e5e5e5}
+#p-custo .qp-ent tr.qp-pn table td,#p-custo .qp-ent tr.qp-pn table th{display:table-cell!important;flex:none!important;margin:0!important;background:transparent!important;color:#222!important;font-size:.95rem;border:0}
+#p-custo .qp-ent tr.qp-pn table th{font-size:.82rem}
+#p-custo .qp-pn table{width:100%;border-collapse:collapse}
+#p-custo .qp-pn th{font-size:.82rem;text-align:left;padding:.2rem .4rem;color:#444}
+#p-custo .qp-pn td{display:table-cell!important;padding:.25rem .4rem!important;vertical-align:top;font-size:.95rem}
+#p-custo .qp-pn td::before{content:none!important}
+#p-custo .qp-pn input{max-width:none;height:2rem;font-size:1rem;font-weight:500;width:100%}
+#p-custo .qp-pn input[type=date]{width:9.5rem}
+#p-custo .qp-pn .chip{display:inline-flex;gap:.3rem;align-items:center;background:#eef3f8;border-radius:1rem;padding:.1rem .2rem .1rem .6rem;margin:0 .3rem .3rem 0;font-size:.9rem}
+#p-custo .qp-pn .chip button,#p-custo .qp-pn .rm{border:0;background:transparent;font-weight:700;cursor:pointer;color:#a00}
+#p-custo .qp-pn .st{font-weight:600;font-size:.9rem}
+#p-custo .qp-pn .st.ok{color:#1b7a3a}#p-custo .qp-pn .st.av{color:#a86500}#p-custo .qp-pn .st.vc{color:#b00020}
+#p-custo .qp-res{background:#fff;border:2px solid var(--qc);border-radius:.75rem;padding:.75rem 1rem;margin-bottom:1rem}
+#p-custo .qp-res h3{font-size:1.1rem;font-weight:700;margin:0 0 .5rem}
+#p-custo .qp-res table{width:100%;border-collapse:collapse}
+#p-custo .qp-res th,#p-custo .qp-res td{font-size:.95rem;padding:.25rem .5rem;border-bottom:1px solid #e5e5e5;text-align:left}
+</style>`);
+  const el=(t,a={},...k)=>{const e=document.createElement(t);for(const[x,v]of Object.entries(a))x in e?e[x]=v:e.setAttribute(x,v);e.append(...k);return e};
+  const D={},abertos=new Set(),tm={};
+  const bandeira=tr=>/uniasselvi/i.test(tr.closest('div.mb-4')?.querySelector('.band')?.textContent)?'Uniasselvi':'Unicesumar';
+  const msg=el('div',{className:'small fw-bold',style:'position:fixed;right:1rem;bottom:1rem;background:#fff;border:1px solid #ccc;border-radius:.5rem;padding:.4rem .8rem;display:none;z-index:9'});document.body.append(msg);
+  const aviso=(t,erro)=>{msg.textContent=t;msg.style.color=erro?'#b00020':'#1b7a3a';msg.style.display='block';clearTimeout(msg._t);msg._t=setTimeout(()=>msg.style.display='none',2500)};
+  const gravar=b=>{clearTimeout(tm[b]);tm[b]=setTimeout(async()=>{try{await store.salvar(b,D[b]);aviso('Equipe salva.')}catch(e){aviso('Não foi possível salvar: '+(e.message||e),1)}},700)};
+  const situ=(pe)=>{
+    const c=qpFeriasCalc(pe.adm,pe.f,hoje);if(!pe.adm)return['Informe a admissão',''];
+    const pend=c.filter(x=>!x.ok);
+    if(!c.length)return['Ainda sem direito','ok'];
+    if(!pend.length)return['Férias programadas','ok'];
+    const x=pend[0];return x.vencida?['Vencida — limite era '+br(x.lim),'vc']:['Tirar entre '+br(x.aq>hoje?x.aq:hoje)+' e '+br(x.lim),'av'];
+  };
+  const resumo=(b)=>{
+    const alvo=document.querySelector(`#p-custo .qp-res[data-b="${b}"]`);if(!alvo)return;
+    const ano=+hoje.slice(0,4),linhas=[];
+    for(const n of NIV)(D[b][n]||[]).forEach(pe=>qpFeriasCalc(pe.adm,pe.f,hoje).filter(x=>!x.ok).forEach(x=>linhas.push({n,nome:pe.n||'(sem nome)',x})));
+    linhas.sort((a,c)=>a.x.lim.localeCompare(c.x.lim));
+    const tb=el('tbody');
+    for(const y of [ano,ano+1]){
+      const ls=linhas.filter(l=>+l.x.lim.slice(0,4)===y||(y===ano&&l.x.vencida));
+      tb.append(el('tr',{},el('th',{colSpan:4,style:'background:#f5f7fa'},`${y} — ${ls.length} a tirar`)));
+      ls.forEach(l=>tb.append(el('tr',{},el('td',{},l.nome),el('td',{},l.n),el('td',{},'Período aquisitivo completo em '+br(l.x.aq)),el('td',{className:l.x.vencida?'st vc':'st av'},(l.x.vencida?'Vencida, limite ':'Limite ')+br(l.x.lim)))));
+    }
+    alvo.replaceChildren(el('h3',{},'Planejamento de férias — a tirar em '+ano+' e '+(ano+1)),el('table',{},tb));
+  };
+  const painel=(b,n)=>{
+    const lista=D[b][n]=D[b][n]||[],tr=document.querySelector(`#p-custo tr[data-qpn="${b}|${n}"]`),real=+tr?.cells[1]?.querySelector('input')?.value||0;
+    const pn=tr.nextElementSibling;const tb=el('tbody'),cab=el('div',{className:'mb-2 small'},`${lista.length} cadastrada(s) · Real no quadro: ${real}`);
+    const salva=()=>{gravar(b);resumo(b);cab.textContent=`${lista.length} cadastrada(s) · Real no quadro: ${real}`};
+    const linha=(pe,i)=>{
+      const st=el('span',{className:'st'}),chips=el('div'),
+        pintar=()=>{const[t,c]=situ(pe);st.textContent=t;st.className='st '+c;
+          chips.replaceChildren(...pe.f.map(([a,f],j)=>el('span',{className:'chip'},br(a)+' a '+br(f),el('button',{type:'button',title:'Remover',onclick:()=>{pe.f.splice(j,1);pintar();salva()}},'×'))))};
+      const ini=el('input',{type:'date'}),fim=el('input',{type:'date'}),
+        add=el('button',{type:'button',className:'btn btn-sm btn-outline-primary',onclick:()=>{if(!ini.value||!fim.value||fim.value<ini.value)return aviso('Informe início e fim válidos.',1);pe.f.push([ini.value,fim.value]);pe.f.sort((x,y)=>x[0].localeCompare(y[0]));ini.value=fim.value='';pintar();salva()}},'+ Férias');
+      const nome=el('input',{value:pe.n,placeholder:'Nome',maxLength:80,oninput:()=>{pe.n=nome.value;salva()}}),
+        adm=el('input',{type:'date',value:pe.adm,onchange:()=>{pe.adm=adm.value;pintar();salva()}});
+      pintar();
+      return el('tr',{},el('td',{style:'min-width:12rem'},nome),el('td',{},adm),el('td',{},chips,el('div',{className:'d-flex gap-2 align-items-center'},ini,'a',fim,add)),el('td',{},st),el('td',{},el('button',{type:'button',className:'rm',title:'Remover pessoa',onclick:()=>{if(confirm('Remover '+(pe.n||'esta pessoa')+'?')){lista.splice(i,1);redesenhar();salva()}}},'×')));
+    };
+    const redesenhar=()=>tb.replaceChildren(...lista.map(linha));redesenhar();
+    const novo=el('button',{type:'button',className:'btn btn-sm btn-primary mt-2',onclick:()=>{lista.push({n:'',adm:'',f:[]});redesenhar();salva()}},'+ Pessoa');
+    pn.cells[0].replaceChildren(cab,el('table',{},el('thead',{},el('tr',{},...['Nome','Admissão','Férias planejadas (início e fim)','Situação',''].map(h=>el('th',{},h)))),tb),novo);
+  };
+  const anexar=()=>{
+    p.querySelectorAll('table.qp-ent tbody tr').forEach(tr=>{
+      if(tr.classList.contains('qp-pn')||tr.dataset.qpn||!tr.querySelector('input'))return;
+      const n=tr.cells[0].textContent.trim().split(/\s{2,}|\n/)[0].trim().replace(/Consultor Terceiro.*/,'Consultor Terceiro'),b=bandeira(tr);
+      if(!NIV.includes(n)){return}
+      tr.dataset.qpn=b+'|'+n;
+      const bt=el('button',{type:'button',className:'qp-car','aria-expanded':'false',title:'Ver pessoas e férias'},n),pn=el('tr',{className:'qp-pn',hidden:true},el('td',{colSpan:20}));
+      tr.cells[0].replaceChildren(bt);tr.after(pn);
+      const abre=on=>{bt.setAttribute('aria-expanded',on);pn.hidden=!on;tr.classList.toggle('qp-abre',on);if(on){abertos.add(tr.dataset.qpn);painel(b,n)}else abertos.delete(tr.dataset.qpn)};
+      bt.onclick=()=>abre(bt.getAttribute('aria-expanded')!=='true');
+      if(abertos.has(tr.dataset.qpn))abre(true);
+    });
+  };
+  (async()=>{
+    for(const b of['Unicesumar','Uniasselvi']){
+      try{D[b]=await store.carregar(b)}catch(e){D[b]={};aviso('Não foi possível carregar a equipe: '+(e.message||e),1)}
+      const bloco=[...p.querySelectorAll('div.mb-4')].find(d=>d.querySelector(':scope>.band')&&(/uniasselvi/i.test(d.querySelector('.band').textContent)?'Uniasselvi':'Unicesumar')===b);
+      if(bloco&&!bloco.querySelector('.qp-res')){const r=el('div',{className:'qp-res','data-b':b});let a=bloco.querySelector('table.qp-ent')||bloco.querySelector(':scope>.band');while(a.parentElement&&a.parentElement!==bloco)a=a.parentElement;a.after(r)}
+      resumo(b);
+    }
+    anexar();new MutationObserver(()=>anexar()).observe(p,{childList:true,subtree:true});
+  })();
 }
