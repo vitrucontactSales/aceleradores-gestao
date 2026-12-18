@@ -288,6 +288,7 @@ async function QuadroProcessos(box){
   }
   qpAbas(box);
   qpCusto(box);
+  qpGeral(box);
 }
 // aba "Custo da equipe": premissas fixas no topo, uma aba por bandeira e cada nível num card.
 // Só CSS e rótulos: os campos e as contas do quadro não mudam.
@@ -301,15 +302,17 @@ function qpCusto(box){
 #p-custo .qp-ent tr{display:flex;flex-wrap:wrap;align-items:flex-end;gap:.5rem .75rem;padding:.75rem .75rem .75rem 0;border:2px solid var(--qc);border-radius:.75rem;overflow:hidden;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.12)}
 #p-custo .qp-ent tr,#p-custo .qp-ent td{min-width:0}
 #p-custo .qp-ent td{display:block;border:0;padding:0 .75rem;background:transparent;box-shadow:none;white-space:normal;overflow-wrap:anywhere}
-#p-custo .qp-ent td{flex:1 1 7rem}
+#p-custo .qp-ent td{flex:1 1 6.5rem}
 #p-custo .qp-ent td:first-child{flex:0 0 11rem;align-self:stretch;margin:-.75rem 0;padding:.75rem;display:flex;flex-direction:column;justify-content:center;background:var(--qc);color:var(--ql);font-size:1.3rem}
-#p-custo .qp-ent td:nth-child(4){flex:1.4 1 9rem}
+#p-custo .qp-ent td:nth-child(4){flex:1.3 1 8rem}
 @media(max-width:768px){#p-custo .qp-ent tr{padding-left:.75rem}#p-custo .qp-ent td:first-child{flex:0 0 100%;margin:-.75rem -.75rem 0;padding:.5rem .75rem}}
 #p-custo .qp-ent td:first-child *{color:inherit!important}
-#p-custo .qp-ent td+td::before{content:attr(data-label);display:block;font-size:.85rem;font-weight:700;color:#333;margin-bottom:.15rem;line-height:1.2;white-space:normal}
-#p-custo .qp-ent input{width:100%;min-width:0!important;font-size:1rem;padding:.3rem .5rem}
+#p-custo .qp-ent td+td::before{content:attr(data-label);display:block;font-size:1rem;font-weight:700;color:#222;margin-bottom:.2rem;line-height:1.2;white-space:normal}
+#p-custo .qp-ent input{width:100%;min-width:0!important;max-width:8.5rem;height:2.1rem;font-size:1.2rem;font-weight:600;padding:.1rem .4rem}
 #p-custo .tbl-pro td{font-size:.92rem}
 #p-custo .tbl-pro th{font-size:.82rem}
+#p-custo .card.mb-2,#p-custo .band{zoom:.7}
+#p-sim table th,#p-custo .res table th,#p-geral table th{font-size:.82rem}
 #p-custo .res{background:#fff;border:2px solid var(--qc);border-radius:.75rem;padding:.75rem;box-shadow:0 1px 3px rgba(0,0,0,.12)}
 #p-custo>div>.card.mb-3 .card-body{padding:.5rem .75rem!important}
 #p-custo>div>.card.mb-3 .row{display:grid;grid-template-columns:repeat(auto-fill,minmax(7.5rem,1fr));gap:.3rem .6rem;margin:0}
@@ -318,7 +321,7 @@ function qpCusto(box){
 #p-custo>div>.card.mb-3 .form-label{font-size:.8rem;line-height:1.15;margin:0 0 .1rem!important;min-height:1.8rem}
 #p-custo>div>.card.mb-3 .row input{font-size:.95rem}
 #p-custo>div>.card.mb-3 .form-check,#p-custo>div>.card.mb-3 label.small{font-size:.85rem}</style>`);
-  blocos.forEach((d,i)=>{d.style.setProperty('--qc',cor[nomes[i]][0]);d.style.setProperty('--ql',cor[nomes[i]][1]);d.style.gridColumn='1/-1'});
+  blocos.forEach((d,i)=>{d.style.setProperty('--qc',cor[nomes[i]][0]);d.style.setProperty('--ql',cor[nomes[i]][1]);d.style.gridColumn='1/-1';d.style.zoom=1});
   const rotular=()=>p.querySelectorAll('table').forEach(t=>{
     if(!/^Nível/.test(t.tHead?.rows[0].cells[0].textContent.trim()||''))return;
     t.classList.add('qp-ent');const h=[...t.tHead.rows[0].cells].map(c=>c.textContent.trim());
@@ -336,6 +339,27 @@ function qpCusto(box){
   const nota=w.querySelector(':scope>.alert');
   if(nota){nota.id='qp-nota2';nota.popover='auto';nota.style.cssText='position:fixed;max-width:40rem';
     blocos.forEach(d=>d.querySelector('.band').insertAdjacentHTML('afterbegin','<button type="button" popovertarget="qp-nota2" aria-label="Como preencher" title="Como preencher" class="btn btn-light btn-sm rounded-circle fw-bold" style="float:left;margin-right:auto;width:2rem;height:2rem;background:#fff;color:#000;border:2px solid #333">i</button>'))}
+  let ult;try{ult=sessionStorage.getItem('qp_aba')}catch(e){}
+  abrir(nomes.includes(ult)?ult:nomes[0]);
+}
+// aba "Pessoas e custo": uma aba por bandeira em largura inteira (sem o zoom reduzido) e tabelas com letra legível
+function qpGeral(box){
+  const root=box.querySelector('#p-geral>.row');if(!root||root.dataset.qp)return;root.dataset.qp=1;
+  const cols=[...root.children].filter(c=>c.querySelector(':scope>.band'));if(!cols.length)return;
+  const nomes=cols.map(c=>/uniasselvi/i.test(c.querySelector('.band').textContent)?'Uniasselvi':'Unicesumar'),cor={Unicesumar:['#124e78','#fff'],Uniasselvi:['#ffea00','#000']};
+  document.head.insertAdjacentHTML('beforeend',`<style>#p-geral .tbl-pro td{font-size:.95rem}
+#p-geral .tbl-pro th{font-size:.82rem}
+#p-geral .col-bnd>.card{border-radius:.75rem;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+#p-geral .col-bnd>.card .small,#p-geral .col-bnd>.card .text-muted{font-size:.85rem!important}
+#p-geral .kpi-label{font-size:1rem!important}</style>`);
+  root.insertAdjacentHTML('beforebegin',`<div class="d-flex gap-2 mb-3" role="tablist">${nomes.map(n=>`<button type="button" role="tab" class="btn btn-lg fw-bold px-4" data-b="${n}">${n}</button>`).join('')}</div>`);
+  const bts=[...root.previousElementSibling.children];
+  const abrir=n=>{
+    cols.forEach((c,i)=>{c.classList.toggle('d-none',nomes[i]!==n);c.style.zoom=1;c.style.flex='0 0 100%';c.style.maxWidth='100%'});
+    bts.forEach(b=>{const on=b.dataset.b===n,[f,t]=on?cor[n]:['#fff','#333'];b.setAttribute('aria-selected',on);Object.assign(b.style,{background:f,color:t,border:'2px solid '+(on?f:'#ccc')})});
+    try{sessionStorage.setItem('qp_aba',n)}catch(e){}
+  };
+  bts.forEach(b=>b.onclick=()=>abrir(b.dataset.b));
   let ult;try{ult=sessionStorage.getItem('qp_aba')}catch(e){}
   abrir(nomes.includes(ult)?ult:nomes[0]);
 }
