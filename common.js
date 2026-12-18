@@ -151,3 +151,8 @@ if(typeof Auth!=='undefined'&&/(\/|sistemas\.html|index\.html|admin\.html)$/.tes
     }).catch(function () { return F(u, o); });
   };
 })();
+
+// Link de conversa do OmniChat: conserta prefixo quebrado (ps://, //, sem https) a partir do código do chat.
+// Devolve '' quando não dá para abrir (texto solto como "topo"). Outros endereços https válidos passam como estão.
+function linkOmni(l){const s=String(l||'').trim(),m=/\.chat\/#?\/?home\/chat\//i.test(s)&&s.match(/chat\/([A-Za-z0-9]+)/);
+  if(m)return'https://app.omni.chat/#/home/chat/'+m[1];return/^https:\/\/[^\s"'<>]+$/i.test(s)?s:''}
