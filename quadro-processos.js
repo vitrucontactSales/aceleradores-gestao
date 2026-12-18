@@ -297,14 +297,16 @@ function qpCusto(box){
   const nomes=blocos.map(d=>/uniasselvi/i.test(d.querySelector('.band').textContent)?'Uniasselvi':'Unicesumar'),cor={Unicesumar:['#124e78','#fff'],Uniasselvi:['#ffea00','#000']};
   document.head.insertAdjacentHTML('beforeend',`<style>#p-custo .qp-ent{border:0;background:transparent}
 #p-custo .qp-ent thead{display:none}
-#p-custo .qp-ent tbody{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(22rem,100%),1fr));gap:14px}
-#p-custo .qp-ent tr{display:grid;grid-template-columns:1fr 1fr;gap:.5rem .75rem;padding-bottom:.75rem;border:2px solid var(--qc);border-radius:.75rem;overflow:hidden;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+#p-custo .qp-ent tbody{display:grid;grid-template-columns:1fr;gap:12px}
+#p-custo .qp-ent tr{display:flex;flex-wrap:wrap;align-items:flex-end;gap:.5rem .75rem;padding:.75rem .75rem .75rem 0;border:2px solid var(--qc);border-radius:.75rem;overflow:hidden;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.12)}
 #p-custo .qp-ent tr,#p-custo .qp-ent td{min-width:0}
 #p-custo .qp-ent td{display:block;border:0;padding:0 .75rem;background:transparent;box-shadow:none;white-space:normal;overflow-wrap:anywhere}
-#p-custo .qp-ent td:first-child{grid-column:1/-1;padding:.5rem .75rem;margin-bottom:.25rem;background:var(--qc);color:var(--ql);font-size:1.3rem}
+#p-custo .qp-ent td{flex:1 1 7rem}
+#p-custo .qp-ent td:first-child{flex:0 0 11rem;align-self:stretch;margin:-.75rem 0;padding:.75rem;display:flex;flex-direction:column;justify-content:center;background:var(--qc);color:var(--ql);font-size:1.3rem}
+#p-custo .qp-ent td:nth-child(4){flex:1.4 1 9rem}
+@media(max-width:768px){#p-custo .qp-ent tr{padding-left:.75rem}#p-custo .qp-ent td:first-child{flex:0 0 100%;margin:-.75rem -.75rem 0;padding:.5rem .75rem}}
 #p-custo .qp-ent td:first-child *{color:inherit!important}
 #p-custo .qp-ent td+td::before{content:attr(data-label);display:block;font-size:.85rem;font-weight:700;color:#333;margin-bottom:.15rem;line-height:1.2;white-space:normal}
-#p-custo .qp-ent td:nth-child(4){grid-column:1/-1}
 #p-custo .qp-ent input{width:100%;min-width:0!important;font-size:1rem;padding:.3rem .5rem}
 #p-custo .tbl-pro td{font-size:.92rem}
 #p-custo .tbl-pro th{font-size:.82rem}
