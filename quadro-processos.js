@@ -183,7 +183,7 @@ function qpResumo(dados,hoje){
 async function QuadroProcessos(box){
   const T=()=>Auth.client.from('quadro_processos'),ok=r=>{if(r.error)throw r.error;return r.data};
   const db=window.QP_STORE||{
-    listar:async b=>ok(await T().select('nome,dados').eq('bandeira',b).neq('nome','__equipe')),
+    listar:async b=>ok(await T().select('nome,dados').eq('bandeira',b).not('nome','in','(__equipe,__leis)')),
     salvar:async(b,nome,dados)=>ok(await T().upsert({bandeira:b,nome,dados,atualizado_em:new Date().toISOString()})),
     excluir:async(b,nome)=>ok(await T().delete().eq('bandeira',b).eq('nome',nome))};
   const br=d=>d?d.split('-').reverse().join('/'):'-',n0=x=>x.toLocaleString('pt-BR');
@@ -292,6 +292,7 @@ async function QuadroProcessos(box){
   qpEquipe(box);
   qpPeriodo(box);
   qpRotulos(box);
+  qpLeis(box);
 }
 // aba "Custo da equipe": premissas fixas no topo, uma aba por bandeira e cada nível num card.
 // Só CSS e rótulos: os campos e as contas do quadro não mudam.
@@ -529,5 +530,47 @@ function qpPeriodo(box){
     bar.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===sel));
     hs.forEach(h=>{const k=h.textContent.trim().toLowerCase().match(/mês|dia|ano/)[0];h.style.display='none';h.nextElementSibling.style.display=k===sel?'':'none'});
   });
+  aplicar();new MutationObserver(aplicar).observe(p,{childList:true,subtree:true});
+}
+// Base legal de cada premissa de custo: ⓘ ao lado do campo abre um painel. Textos públicos (lei), sem dado de pessoa.
+// Os textos também ficam no banco (quadro_processos, nome='__leis'); o que estiver lá substitui estes padrões.
+const QP_LEIS={
+p13:{t:'13º salário',base:['CF/88, art. 7º, VIII','Lei 4.090/1962','Lei 4.749/1965'],lei:'Gratificação natalina de 1/12 da remuneração por mês trabalhado (fração de 15 dias ou mais conta como mês). 1/12 equivale a 8,3333% do valor anual.',obs:'Entra também na base do FGTS.'},
+pf:{t:'Férias + 1/3',base:['CLT, arts. 129 a 153 (em especial 130, 134, 137 e 145)','CF/88, art. 7º, XVII'],lei:'30 dias de férias após cada 12 meses de contrato, com acréscimo de 1/3. 1/12 × 4/3 equivale a 11,1111%. O pagamento deve sair até 2 dias antes do início (art. 145); férias concedidas fora do prazo são pagas em dobro (art. 137).',obs:''},
+inss:{t:'INSS patronal',base:['Lei 8.212/1991, art. 22, I'],lei:'Contribuição da empresa de 20% sobre o total das remunerações pagas aos empregados.',obs:'Regimes especiais (Simples, desoneração) mudam a regra. Validar o enquadramento com o DP.',link:'https://www.planalto.gov.br/ccivil_03/leis/l8212cons.htm'},
+rat:{t:'RAT (antigo SAT)',base:['Lei 8.212/1991, art. 22, II','Lei 10.666/2003, art. 10 (FAP)'],lei:'Alíquota de 1%, 2% ou 3% sobre a folha, conforme o risco de acidente da atividade da empresa (leve, médio ou grave). O FAP multiplica esse valor por um fator entre 0,5 e 2,0.',obs:'O grau de risco vem do CNAE da empresa. O valor usado aqui deve ser confirmado com o DP.',link:'https://www.planalto.gov.br/ccivil_03/leis/l8212cons.htm'},
+terc:{t:'Terceiros (outras entidades)',base:['Lei 9.424/1996 (salário-educação)','Lei 8.029/1990 (Sebrae)','IN RFB 2.110/2022, anexos (tabela por código FPAS)'],lei:'Contribuições sobre a folha que o INSS recolhe para outras entidades: salário-educação 2,5%, INCRA 0,2%, Sebrae 0,6% e as do Sistema S, conforme o código FPAS da empresa. O total de 5,8% é o da tabela do FPAS 515 (comércio e serviços).',obs:'Atenção: aqui "Terceiros" são essas contribuições, não o consultor terceirizado. O enquadramento real (FPAS) deve ser confirmado com o DP.'},
+fgts:{t:'FGTS',base:['Lei 8.036/1990, art. 15','Lei 8.036/1990, art. 18, §1º (multa)'],lei:'Depósito mensal de 8% da remuneração (inclui o 13º) em conta do trabalhador. A multa de 40% sobre o saldo é à parte e só ocorre na demissão sem justa causa.',obs:'',link:'https://www.planalto.gov.br/ccivil_03/leis/l8036compilada.htm'},
+dias:{t:'Dias pagos por mês',base:['Premissa interna (não é fixada em lei)','CLT, art. 64 (mês de 30 dias para o salário-hora)','Lei 605/1949 (repouso remunerado)'],lei:'A lei trata o mês como 30 dias para calcular o salário-hora; domingos e feriados são pagos como repouso remunerado. O valor 21,6667 equivale a 260 dias úteis do ano ÷ 12 e serve para o custo por dia.',obs:'Confirmar com o DP se essa média é a regra interna.'},
+div:{t:'Divisor da hora (h/mês)',base:['CF/88, art. 7º, XIII','CLT, art. 64','TST, Súmula 431 (40 h semanais, divisor 200)'],lei:'Salário-hora = salário mensal ÷ (30 × horas da jornada diária). Na prática: 44 h semanais usa 220, 40 h usa 200 e 6 h por dia usa 180.',obs:'O valor 150 equivale a uma jornada de 5 h por dia (30 × 5). Conferir se bate com o contrato.'},
+he:{t:'Adicional de hora extra',base:['CF/88, art. 7º, XVI','CLT, art. 59, §1º'],lei:'A hora extra é paga com adicional de no mínimo 50% sobre a hora normal. O limite é de 2 horas extras por dia (art. 59).',obs:'Convenção coletiva pode fixar adicional maior.'},
+dsr:{t:'Reflexo da hora extra no DSR',base:['Lei 605/1949, art. 7º','TST, Súmula 172'],lei:'A hora extra habitual reflete no descanso semanal remunerado. O percentual depende da quantidade de dias úteis, domingos e feriados do mês.',obs:'O 20% é uma premissa de cálculo do sistema.'},
+dfer:{t:'Dias de férias por pessoa',base:['CLT, art. 130 (duração)','CLT, art. 134, §1º (fracionamento)'],lei:'30 dias corridos, reduzidos por faltas injustificadas no período aquisitivo (24, 18 ou 12 dias). Podem ser divididos em até 3 períodos, desde que um tenha no mínimo 14 dias e os outros no mínimo 5, com concordância do empregado.',obs:''}
+};
+//FIM_LEIS
+function qpLeis(box){
+  const p=box.querySelector('#p-custo');if(!p||p.dataset.qpLei)return;p.dataset.qpLei=1;
+  let L={...QP_LEIS};
+  Auth.client.from('quadro_processos').select('dados').eq('bandeira','Unicesumar').eq('nome','__leis').then(r=>{if(!r.error&&r.data?.[0]?.dados)L={...L,...r.data[0].dados}},()=>{});
+  const pop=document.createElement('div');pop.popover='auto';
+  pop.style.cssText='position:fixed;inset:0;margin:auto;width:min(36rem,92vw);height:fit-content;max-height:85vh;overflow:auto;border:2px solid #333;border-radius:.75rem;padding:1rem 1.25rem;font-size:1rem;color:#111;background:#fff';
+  document.body.append(pop);
+  const el=(tag,txt,css)=>{const e=document.createElement(tag);if(txt)e.textContent=txt;if(css)e.style.cssText=css;return e};
+  const abrir=(k,valor)=>{const d=L[k];if(!d)return;pop.replaceChildren(
+    el('h5',d.t,'margin:0 0 .5rem;font-weight:700'),
+    el('div','Base legal','font-weight:700'),
+    (u=>{(d.base||[]).forEach(b=>u.append(el('li',b)));return u})(el('ul',null,'margin:.25rem 0 .75rem;padding-left:1.25rem')),
+    el('div','O que diz a lei','font-weight:700'),el('p',d.lei,'margin:.25rem 0 .75rem'),
+    el('div','Valor usado neste sistema','font-weight:700'),el('p',valor,'margin:.25rem 0 .75rem'),
+    ...(d.obs?[el('div','Atenção','font-weight:700'),el('p',d.obs,'margin:.25rem 0 .75rem')]:[]),
+    ...(/^https:\/\/www\.planalto\.gov\.br\//.test(d.link||'')?[(a=>{a.href=d.link;a.target='_blank';a.rel='noopener';return a})(el('a','Ver o texto da lei no Planalto','display:block;margin-bottom:.75rem'))]:[]),
+    el('small','Informativo. Conferido em fontes oficiais em dezembro de 2026. Validar o enquadramento da empresa com o DP ou o jurídico.','color:#555;display:block'));
+    pop.showPopover()};
+  const aplicar=()=>p.querySelectorAll('label').forEach(l=>{
+    if(l.querySelector('.qp-lei'))return;const inp=l.parentElement.querySelector('input');if(!inp)return;
+    const k=inp.dataset.p||(/^Dias de férias por pessoa/.test(l.textContent.trim())?'dfer':'');if(!L[k])return;
+    const b=el('button','i','margin-left:.4rem;width:1.4rem;height:1.4rem;border-radius:50%;border:2px solid #333;background:#fff;color:#000;font-weight:700;font-size:.8rem;line-height:1;padding:0;cursor:pointer');
+    b.type='button';b.className='qp-lei';b.title='Base legal';b.setAttribute('aria-label','Base legal: '+L[k].t);
+    b.onclick=e=>{e.preventDefault();e.stopPropagation();abrir(k,l.firstChild.textContent.trim()+': '+inp.value)};l.append(b)});
   aplicar();new MutationObserver(aplicar).observe(p,{childList:true,subtree:true});
 }
