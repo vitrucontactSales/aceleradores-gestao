@@ -431,7 +431,11 @@ function qpEquipe(box,opt={}){
 #p-custo .qp-pn .st{font-weight:600;font-size:.9rem}
 #p-custo .qp-pn .st.ok{color:#1b7a3a}#p-custo .qp-pn .st.av{color:#a86500}#p-custo .qp-pn .st.vc{color:#b00020}
 #p-custo .qp-res{background:#fff;border:2px solid var(--qc);border-radius:.75rem;padding:.75rem 1rem;margin-bottom:1rem}
-#p-custo .qp-res h3{font-size:1.1rem;font-weight:700;margin:0 0 .5rem}
+#p-custo .qp-res summary{cursor:pointer;font-size:1.1rem;font-weight:700;list-style:none}
+#p-custo .qp-res summary::-webkit-details-marker{display:none}
+#p-custo .qp-res summary::before{content:"\\25B8";display:inline-block;width:1.2rem;transition:transform .15s}
+#p-custo .qp-res details[open]>summary::before{transform:rotate(90deg)}
+#p-custo .qp-res summary+table{margin-top:.5rem}
 #p-custo .qp-res table{width:100%;border-collapse:collapse}
 #p-custo .qp-res th,#p-custo .qp-res td{font-size:.95rem;padding:.25rem .5rem;border-bottom:1px solid #e5e5e5;text-align:left}
 </style>`);
@@ -459,7 +463,8 @@ function qpEquipe(box,opt={}){
       tb.append(el('tr',{},el('th',{colSpan:4,style:'background:#f5f7fa'},`${y} — ${ls.length} a tirar`)));
       ls.forEach(l=>tb.append(el('tr',{},el('td',{},l.nome),el('td',{},l.n),el('td',{},'Período aquisitivo completo em '+br(l.x.aq)),el('td',{className:l.x.vencida?'st vc':'st av'},(l.x.vencida?'Vencida, limite ':'Limite ')+br(l.x.lim)))));
     }
-    alvo.replaceChildren(el('h3',{},'Planejamento de férias — a tirar em '+ano+' e '+(ano+1)),el('table',{},tb));
+    const aberto=alvo.querySelector('details')?.open;
+    alvo.replaceChildren(el('details',{open:!!aberto},el('summary',{},'Planejamento de férias — a tirar em '+ano+' e '+(ano+1)),el('table',{},tb)));
   };
   const painel=(b,n)=>{
     const lista=D[b][n]=D[b][n]||[],tr=document.querySelector(`#p-custo tr[data-qpn="${b}|${n}"]`),real=+tr?.cells[1]?.querySelector('input')?.value||0;
