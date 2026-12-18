@@ -36,6 +36,7 @@ textarea{min-height:70px;resize:vertical}
 /* resultados */
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:0 0 12px}
 .kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px}.kpi dt{font-size:12px;color:var(--mut)}.kpi dd{margin:0}.kv{font-size:26px;font-weight:700;color:var(--pri)}.ks{font-size:12px;color:var(--mut)}
+.kmeta{grid-column:1/-1}.kmeta .kn{display:flex;flex-wrap:wrap;gap:8px 36px;margin:4px 0 10px}.kmeta .kn div{min-width:120px}.kmeta .kn span{display:block;font-size:12px;color:var(--mut)}.kmeta .kn b{font-size:24px;font-weight:700;color:var(--pri)}.kmeta .kn .ok{color:#2e9d4f}.kbar{display:flex;height:22px;border-radius:11px;overflow:hidden;background:#f8c9c4}.kbar i{display:block;height:100%}.kbar .a{background:#2f5597}.kbar .t{background:#6c9bd2}.kbar.ok .a,.kbar.ok .t{background:#2e9d4f}.klg{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:8px;font-size:12px;color:var(--mut)}.klg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 #info{color:var(--mut);font-size:12px;margin:0 0 10px}#err{color:var(--bad);font-weight:700}
 .filtros{display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;margin:0 0 12px;border:0;padding:0}.filtros label{margin:0}.filtros select{min-width:230px}.filtros .chk{display:flex;gap:6px;align-items:center;color:var(--ink);font-size:13px;padding-bottom:8px}.chk input{width:auto}
 .bar{display:flex;gap:4px;flex-wrap:wrap;align-items:flex-end;border-bottom:2px solid var(--pri)}
@@ -443,6 +444,17 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     if (!S.full) return;
     S.cic = null; S.res = Core.view(S.full, $('fGestor').value, $('fCons').value, $('hideNoG').checked, $('fEquipe').value); S.sort = {}; draw();
   }
+  /* card "Meta x vendido x falta" (segue os filtros: usa o mesmo resultado dos demais cards) */
+  function metaCard(t) {
+    const m = t.meta, pc = x => m ? Math.max(0, Math.min(100, x / m * 100)) : 0, pa = pc(t.ac), pt = Math.min(100 - pa, pc(t.tp)), ok = m > 0 && t.tot >= m;
+    const d = el('div', 'kpi kmeta'), n = el('div', 'kn'), nb = (l, v, c) => { const x = el('div'), b = el('b', c || '', v); x.append(el('span', '', l), b); return x; };
+    n.append(nb('Meta total do período', nf(m)), nb('Já vendido', `${nf(t.tot)} (${pf(t.pct)})`), nb(ok ? 'Situação' : 'Falta', ok ? 'Meta atingida' : nf(t.falta), ok ? 'ok' : ''));
+    const bar = el('div', 'kbar' + (ok ? ' ok' : '')); bar.setAttribute('role', 'img'); bar.setAttribute('aria-label', `Vendido ${nf(t.tot)} de ${nf(m)}, falta ${nf(t.falta)}`);
+    [['a', pa], ['t', pt]].forEach(([c, w]) => { const i = el('i', c); i.style.width = w + '%'; bar.append(i); });
+    const lg = el('div', 'klg'), li = (c, tx) => { const s = el('span'), i = el('i'); i.style.background = c; s.append(i, tx); return s; };
+    lg.append(li('#2f5597', `Acelerador ${nf(t.ac)}`), li('#6c9bd2', `Topo ${nf(t.tp)}`), li('#f8c9c4', 'O que falta para a meta'));
+    d.append(el('dt', 'kl', 'Meta do período: quanto falta'), n, bar, lg); return d;
+  }
   function draw() {
     const r = S.res, t = r.totals;
     const k = (l, v, s) => { const d = el('div', 'kpi'), dd = el('dd'); dd.append(el('div', 'kv', v), el('div', 'ks', s || '')); d.append(el('dt', 'kl', l), dd); return d; };
@@ -453,6 +465,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       k('Qualificados no período', S.temDq ? nf(t.qp) : '—', S.temDq ? 'Pela Data Qualificado (pagos ou não) · não entram na meta' : 'Arquivo do Topo sem a coluna Data Qualificado'),
       k('Qualificados (falta pagar)', nf(t.qual), 'Qualificados sem matrícula, de qualquer data'),
       k('Potencial', nf(t.pot), `${pf(t.pctPot)} da meta · faltariam ${nf(t.faltaPot)}`));
+    $('kpis').append(metaCard(t));
     const sd = r.rows.filter(x => x.semDados).length;
     const fl = [$('fGestor').value && 'gestor ' + $('fGestor').value, $('fCons').value && 'consultor ' + $('fCons').value, $('fEquipe').value && 'equipe ' + $('fEquipe').value].filter(Boolean);
     $('info').textContent = (fl.length ? 'FILTRADO: ' + fl.join(' + ') + ' · ' : '') + (sd ? `${sd} consultor(es) sem dados no período (listados com zero) · ` : '') + (r.excl.n ? `Fora da base (sem gestor ou gestor Jhonatan): ${r.excl.n} consultores, ${nf(r.excl.vendas)} vendas e ${nf(r.excl.qual)} qualificados · ` : '') + `Período ${dmy(S.p.ini)} a ${dmy(S.p.fim)} · ${r.nDays} dias úteis (seg-sáb, sem domingo e feriados)` +
