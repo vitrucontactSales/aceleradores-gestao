@@ -290,6 +290,8 @@ async function QuadroProcessos(box){
   qpCusto(box);
   qpGeral(box);
   qpEquipe(box);
+  qpPeriodo(box);
+  qpRotulos(box);
 }
 // aba "Custo da equipe": premissas fixas no topo, uma aba por bandeira e cada nível num card.
 // Só CSS e rótulos: os campos e as contas do quadro não mudam.
@@ -488,7 +490,7 @@ function qpEquipe(box,opt={}){
   const anexar=()=>{
     p.querySelectorAll('table.qp-ent tbody tr').forEach(tr=>{
       if(tr.classList.contains('qp-pn')||tr.dataset.qpn||!tr.querySelector('input'))return;
-      const n=tr.cells[0].textContent.trim().split(/\s{2,}|\n/)[0].trim().replace(/Consultor Terceiro.*/,'Consultor Terceiro'),b=bandeira(tr);
+      const t0=tr.cells[0].textContent.trim().split(/\s{2,}|\n/)[0].trim().replace(/Consultor Terceiro.*/,'Consultor Terceiro'),n=QP_REV.get(t0)||t0,b=bandeira(tr);
       if(!NIV.includes(n)){return}
       tr.dataset.qpn=b+'|'+n;
       const bt=el('button',{type:'button',className:'qp-car','aria-expanded':'false',title:'Ver pessoas e férias'},n),pn=el('tr',{className:'qp-pn',hidden:true},el('td',{colSpan:20}));
@@ -507,4 +509,25 @@ function qpEquipe(box,opt={}){
     }
     anexar();new MutationObserver(()=>anexar()).observe(p,{childList:true,subtree:true});
   })();
+}
+// Cargos como a folha chama (só o texto exibido; as chaves dos dados continuam as mesmas).
+const QP_ROT=[['Gerente','Coordenador de Vendas'],['Supervisor','Supervisor de Vendas'],['Analista','Analista de Vendas'],['Consultor EAD','Assistente de Vendas EAD'],['Consultor Presencial','Assistente de Vendas Presencial'],['Consultor Interno (presencial)','Assistente de Vendas Interno']],QP_REV=new Map(QP_ROT.map(([a,b])=>[b,a]));
+function qpRotulos(box){
+  const m=new Map(QP_ROT),rel=()=>{const w=document.createTreeWalker(box,NodeFilter.SHOW_TEXT);for(let n;n=w.nextNode();){const t=n.nodeValue.trim();if(m.has(t))n.nodeValue=n.nodeValue.replace(t,m.get(t))}};
+  rel();new MutationObserver(rel).observe(box,{childList:true,subtree:true,characterData:true});
+}
+// Comparativo do custo por nível: botões Dia | Mês | Ano, uma tabela por vez.
+function qpPeriodo(box){
+  const p=box.querySelector('#p-custo');if(!p||p.dataset.qpPer)return;p.dataset.qpPer=1;
+  let sel='mês';const N=[['dia','Dia'],['mês','Mês'],['ano','Ano']];
+  document.head.insertAdjacentHTML('beforeend','<style>#p-custo .qp-per{display:flex;gap:.5rem;margin:.5rem 0 .75rem}#p-custo .qp-per button{border:2px solid var(--qc,#124e78);background:#fff;color:#222;border-radius:.5rem;padding:.25rem 1.1rem;font-size:1rem;font-weight:700;cursor:pointer}#p-custo .qp-per button[aria-pressed=true]{background:var(--qc,#124e78);color:var(--ql,#fff)}</style>');
+  const aplicar=()=>p.querySelectorAll('.res').forEach(r=>{
+    const hs=[...r.querySelectorAll(':scope>h4')].filter(h=>/^Por (mês|dia|ano)/i.test(h.textContent.trim()));if(hs.length<3)return;
+    let bar=r.querySelector(':scope>.qp-per');
+    if(!bar){bar=document.createElement('div');bar.className='qp-per';
+      N.forEach(([k,t])=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.dataset.k=k;b.onclick=()=>{sel=k;aplicar()};bar.append(b)});hs[0].before(bar)}
+    bar.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===sel));
+    hs.forEach(h=>{const k=h.textContent.trim().toLowerCase().match(/mês|dia|ano/)[0];h.style.display='none';h.nextElementSibling.style.display=k===sel?'':'none'});
+  });
+  aplicar();new MutationObserver(aplicar).observe(p,{childList:true,subtree:true});
 }
