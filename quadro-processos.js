@@ -202,7 +202,7 @@ async function QuadroProcessos(box){
     band.insertAdjacentHTML('afterend',`<div class="card mb-3 qp"><div class="card-body">
       <button type="button" class="btn btn-success fw-bold mb-2">+ Novo processo</button>
       <div class="d-flex flex-wrap gap-2 align-items-center"><b>Processo</b><select class="form-select form-select-sm w-auto" aria-label="Processo ${b}"></select>
-      <input class="form-control form-control-sm w-auto" maxlength="20" placeholder="Nome (ex.: ${b==='Unicesumar'?'52.2027':'27.2'})" aria-label="Nome do processo ${b}">
+      <input class="form-control form-control-sm w-auto" maxlength="20" placeholder="Nome (ex.: ${b==='Unicesumar'?'522027':'27.2'})" aria-label="Nome do processo ${b}">
       <button type="button" class="btn btn-sm btn-primary">Salvar</button><button type="button" class="btn btn-sm btn-outline-danger">Excluir</button><span class="small" role="status"></span></div>
       <div class="d-flex flex-wrap gap-3 align-items-end mt-3">${[['ini','Data inicial'],['fim','Data final']].map(([k,t])=>`<label class="small">${t}<input type="date" class="form-control form-control-sm qp-data" data-c="${k}"></label>`).join('')}<span class="fw-bold qp-dias"></span>
       <label class="small">Total EAD + Terceiro<input type="number" min="0" class="form-control form-control-sm qp-tot" data-g="ead"></label>
@@ -214,6 +214,8 @@ async function QuadroProcessos(box){
       <div class="table-responsive mt-2"><table class="table table-sm mb-0"><thead><tr><th>Processo<th>Início<th>Fim<th>Meta total<th>Situação</thead><tbody></tbody></table></div></div></div>`);
     const q=col.querySelector('.qp'),sel=q.querySelector('select'),nome=q.querySelector('input'),[bn,bs,bx]=q.querySelectorAll('button'),datas=[...q.querySelectorAll('.qp-data')],linhas=[...q.querySelectorAll('.qp-calc tr[data-i]')],sub=q.querySelector('.qp-sub'),[tEad,tPres]=q.querySelectorAll('.qp-tot'),geral=q.querySelector('.qp-geral'),pe=q.querySelector('tfoot tr'),dias=q.querySelector('.qp-dias'),msg=q.querySelector('[role=status]'),tb=q.querySelector('tbody:not(.qp-calc)');
     let lista=[];
+    // código do processo na Unicesumar: só números (512027)
+    const cod=n=>b==='Unicesumar'?n.replace(/\D/g,''):n;
     // o bloco é um espelho dos campos do quadro: lê deles e grava neles (nada duplicado no banco)
     const campo=(i,k)=>col.querySelector(`.sim-in[data-i="${i}"][data-k="${k}"]`);
     const gravar=(i,k,v)=>{const e=campo(i,k);if(e){e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))}};
@@ -267,20 +269,21 @@ async function QuadroProcessos(box){
     datas.forEach(e=>e.onchange=()=>ETAPAS.forEach(([i])=>gravar(i,e.dataset.c,e.value)));
     linhas.forEach(tr=>tr.querySelectorAll('input').forEach(e=>e.oninput=()=>gravar(tr.dataset.i,e.dataset.c,e.value)));
     col.addEventListener('input',e=>{if(e.target.matches('.sim-in'))pintar()});
-    const abrir=n=>{const p=lista.find(x=>x.nome===n);sel.value=nome.value=p?n:'';cfg.value='';if(p)aplicar(p.dados);ligar();pintar()};
+    const abrir=n=>{const p=lista.find(x=>x.nome===n);sel.value=p?n:'';nome.value=p?cod(n):'';cfg.value='';if(p)aplicar(p.dados);ligar();pintar()};
     const carregar=async atual=>{
       const hoje=new Date().toLocaleDateString('sv-SE');
       lista=(await db.listar(b)).map(p=>({...p,...qpResumo(p.dados,hoje)})).sort((x,y)=>x.ini.localeCompare(y.ini));
-      sel.replaceChildren(new Option('— novo —',''),...lista.map(p=>new Option(p.nome,p.nome)));
+      sel.replaceChildren(new Option('— novo —',''),...lista.map(p=>new Option(cod(p.nome),p.nome)));
       tb.replaceChildren(...lista.map(p=>{const tr=document.createElement('tr');tr.style.cursor='pointer';tr.onclick=()=>abrir(p.nome);
-        for(const t of [p.nome,br(p.ini),br(p.fim),n0(p.meta),p.sit])tr.insertCell().textContent=t;return tr}));
+        for(const t of [cod(p.nome),br(p.ini),br(p.fim),n0(p.meta),p.sit])tr.insertCell().textContent=t;return tr}));
+      col.qpLista=lista;
       abrir(atual??(lista.find(p=>p.sit.startsWith('em andamento'))||lista[0])?.nome);
     };
     const tentar=async(f,txt)=>{try{await f();msg.textContent=txt}catch(e){console.warn('processos',e);msg.textContent='Falha: '+(e.message||e)}};
     bn.onclick=()=>{abrir('');ETAPAS.forEach(([i])=>gravar(i,'meta',''));pintar();msg.textContent='Novo: preencha o nome, as datas e as metas e clique em Salvar.';nome.focus()};
     sel.onchange=()=>{abrir(sel.value);msg.textContent=''};
-    bs.onclick=()=>{const n=nome.value.trim();if(!n)return msg.textContent='Informe o nome do processo.';tentar(async()=>{await db.salvar(b,n,ler());await carregar(n)},'Salvo.')};
-    bx.onclick=()=>{const n=sel.value;if(n&&confirm('Excluir o processo '+n+' da '+b+'?'))tentar(async()=>{await db.excluir(b,n);await carregar()},'Excluído.')};
+    bs.onclick=()=>{const n=cod(nome.value.trim()),velho=sel.value;if(!n)return msg.textContent='Informe o nome do processo.';tentar(async()=>{await db.salvar(b,n,ler());if(velho&&velho!==n&&cod(velho)===n)await db.excluir(b,velho);await carregar(n)},'Salvo.')};
+    bx.onclick=()=>{const n=sel.value;if(n&&confirm('Excluir o processo '+cod(n)+' da '+b+'?'))tentar(async()=>{await db.excluir(b,n);await carregar()},'Excluído.')};
     qpCalendario(q,col);
     new MutationObserver(()=>qpTicketResultado(col)).observe(col,{childList:true,subtree:true});qpTicketResultado(col);
     box.querySelector('#p-custo')?.addEventListener('input',()=>{col.querySelectorAll('.qp-ret,.qp-tkc').forEach(x=>x.remove());qpTicketResultado(col)});
