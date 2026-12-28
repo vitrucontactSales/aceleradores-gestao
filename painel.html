@@ -126,7 +126,7 @@ header.menu .tag{font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;
     <div class="pgrid">
     <fieldset><legend>Metas</legend>
       <div class="grid">
-        <div><label for="metaDia">Meta por consultor por dia</label><input type="number" id="metaDia" value="3" min="0" step="1"></div>
+        
         <div><label for="ho">Home Office a partir de (vendas na semana)</label><input type="number" id="ho" value="21" min="0"></div>
         <div><label for="folga">Folga a partir de (vendas na semana)</label><input type="number" id="folga" value="24" min="0"></div>
       </div>
@@ -160,9 +160,10 @@ header.menu .tag{font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;
       <p id="err" role="alert"></p>
       <dl class="kpis" id="kpis"></dl>
       <p id="info" role="status" aria-live="polite"></p>
-      <p id="calcMeta" role="status" style="font-weight:700;font-size:15px;margin:8px 0"></p>
+      <p id="calcMeta" role="status" style="white-space:pre-line;font-weight:700;font-size:15px;margin:8px 0"></p>
       <form class="card filtros" id="filtros" aria-label="Filtros dos resultados" onsubmit="return false">
         <div><label for="fCiclo">Processo de vendas</label><select id="fCiclo"><option value="">Período manual</option><option value="51">Processo 51</option><option value="52">Processo 52</option><option value="53">Processo 53</option><option value="54">Processo 54</option></select></div>
+        <div><label for="metaDia">Vendas por dia (meta estipulada)</label><input type="number" id="metaDia" value="3" min="0" step="0.1"></div>
         <div><label for="diasSem">Dias por semana</label><select id="diasSem"><option value="5">5 dias (seg–sex)</option><option value="6">6 dias (seg–sáb)</option></select></div>
         <div><label for="ini">Data início</label><input type="date" id="ini"></div>
         <div><label for="fim">Data fim</label><input type="date" id="fim"></div>
@@ -320,7 +321,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
  * @copyright Louis-Dominique Dubeau
  */function n(e){return e>=65&&e<=90||95===e||e>=97&&e<=122||e>=192&&e<=214||e>=216&&e<=246||e>=248&&e<=767||e>=880&&e<=893||e>=895&&e<=8191||e>=8204&&e<=8205||e>=8304&&e<=8591||e>=11264&&e<=12271||e>=12289&&e<=55295||e>=63744&&e<=64975||e>=65008&&e<=65533||e>=65536&&e<=983039}Object.defineProperty(r,"__esModule",{value:!0}),r.NC_NAME_START_CHAR="A-Z_a-z\xc0-\xd6\xd8-\xf6\xf8-\u02ff\u0370-\u037d\u037f-\u1fff\u200c-\u200d\u2070-\u218f\u2c00-\u2fef\u3001-\ud7ff\uf900-\ufdcf\ufdf0-\ufffd\ud800\udc00-\udb7f\udfff",r.NC_NAME_CHAR="-"+r.NC_NAME_START_CHAR+".0-9\xb7\u0300-\u036f\u203f-\u2040",r.NC_NAME_START_CHAR_RE=new RegExp("^["+r.NC_NAME_START_CHAR+"]$","u"),r.NC_NAME_CHAR_RE=new RegExp("^["+r.NC_NAME_CHAR+"]$","u"),r.NC_NAME_RE=new RegExp("^["+r.NC_NAME_START_CHAR+"]["+r.NC_NAME_CHAR+"]*$","u"),r.isNCNameStartChar=n,r.isNCNameChar=function(e){return n(e)||45===e||46===e||e>=48&&e<=57||183===e||e>=768&&e<=879||e>=8255&&e<=8256}},{}]},{},[15])(15)}));
 //# sourceMappingURL=exceljs.min.js.map</script>
-<script src="core.js?v=4"></script><script src="idb.js"></script>
+<script src="core.js?v=5"></script><script src="idb.js"></script>
 <script>(() => {
   const $ = id => document.getElementById(id);
   const S = { acel: null, topo: null, res: null, sort: {}, tab: 'cons' };
@@ -471,13 +472,37 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     d.append(el('dt', 'kl', 'Meta do período: quanto falta'), n, bar, lg); return d;
   }
   const semTxt = () => S.p && S.p.diasSemana === 5 ? 'seg-sex' : 'seg-sáb';
+  /* meta real: linha EAD do quadro de processos; gestor lê pela função quadro_meta (sql/quadro_meta.sql) */
+  async function carregarQuadro() {
+    let { data, error } = await SB.rpc('quadro_meta', { p_bandeira: 'Unicesumar' });
+    if (error || !data) {
+      const q = await SB.from('quadro_processos').select('nome,dados').eq('bandeira', 'Unicesumar');
+      const v = (d, k) => d[`{"i":"0","k":"${k}"}`];
+      data = (q.data || []).map(x => ({ nome: x.nome, meta: v(x.dados, 'meta'), ini: v(x.dados, 'ini'), fim: v(x.dados, 'fim') }));
+    }
+    S.quadro = data;
+  }
+  const quadroAtual = () => (S.quadro || []).find(x => x.ini === S.p.ini && x.fim === S.p.fim && Number(x.meta) > 0);
+  const estipTotal = () => Core.view(S.full, '', '', $('hideNoG').checked, '').totals.meta; // soma das metas estipuladas, sem filtro
+  /* filtrado por gestor/consultor: a meta real é rateada na mesma proporção da estipulada */
+  function comReal(t) {
+    const q = quadroAtual(), base = q ? estipTotal() : 0;
+    if (!base) return t;
+    const meta = Math.round(Number(q.meta) * t.meta / base), falta = v => Math.max(0, meta - v);
+    return { ...t, meta, falta: falta(t.tot), pct: meta ? t.tot / meta : null, pctPot: meta ? t.pot / meta : null, faltaPot: falta(t.pot) };
+  }
+
   function draw() {
-    const r = S.res, t = r.totals;
-    $('calcMeta').textContent = `Meta por consultor = ${S.p.metaDia} vendas × ${r.nDays} dias (${semTxt()}, sem feriados) = ${nf(r.metaPer)}`;
+    const r = S.res, t = comReal(r.totals), q = quadroAtual();
+    const d2 = x => x.toLocaleString('pt-BR', { maximumFractionDigits: 2 }), base = q ? estipTotal() : 0;
+    const est = `Meta estipulada: ${d2(S.p.metaDia)} vendas × ${r.nDays} dias (${semTxt()}, sem feriados) = ${nf(r.metaPer)} por consultor`;
+    $('calcMeta').textContent = base
+      ? `Meta real (quadro de processos): ${nf(Number(q.meta))} no total = ${nf(Math.round(q.meta * r.metaPer / base))} por consultor desde o início (${d2(q.meta * S.p.metaDia / base)} vendas/dia)\n${est} · equipe ${nf(base)} · ${base >= q.meta ? 'folga de ' + nf(base - q.meta) : 'FALTAM ' + nf(q.meta - base) + ' para cobrir a meta real'}`
+      : est;
     const k = (l, v, s) => { const d = el('div', 'kpi'), dd = el('dd'); dd.append(el('div', 'kv', v), el('div', 'ks', s || '')); d.append(el('dt', 'kl', l), dd); return d; };
     $('kpis').replaceChildren(
       k('Total de vendas', nf(t.tot), `Acelerador ${nf(t.ac)} + Topo ${nf(t.tp)}`),
-      k('Meta do período', nf(t.meta), `${t.ativo} consultores ativos × ${r.metaPer} (${r.nDays} dias × ${S.p.metaDia})`),
+      k('Meta do período', nf(t.meta), q ? `Meta real do quadro de processos · estipulada ${nf(r.totals.meta)}` : `${t.ativo} consultores ativos × ${r.metaPer} (${r.nDays} dias × ${S.p.metaDia})`),
       k('% da meta', pf(t.pct), `Faltam ${nf(t.falta)}`),
       k('Qualificados no período', S.temDq ? nf(t.qp) : '—', S.temDq ? 'Pela Data Qualificado (pagos ou não) · não entram na meta' : 'Arquivo do Topo sem a coluna Data Qualificado'),
       k('Qualificados (falta pagar)', nf(t.qual), 'Qualificados sem matrícula, de qualquer data'),
@@ -884,7 +909,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     try {
       await carregarExt();
       const M = { cons: mConsolidado(true), sem: mSemanal(), dia: mDiario(), ges: mGestor(), cic: mCiclos(), cicR: mCicloResumo(), insc: mInscritos(), sg: mSemGestor(), md: mMedia() };
-      const r = S.res, t = r.totals, p = S.p;
+      const r = S.res, t = comReal(r.totals), p = S.p;
       const filt = [$('fGestor').value && 'Gestor: ' + $('fGestor').value, $('fCons').value && 'Consultor: ' + $('fCons').value, $('fEquipe').value && 'Equipe: ' + $('fEquipe').value, $('hideNoG').checked && 'Sem gestor ocultados', qAluno() && 'Leads filtrados por matrícula/CPF/RA: ' + qAluno()].filter(Boolean).join(' | ') || 'Sem filtros';
       const sub = `Período ${dmy(p.ini)} a ${dmy(p.fim)} · ${r.nDays} dias úteis · meta ${p.metaDia}/dia · ${filt} · gerado em ${new Date().toLocaleString('pt-BR')}`;
       const wb = new ExcelJS.Workbook(); wb.creator = 'Painel de Vendas'; wb.created = new Date();
@@ -895,7 +920,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       const sec = (row, txt) => { rs.mergeCells(row, 1, row, 3); const x = rs.getCell(row, 1); x.value = txt; x.font = { name: 'Arial', bold: true, color: { argb: 'FFFFFFFF' } }; x.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F3864' } }; };
       const line = (row, a, b, fmt, note) => { const x = rs.getCell(row, 1), y = rs.getCell(row, 2), z = rs.getCell(row, 3); x.value = a; y.value = b; z.value = note || ''; x.font = { name: 'Arial', size: 10 }; y.font = { name: 'Arial', size: 10, bold: true }; z.font = { name: 'Arial', size: 9, color: { argb: 'FF5D6779' } }; y.alignment = { horizontal: 'right' }; if (fmt) y.numFmt = fmt; [x, y, z].forEach(c => c.border = { bottom: BORD }); };
       sec(4, 'Indicadores');
-      [['Total de vendas', t.tot, '#,##0', `Acelerador ${nf(t.ac)} + Topo ${nf(t.tp)}`], ['Meta do período', t.meta, '#,##0', `${t.ativo} consultores ativos × ${r.metaPer}`], ['% da meta', t.pct, '0.0%', ''], ['Falta para a meta', t.falta, '#,##0', ''],
+      [['Total de vendas', t.tot, '#,##0', `Acelerador ${nf(t.ac)} + Topo ${nf(t.tp)}`], ['Meta do período', t.meta, '#,##0', quadroAtual() ? 'Meta real do quadro de processos' : `${t.ativo} consultores ativos × ${r.metaPer}`], ['% da meta', t.pct, '0.0%', ''], ['Falta para a meta', t.falta, '#,##0', ''],
         ['Qualificados (falta pagar)', t.qual, '#,##0', 'Não entram no cálculo'], ['Potencial (vendas + qualificados)', t.pot, '#,##0', ''], ['% da meta com qualificados', t.pctPot, '0.0%', '']].forEach((x, i) => line(5 + i, ...x));
       sec(13, 'Parâmetros usados');
       [['Período', `${dmy(p.ini)} a ${dmy(p.fim)}`], [`Dias úteis (${semTxt()}, sem feriados)`, r.nDays], ['Meta por consultor por dia', p.metaDia], ['Home Office a partir de (vendas na semana)', p.ho], ['Folga a partir de (vendas na semana)', p.folga],
@@ -1346,6 +1371,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   async function atualizarTudo() {
     S.ultimo = Date.now();
     try { await carregarCompartilhado(); } catch (e) { $('shInfo').textContent = 'erro: ' + e.message; }
+    try { await carregarQuadro(); } catch (e) { S.quadro = []; }
     try { await carregarAcelSupabase(); } catch (e) { status('stAcel', 'erro ao carregar do banco: ' + e.message, false); }
     $('shInfo').textContent = `${S.cfgTxt} · banco lido às ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
   }
