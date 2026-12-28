@@ -472,15 +472,18 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     d.append(el('dt', 'kl', 'Meta do período: quanto falta'), n, bar, lg); return d;
   }
   const semTxt = () => S.p && S.p.diasSemana === 5 ? 'seg-sex' : 'seg-sáb';
-  /* meta real: linha EAD do quadro de processos; gestor lê pela função quadro_meta (sql/quadro_meta.sql) */
+  /* meta real: linha EAD do quadro. Admin/gerente lê o quadro e publica só meta e período; os demais perfis leem o publicado */
   async function carregarQuadro() {
-    let { data, error } = await SB.rpc('quadro_meta', { p_bandeira: 'Unicesumar' });
-    if (error || !data) {
-      const q = await SB.from('quadro_processos').select('nome,dados').eq('bandeira', 'Unicesumar');
-      const v = (d, k) => d[`{"i":"0","k":"${k}"}`];
-      data = (q.data || []).map(x => ({ nome: x.nome, meta: v(x.dados, 'meta'), ini: v(x.dados, 'ini'), fim: v(x.dados, 'fim') }));
+    const q = await SB.from('quadro_processos').select('nome,dados').eq('bandeira', 'Unicesumar');
+    const v = (d, k) => d[`{"i":"0","k":"${k}"}`];
+    const linhas = (q.data || []).map(x => ({ nome: x.nome, meta: v(x.dados, 'meta'), ini: v(x.dados, 'ini'), fim: v(x.dados, 'fim') }));
+    const pub = await SB.from('portal_painel_dados').select('valor').eq('chave', 'meta_quadro').maybeSingle();
+    const antes = pub.data?.valor?.linhas || [], txt = l => JSON.stringify(l.map(x => [x.nome, x.meta, x.ini, x.fim]).sort());
+    if (linhas.length && txt(linhas) !== txt(antes)) {
+      const { error } = await SB.from('portal_painel_dados').upsert({ chave: 'meta_quadro', valor: { linhas }, atualizado_por: meuNome() || 'admin', atualizado_em: new Date().toISOString() });
+      if (error) $('stGeral').textContent = 'Meta não compartilhada com os gestores: ' + error.message;
     }
-    S.quadro = data;
+    S.quadro = linhas.length ? linhas : antes;
   }
   const quadroAtual = () => (S.quadro || []).find(x => x.ini === S.p.ini && x.fim === S.p.fim && Number(x.meta) > 0);
   const estipTotal = () => Core.view(S.full, '', '', $('hideNoG').checked, '').totals.meta; // soma das metas estipuladas, sem filtro
