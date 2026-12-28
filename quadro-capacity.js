@@ -3,6 +3,14 @@
 const QP_B=['Unicesumar','Uniasselvi'],QP_TIPO={venda:'Por venda',mes:'Por mês, por pessoa',meta:'Uma vez por meta batida, por pessoa',pct:'% do salário'};
 const qpDados={};
 const qpPadrao=b=>{const c={};if(b==='Unicesumar')for(const i of[3,4])c[i]=[{nome:'Comissão',tipo:'venda',valor:4.8},...[[30,1000],[60,1500],[100,2000]].map(([marco,valor])=>({nome:'Premiação '+marco+'%',tipo:'meta',valor,marco}))];return{campos:c,custo:{}}};
+// todo cargo tem comissão e premiação (entram zeradas; o que já existe fica). A marca "todos" respeita exclusões depois.
+function qpTodosCargos(b,d){
+  if(d.todos)return;d.todos=1;
+  for(const i of[0,1,2,'s',3,...(b==='Unicesumar'?[4]:[])]){
+    const l=d.campos[i]||=[];
+    for(const f of[{nome:'Comissão',tipo:'venda',valor:0},...[30,60,100].map(marco=>({nome:'Premiação '+marco+'%',tipo:'meta',valor:0,marco}))])if(!l.some(x=>x.nome===f.nome))l.push(f);
+  }
+}
 // valor do campo no processo: base = vendas do cargo no cenário; s = 30, 60 ou 100
 function qpConta(f,base,pessoas,sal,meses,s){
   return f.tipo==='venda'?f.valor*base:f.tipo==='mes'?f.valor*pessoas*meses:f.tipo==='pct'?sal*f.valor/100*pessoas*meses:f.marco<=s?f.valor*pessoas:0}
@@ -21,6 +29,7 @@ async function qpCarregar(){
   // sem leitura não grava: evita sobrescrever o que já está salvo
   if(r.error)throw r.error;
   for(const b of QP_B)qpDados[b]=r.data.find(x=>x.bandeira===b)?.dados||qpPadrao(b);
+  for(const b of QP_B)qpTodosCargos(b,qpDados[b]);
   const p=document.getElementById('p-custo');
   for(const e of p.querySelectorAll('input,select')){
     if(e.closest('.qp-pn')||e.readOnly||e.dataset.s||!Object.keys(e.dataset).length)continue;
