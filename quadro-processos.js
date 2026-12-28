@@ -426,17 +426,22 @@ function qpEquipe(box,opt={}){
 #p-custo .qp-ent tr.qp-pn .qp-pes>tr:nth-child(odd)>td{border-top:3px solid #0b4a7a!important}
 #p-custo .qp-ent tr.qp-pn table tr{display:table-row;border:0;border-radius:0;box-shadow:none;padding:0;margin:0;background:transparent;overflow:visible}
 #p-custo .qp-ent tr.qp-pn table tr+tr{border-top:1px solid #e5e5e5}
-#p-custo .qp-ent tr.qp-pn table td,#p-custo .qp-ent tr.qp-pn table th{display:table-cell!important;flex:none!important;margin:0!important;background:transparent!important;color:#222!important;font-size:.95rem;border:0}
-#p-custo .qp-ent tr.qp-pn table th{font-size:.82rem}
+#p-custo .qp-ent tr.qp-pn table td,#p-custo .qp-ent tr.qp-pn table th{display:table-cell!important;flex:none!important;margin:0!important;background:transparent!important;color:#222!important;font-size:1.15rem;border:0}
+#p-custo .qp-ent tr.qp-pn table th{font-size:1.1rem}
 #p-custo .qp-pn table{width:100%;border-collapse:collapse}
-#p-custo .qp-pn th{font-size:.82rem;text-align:left;padding:.2rem .4rem;color:#444}
-#p-custo .qp-pn td{display:table-cell!important;padding:.25rem .4rem!important;vertical-align:top;font-size:.95rem}
+#p-custo .qp-pn td:first-child{overflow-x:auto}
+#p-custo .qp-pn .small,#p-custo .qp-pn summary{font-size:1.1rem}
+#p-custo .qp-pn .btn{font-size:1.15rem;font-weight:700;padding:.4rem 1rem;white-space:nowrap}
+#p-custo .qp-pn label{font-size:1.05rem;font-weight:700;margin:0}
+#p-custo .qp-pn th{font-size:1.1rem;text-align:left;padding:.2rem .4rem;color:#444}
+#p-custo .qp-pn td{display:table-cell!important;padding:.25rem .4rem!important;vertical-align:top;font-size:1.15rem}
 #p-custo .qp-pn td::before{content:none!important}
-#p-custo .qp-pn input{max-width:none;height:2rem;font-size:1rem;font-weight:500;width:100%}
-#p-custo .qp-pn input[type=date]{width:9.5rem}
-#p-custo .qp-pn .chip{display:inline-flex;gap:.3rem;align-items:center;background:#eef3f8;border-radius:1rem;padding:.1rem .2rem .1rem .6rem;margin:0 .3rem .3rem 0;font-size:.9rem}
+#p-custo .qp-pn input{max-width:none;height:2.6rem;font-size:1.25rem;font-weight:500;width:100%}
+#p-custo .qp-pn input[type=date]{width:11.5rem}
+#p-custo .qp-pn .chip{display:inline-flex;gap:.3rem;align-items:center;background:#eef3f8;border-radius:1rem;padding:.1rem .2rem .1rem .6rem;margin:0 .3rem .3rem 0;font-size:1.1rem}
 #p-custo .qp-pn .chip button,#p-custo .qp-pn .rm{border:0;background:transparent;font-weight:700;cursor:pointer;color:#a00}
-#p-custo .qp-pn .st{font-weight:600;font-size:.9rem}
+#p-custo .qp-pn .rm{font-size:1.6rem;border:1px solid #a00;border-radius:.4rem;padding:0 .7rem}
+#p-custo .qp-pn .st{font-weight:600;font-size:1.1rem}
 #p-custo .qp-pn .st.ok{color:#1b7a3a}#p-custo .qp-pn .st.av{color:#a86500}#p-custo .qp-pn .st.vc{color:#b00020}
 #p-custo .qp-res{background:#fff;border:2px solid var(--qc);border-radius:.75rem;padding:.75rem 1rem;margin-bottom:1rem}
 #p-custo .qp-res summary{cursor:pointer;font-size:1.1rem;font-weight:700;list-style:none}
@@ -475,7 +480,9 @@ function qpEquipe(box,opt={}){
     alvo.replaceChildren(el('details',{open:!!aberto},el('summary',{},'Planejamento de férias — a tirar em '+ano+' e '+(ano+1)),el('table',{},tb)));
   };
   // valores por pessoa: o campo do cargo passa a mostrar a média de quem está preenchido (1 pessoa = valor real)
-  const CAMPOS=[['sal','Salário'],['bon','Bonificação'],['pre','Premiação'],['he','Hora extra (h/dia)'],['med','Assist. médica'],['ali','Alimentação'],['vt','Transporte']];
+  const CAMPOS=[['sal','Salário'],['bon','Bonificação'],['pre','Premiação'],['he','Hora extra (h/dia)'],['med','Assist. médica'],['ali','Alimentação'],['vt','Transporte'],['com','Comissão (R$/venda)']];
+  // na tela, comissão e premiação vêm logo após o salário; a ordem do CAMPOS é a das colunas coladas do Excel
+  const TELA=['sal','com','pre','bon','he','med','ali','vt'].map(k=>CAMPOS.find(c=>c[0]===k));
   const media=(b,n)=>{
     const tr=document.querySelector(`#p-custo tr[data-qpn="${b}|${n}"]`);if(!tr)return;
     for(const[k]of CAMPOS){
@@ -488,7 +495,7 @@ function qpEquipe(box,opt={}){
       if(e.value!==t){e.value=t;e.dispatchEvent(new Event('input',{bubbles:true}))}
     }
   };
-  // linhas coladas do Excel: Nome, Admissão, Salário, Bonificação, Premiação, Hora extra, Médica, Alimentação, Transporte
+  // linhas coladas do Excel: Nome, Admissão, Salário, Bonificação, Premiação, Hora extra, Médica, Alimentação, Transporte, Comissão
   const colar=(lista,texto)=>{
     let q=0;
     for(const linha of texto.split(/\r?\n/).slice(0,300)){
@@ -515,15 +522,15 @@ function qpEquipe(box,opt={}){
         adm=el('input',{type:'date',value:pe.adm,onchange:()=>{pe.adm=adm.value;pintar();salva()}});
       pintar();
       const tr1=el('tr',{},el('td',{style:'min-width:12rem'},nome),el('td',{},adm),el('td',{},chips,el('div',{className:'d-flex gap-2 align-items-center'},ini,'a',fim,add)),el('td',{},st),el('td',{},el('button',{type:'button',className:'rm',title:'Remover pessoa',onclick:()=>{if(confirm('Remover '+(pe.n||'esta pessoa')+'?')){lista.splice(i,1);redesenhar();salva()}}},'×')));
-      const campos=el('div',{style:'display:flex;flex-wrap:wrap;gap:.4rem'},...CAMPOS.map(([k,t])=>{
-        const i2=el('input',{type:'number',min:'0',step:'0.01',value:pe.v?.[k]??'',style:'width:8rem',oninput:()=>{const v=i2.valueAsNumber;pe.v=pe.v||{};if(v>=0)pe.v[k]=v;else delete pe.v[k];salva()}});
-        return el('label',{style:'font-size:.78rem;margin:0'},t,i2);
+      const campos=el('div',{style:'display:flex;flex-wrap:wrap;gap:.4rem'},...TELA.map(([k,t])=>{
+        const i2=el('input',{type:'number',min:'0',step:'0.01',value:pe.v?.[k]??'',style:'display:block;width:10rem',oninput:()=>{const v=i2.valueAsNumber;pe.v=pe.v||{};if(v>=0)pe.v[k]=v;else delete pe.v[k];salva()}});
+        return el('label',{},t,i2);
       }));
       return[tr1,el('tr',{},el('td',{colSpan:5,style:'padding-bottom:.6rem!important'},campos))];
     };
     const redesenhar=()=>tb.replaceChildren(...lista.flatMap(linha));redesenhar();
     const novo=el('button',{type:'button',className:'btn btn-sm btn-primary mt-2',onclick:()=>{lista.push({n:'',adm:'',f:[]});redesenhar();salva()}},'+ Pessoa');
-    const area=el('textarea',{rows:4,style:'width:100%',placeholder:'Nome | Admissão (dd/mm/aaaa) | Salário | Bonificação | Premiação | Hora extra | Médica | Alimentação | Transporte'}),
+    const area=el('textarea',{rows:4,style:'width:100%',placeholder:'Nome | Admissão (dd/mm/aaaa) | Salário | Bonificação | Premiação | Hora extra | Médica | Alimentação | Transporte | Comissão'}),
       importar=el('button',{type:'button',className:'btn btn-sm btn-outline-primary mt-1',onclick:()=>{const q=colar(lista,area.value);if(!q)return aviso('Nada para importar.',1);area.value='';redesenhar();salva();aviso(q+' pessoa(s) importada(s).')}},'Importar'),
       doExcel=el('details',{className:'mt-2'},el('summary',{style:'cursor:pointer;font-weight:700'},'Colar do Excel'),area,importar);
     pn.cells[0].replaceChildren(cab,el('table',{},el('thead',{},el('tr',{},...['Nome','Admissão','Férias planejadas (início e fim)','Situação',''].map(h=>el('th',{},h)))),tb),novo,doExcel);
