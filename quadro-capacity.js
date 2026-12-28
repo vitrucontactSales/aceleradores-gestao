@@ -104,7 +104,7 @@ function qpMensal(procs,get,custo,ref){
         const me=total?mm*pr.meta[i]/total:0;m.et[i]=(m.et[i]||0)+me;
         const vd=n('vd'+i)||ref[i]||0;
         if(me&&vd&&f)m.cd[i]+=me/(vd*f);else if(me)m.semRitmo=true;
-        const r=me*pr.tk[i===2?0:i]*(1-pc('evas'))*(1-pc('inad'));rec+=r;
+        const r=me*(i===2?pr.tk[0]||pr.tk[2]:pr.tk[i])*(1-pc('evas'))*(1-pc('inad'));rec+=r;
         if(i!==2){recCasa+=r;casaCom+=me*(custo.com[i]||0)}
       }
       m.rec+=rec;m.recCasa+=recCasa;m.fm=fm;
@@ -184,7 +184,7 @@ function qpPlanoCalcula(b,col,custo,plan){
     const meta=T.et[i],vd=qpNum(get(cod,'vd'+i))||ref[i],nec=meta&&vd&&T.dias?qpNec(T.cd[i],T.dias):null,n=hoje[i];
     // com a equipe atual; sem ninguém hoje, mostra com a necessária
     const q=n||nec,pessoa=i===2?null:custo.pessoa[i]||null;
-    return{nome,meta,nec,n,q,custo:nec!=null&&pessoa?nec*pessoa*T.fm:null}});
+    return{nome:b==='Uniasselvi'&&i===1?'Interno':nome,meta,nec,n,q,custo:nec!=null&&pessoa?nec*pessoa*T.fm:null}});
   const soma=k=>linhas.reduce((t,l)=>t+(l[k]||0),0);
   linhas.push({nome:'Total',meta:T.meta,nec:linhas.some(l=>l.nec!=null)?soma('nec'):null,n:temHoje,q:temHoje,custo:T.meta?soma('custo')+custo.gestao*T.fm:null});
   const html=linhas.map((l,x)=>`<tr class="${x===3?'fw-bold':''}">${[l.nome,int(l.meta||null),int(l.nec),int(l.n),l.nec==null?'—':sinal(l.nec-l.n),l.q&&l.meta?um(l.meta/l.q/T.dias):'—',l.q&&l.meta?int(l.meta/l.q/T.dias*21):'—',l.q&&l.meta?int(l.meta/l.q):'—',R(l.custo)].map((v,j)=>`<td class="${j?'text-end':''}">${v}</td>`).join('')}</tr>`).join('');
@@ -332,8 +332,8 @@ function qpCapacity(){
     if(!box){box=document.createElement('div');box.className='qp-cap';g.querySelector(':scope>.band').after(box)}
     if(box.dataset.h!==html){box.dataset.h=html;box.innerHTML=html}
     const pl=i=>qpNum(document.querySelector(`#p-custo input[data-b="${QP_B.indexOf(b)}"][data-i="${QP_RH[b][i]}"][data-k="plan"]`)?.value);
-    const nome={0:u?'Interno':'EAD',1:'Presencial'},pessoa={},com={};
-    for(const i of u?[0]:[0,1]){pessoa[i]=num(nome[i],1)?num(nome[i],6)/num(nome[i],1):0;com[i]=(qpComissao(b,i?4:3)+apoio)*qpFator()}
+    const nome=u?{1:'Interno'}:{0:'EAD',1:'Presencial'},pessoa={},com={};
+    for(const i of u?[1]:[0,1]){pessoa[i]=num(nome[i],1)?num(nome[i],6)/num(nome[i],1):0;com[i]=(qpComissao(b,!u&&i?4:3)+apoio)*qpFator()}
     qpPlanoCalcula(b,s,{pessoa,com,gestao},{0:pl(0),1:pl(1),2:pl(2)});
   }
 }
