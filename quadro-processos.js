@@ -625,6 +625,13 @@ function qpPeriodo(box){
   });
   aplicar();new MutationObserver(aplicar).observe(p,{childList:true,subtree:true});
 }
+// link do texto oficial (Planalto, Receita e TST) de cada referência; sem link para regra interna
+const QP_URLS=[['CF/88','constituicao/constituicao.htm#art7'],['CLT','decreto-lei/del5452compilado.htm'],['4.090','leis/l4090.htm'],['4.749','leis/l4749.htm'],['605/','leis/l0605.htm'],['3.207','leis/l3207.htm'],['6.321','leis/l6321.htm'],['14.442','_ato2019-2022/2022/lei/l14442.htm'],['7.418','leis/l7418compilado.htm'],['10.854','_ato2019-2022/2021/decreto/d10854.htm'],['8.212','leis/l8212cons.htm'],['8.036','leis/l8036consol.htm'],['10.666','leis/2003/l10.666.htm'],['8.029','leis/l8029cons.htm'],['9.424','leis/l9424.htm'],['2.110','https://normas.receita.fazenda.gov.br/sijut2consulta/link.action?idAto=126687'],['TST','https://www.tst.jus.br/sumulas']];
+function qpUrl(ref){
+  const u=QP_URLS.find(([k])=>ref.includes(k))?.[1];if(!u)return '';if(u.startsWith('https:'))return u;
+  const art=ref.startsWith('CLT')&&ref.match(/arts?\. (\d+)/)?.[1];
+  return 'https://www.planalto.gov.br/ccivil_03/'+u+(!art?'':art==='458'?'#:~:text=Art.%20458':'#art'+art+(art==='59'?'.':''));
+}
 // Base legal de cada premissa de custo: ⓘ ao lado do campo abre um painel. Textos públicos (lei), sem dado de pessoa.
 // Os textos também ficam no banco (quadro_processos, nome='__leis'); o que estiver lá substitui estes padrões.
 const QP_LEIS={
@@ -672,7 +679,7 @@ function qpLeis(box){
   const abrir=(k,valor)=>{const d=L[k];if(!d)return;pop.replaceChildren(
     el('h5',d.t,'margin:0 0 .5rem;font-weight:700'),
     el('div','Base legal','font-weight:700'),
-    (u=>{(d.base||[]).forEach(b=>u.append(el('li',b)));return u})(el('ul',null,'margin:.25rem 0 .75rem;padding-left:1.25rem')),
+    (u=>{(d.base||[]).forEach(b=>{const li=el('li'),url=qpUrl(b),a=el(url?'a':'span',b+(url?' ↗':''));if(url){a.href=url;a.target='_blank';a.rel='noopener noreferrer'}li.append(a);u.append(li)});return u})(el('ul',null,'margin:.25rem 0 .75rem;padding-left:1.25rem')),
     ...(d.f?[el('div','Fórmula de cálculo','font-weight:700'),el('p',d.f,'margin:.25rem 0 .75rem')]:[]),
     el('div','O que diz a lei','font-weight:700'),el('p',d.lei,'margin:.25rem 0 .75rem'),
     el('div','Valor usado neste sistema','font-weight:700'),el('p',valor,'margin:.25rem 0 .75rem'),
