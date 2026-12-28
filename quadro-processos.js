@@ -448,6 +448,7 @@ function qpEquipe(box,opt={}){
 #p-custo .qp-pn .chip button{border:0;background:transparent;font-size:1.2rem;font-weight:700;cursor:pointer;color:#a00}
 #p-custo .qp-pn .st{justify-self:start;font-weight:700;font-size:1rem;border-radius:1rem;padding:.2rem .8rem;background:#eef1f4}
 #p-custo .qp-pn .st.ok{color:#14632d;background:#e3f4e8}#p-custo .qp-pn .st.av{color:#7a4b00;background:#fff1d6}#p-custo .qp-pn .st.vc{color:#8f0018;background:#fde4e8}
+#p-custo .qp-prev{margin:.75rem 0 0;font-size:1.1rem;font-weight:700;color:var(--qc,#124e78)}
 #p-custo .qp-rodape{grid-column:1/-1;text-align:right}
 #p-custo .qp-pn summary.qp-excel{font-size:1.1rem}
 @media(max-width:800px){#p-custo .qp-pessoa>summary{grid-template-columns:1.2rem 1fr}#p-custo .qp-pessoa>summary>*:not(b){grid-column:2}#p-custo .qp-corpo{grid-template-columns:1fr}#p-custo .qp-campos2{grid-template-columns:1fr}}
@@ -535,23 +536,28 @@ function qpEquipe(box,opt={}){
           chips.replaceChildren(...pe.f.map(([a,f],j)=>el('span',{className:'chip'},br(a)+' a '+br(f),el('button',{type:'button',title:'Remover período','aria-label':'Remover período',onclick:()=>{pe.f.splice(j,1);pintar();salva()}},'×'))))};
       const ini=el('input',{type:'date'}),fim=el('input',{type:'date'}),
         add=el('button',{type:'button',className:'btn btn-sm btn-outline-primary',onclick:()=>{if(!ini.value||!fim.value||fim.value<ini.value)return aviso('Informe início e fim válidos.',1);pe.f.push([ini.value,fim.value]);pe.f.sort((x,y)=>x[0].localeCompare(y[0]));ini.value=fim.value='';pintar();salva()}},'+ Férias');
+      const previsto=()=>window.qpPrev?.[b]?.[{Gerente:0,Supervisor:1,Analista:2,'Consultor Presencial':4}[n]??3];
+      const prev=el('p',{className:'qp-prev'}),prever=()=>{const x=previsto();if(!x||!x.meses){prev.textContent='';return}
+        const R=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+        prev.textContent=`Previsto a 100% da meta (${Math.round(x.vendas)} vendas/pessoa, sem encargos): comissão ${R((pe.v?.com??x.com)*x.vendas/x.meses)}/mês · premiação ${R(pe.v?.pre??x.pre)} no processo`};
       const nome=el('input',{value:pe.n,maxLength:80,oninput:()=>{pe.n=nome.value;resumir();salva()}}),
         adm=el('input',{type:'date',value:pe.adm,onchange:()=>{pe.adm=adm.value;resumir();pintar();salva()}});
       const campo=k=>{
+        const regra=previsto()?.[k];
         const fmt=()=>pe.v?.[k]!=null?pe.v[k].toLocaleString('pt-BR',{minimumFractionDigits:k==='he'?0:2,maximumFractionDigits:2}):'';
-        const i2=el('input',{type:'text',inputMode:'decimal',value:fmt(),placeholder:k==='he'?'0':'0,00',onchange:()=>i2.value=fmt(),oninput:()=>{
+        const i2=el('input',{type:'text',inputMode:'decimal',value:fmt(),placeholder:k==='he'?'0':(regra||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}),onchange:()=>i2.value=fmt(),oninput:()=>{
           let x=i2.value.trim();if(/^\d{1,3}(\.\d{3})+$/.test(x))x=x.replace(/\./g,'');
-          const v=/^\d[\d.,]*$/.test(x)?qpNum(x):NaN;pe.v=pe.v||{};if(v>=0)pe.v[k]=v;else delete pe.v[k];resumir();salva()}});
+          const v=/^\d[\d.,]*$/.test(x)?qpNum(x):NaN;pe.v=pe.v||{};if(v>=0)pe.v[k]=v;else delete pe.v[k];resumir();prever();salva()}});
         return el('label',{},CAMPOS.find(c=>c[0]===k)[1],k==='he'?i2:el('div',{className:'qp-din'},el('span',{},'R$'),i2));
       };
       const remover=el('button',{type:'button',className:'btn btn-sm btn-outline-danger',onclick:()=>{if(confirm('Remover '+(pe.n||'esta pessoa')+'?')){lista.splice(i,1);redesenhar();salva()}}},'Remover pessoa');
       resumir();pintar();
-      return el('details',{className:'qp-pessoa',open:abertas.has(pe),ontoggle:e=>e.target.open?abertas.add(pe):abertas.delete(pe)},
+      return el('details',{className:'qp-pessoa',open:abertas.has(pe),ontoggle:e=>{if(!e.target.open)return abertas.delete(pe);abertas.add(pe);prever()}},
         el('summary',{},titulo,rAdm,rSal,st),
         el('div',{className:'qp-corpo'},
           grupo('Cadastro',el('div',{className:'qp-campos2'},el('label',{},'Nome',nome),el('label',{},'Admissão',adm))),
           grupo('Férias planejadas',chips,el('div',{className:'qp-campos2'},el('label',{},'Início',ini),el('label',{},'Fim',fim)),el('div',{style:'margin-top:.75rem'},add)),
-          ...GRUPOS.map(([t,ks])=>grupo(t,el('div',{className:'qp-campos2'},...ks.map(campo)))),
+          ...GRUPOS.map(([t,ks],g)=>grupo(t,el('div',{className:'qp-campos2'},...ks.map(campo)),g?'':prev)),
           el('div',{className:'qp-rodape'},remover)));
     };
     const redesenhar=()=>{corpoLista.replaceChildren(...lista.map(linha));filtrar()};redesenhar();contar();
