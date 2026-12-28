@@ -235,6 +235,19 @@ function qpPessoaMes(r,P){
   const he=P.div>0?r.sal/P.div*(1+k(P.he))*r.he*P.dias*(1+k(P.dsr)):0;
   return r.sal*M+he*M+r.bon*(P.bonEnc?M:1)+r.pre*(P.premEnc?1+e:1)+r.med+r.ali+r.vt;
 }
+// custo mensal de UMA pessoa com tudo que o empregador paga; comissão e premiação previstas a 100% da meta
+function qpCustoPessoa(v,x,P,cargo){
+  if(!(v.sal>0))return null;
+  const k=n=>(n||0)/100,e=k(P.inss+P.rat+P.terc+P.fgts),r={sal:v.sal};
+  for(const c of['he','bon','med','ali','vt'])r[c]=(v[c]??cargo(c))||0;
+  r.pre=v.pre??(x?.meses?x.pre/x.meses:0);
+  const com=x?.meses?(v.com??x.com)*x.vendas/x.meses:0,comT=com*qpFator(),zero={...r,he:0,bon:0,pre:0,med:0,ali:0,vt:0};
+  const linhas=[['Salário',r.sal],['13º salário',r.sal*k(P.p13)],['Férias + 1/3',r.sal*k(P.pf)],['INSS, RAT, Sistema S e FGTS',r.sal*(1+k(P.p13)+k(P.pf))*e],
+    ['Hora extra com reflexos',qpPessoaMes({...zero,he:r.he},P)-qpPessoaMes(zero,P)],['Bonificação',qpPessoaMes({...zero,bon:r.bon},P)-qpPessoaMes(zero,P)],
+    ['Comissão prevista',com],['DSR, 13º, férias e encargos da comissão',comT-com],['Premiação prevista',qpPessoaMes({...zero,pre:r.pre},P)-qpPessoaMes(zero,P)],
+    ['Assist. médica, alimentação e transporte',r.med+r.ali+r.vt]];
+  return{linhas,mes:qpPessoaMes(r,P)+comT};
+}
 function qpPremissasCusto(){
   const P={};
   for(const k of['p13','pf','inss','rat','terc','fgts','dias','div','he','dsr'])P[k]=qpNum(document.querySelector(`#p-custo input[data-p="${k}"]`)?.value);
