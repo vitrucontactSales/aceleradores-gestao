@@ -24,7 +24,7 @@ Auth.ready.then(()=>{
 // Quadro de pessoas e custo: vem do banco (RLS: só admin e gerente). Nada de salário neste repositório.
 // Entra na própria página: CSS preso em #quadro (@scope) e as abas dele vão para o menu do portal.
 const BS='https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/';
-const ABAS=[['inicio','Início'],['t-geral','Capacity'],['t-sim','Necessário e próximo processo'],['t-custo','Custo da equipe'],['notas','Premissas']];
+const ABAS=[['inicio','Início'],['t-geral','Capacity'],['t-sim','Planejamento'],['t-custo','Custo da equipe'],['notas','Premissas']];
 async function programa(){
   const funil=document.getElementById('funil');
   try{
