@@ -23,13 +23,13 @@ async function qpCarregar(){
   for(const b of QP_B)qpDados[b]=r.data.find(x=>x.bandeira===b)?.dados||qpPadrao(b);
   const p=document.getElementById('p-custo');
   for(const e of p.querySelectorAll('input,select')){
-    if(e.closest('.qp-pn')||!Object.keys(e.dataset).length)continue;
+    if(e.closest('.qp-pn')||e.dataset.s||!Object.keys(e.dataset).length)continue;
     const v=qpDados[qpBandeira(e)].custo[JSON.stringify(e.dataset)];if(v===undefined)continue;
     if(e.type==='checkbox')e.checked=v;else e.value=v;
     e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));
   }
   let t;const guardar=ev=>{
-    const e=ev.target;if(!ev.isTrusted||!e.matches('input,select')||e.closest('.qp-pn')||!Object.keys(e.dataset).length)return;
+    const e=ev.target;if(e.dataset.s||!ev.isTrusted||!e.matches('input,select')||e.closest('.qp-pn')||!Object.keys(e.dataset).length)return;
     const b=qpBandeira(e);qpDados[b].custo[JSON.stringify(e.dataset)]=e.type==='checkbox'?e.checked:e.value;
     clearTimeout(t);t=setTimeout(()=>qpSalvar(b),800)};
   p.addEventListener('input',guardar);p.addEventListener('change',guardar);
@@ -46,8 +46,9 @@ function qpJanela(){
 }
 // botão "+ campo" e lista de campos dentro da coluna do nome de cada cargo
 function qpCamposDesenhar(){
-  for(const s of document.querySelectorAll('#p-custo tr input[data-k="sal"]')){
-    const b=QP_B[s.dataset.b],i=+s.dataset.i;if(i>4||(b==='Uniasselvi'&&i>3))continue;
+  qpSeniorLinha();
+  for(const s of document.querySelectorAll('#p-custo tr input[data-k="sal"],#p-custo tr input[data-s="sal"]')){
+    const b=s.closest('tr').dataset.qpb||QP_B[s.dataset.b],i=s.dataset.s?'s':+s.dataset.i;if(i>4||(b==='Uniasselvi'&&i>3))continue;
     const td=s.closest('tr').cells[0];let box=td.querySelector(':scope>.qp-campos');
     if(!box){box=document.createElement('div');box.className='qp-campos';td.append(box)}
     const l=qpCampoDe(b,i),chips=l.map((f,n)=>`<span class="qp-chip">${qpEsc(f.nome)}: ${f.tipo==='pct'?f.valor+'%':f.valor.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}${f.tipo==='venda'?'/venda':f.tipo==='mes'?'/mês':''} <button type="button" data-x="${n}" aria-label="Excluir campo">×</button></span>`).join('');
@@ -72,25 +73,108 @@ function qpPremissas(){
 <li>Comissão, premiação e outros variáveis: campos de cada cargo na aba Custo da equipe. Assistentes começam com R$ 4,80 por venda e premiações de 1.000 (30%), 1.500 (60%) e 2.000 (100%), que se somam.</li>
 <li>Comissão do assistente sobre as vendas dele; de supervisor, analista e gerente sobre as vendas da equipe da casa.</li>
 <li>Cenários consideram que todos os ocupantes do cargo recebem a premiação da meta atingida.</li>
+<li>Analista Sênior atende as duas bandeiras: custo dividido 50% para cada.</li>
 <li>Variáveis sem encargos. Terceiro fora dos cenários, sem valor de contrato.</li></ul></div></div>`);
+}
+// Analista de Vendas Sênior (só Unicesumar) separado dos analistas; Coordenador e Sênior com linha própria nas tabelas de equipe.
+const qpNumBr=t=>Number(String(t).replace(/[^\d,-]/g,'').replace(',','.'))||0;
+const qpReal=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const qpEntrada=(b,i,k)=>document.querySelector(`#p-custo input[data-b="${QP_B.indexOf(b)}"][data-i="${i}"][data-k="${k}"]`);
+// uma pessoa só para as duas bandeiras: valores únicos, custo dividido 50% para cada
+const QP_PARTE=0.5,qpSenior=()=>qpDados.Unicesumar?.senior,qpQtd=v=>v.toLocaleString('pt-BR',{maximumFractionDigits:1});
+const qpSalario=(b,i)=>i==='s'?qpSenior()?.sal||0:qpNum(qpEntrada(b,i,'sal')?.value);
+// custo mensal de uma pessoa: mesma fórmula do quadro, com as premissas da própria tela
+function qpPessoaMes(r,P){
+  const k=v=>v/100,e=k(P.inss+P.rat+P.terc+P.fgts),ref=1+k(P.p13)+k(P.pf),M=ref*(1+e);
+  const he=P.div>0?r.sal/P.div*(1+k(P.he))*r.he*P.dias*(1+k(P.dsr)):0;
+  return r.sal*M+he*M+r.bon*(P.bonEnc?M:1)+r.pre*(P.premEnc?1+e:1)+r.med+r.ali+r.vt;
+}
+function qpPremissasCusto(){
+  const P={};
+  for(const k of['p13','pf','inss','rat','terc','fgts','dias','div','he','dsr'])P[k]=qpNum(document.querySelector(`#p-custo input[data-p="${k}"]`)?.value);
+  for(const k of['bonEnc','premEnc'])P[k]=!!document.querySelector(`#p-custo input[data-c="${k}"]`)?.checked;
+  return P;
+}
+// linha do Sênior em "Custo da equipe"; na primeira vez tira 1 do analista para não contar duas vezes
+function qpSeniorLinha(){
+  const d=qpDados.Unicesumar;
+  for(const b of QP_B){
+    const an=qpEntrada(b,2,'sal')?.closest('tr');if(!an||an.parentElement.querySelector('.qp-senior'))continue;
+    if(!d.senior){
+      d.senior={real:1,plan:1,sal:0,bon:0,pre:0,he:0,med:0,ali:0,vt:0};
+      const real=qpEntrada('Unicesumar',2,'real'),plan=qpEntrada('Unicesumar',2,'plan'),igual=real.value===plan.value;
+      for(const e of igual?[real,plan]:[plan]){e.value=Math.max(0,qpNum(e.value)-1);d.custo[JSON.stringify(e.dataset)]=e.value;e.dispatchEvent(new Event('input',{bubbles:true}))}
+      qpSalvar('Unicesumar');
+    }
+    const tr=an.cloneNode(true);tr.className='qp-senior';tr.removeAttribute('data-qpn');tr.dataset.qpb=b;
+    tr.cells[0].innerHTML='Analista de Vendas Sênior<div style="font-size:.8rem;font-weight:400">2 bandeiras · 50% aqui</div>';
+    for(const e of tr.querySelectorAll('input')){
+      const k=e.dataset.k;for(const x of['data-k','data-b','data-i','id'])e.removeAttribute(x);e.dataset.s=k;
+    }
+    an.after(tr);qpSeniorValores(tr);
+    let t;tr.addEventListener('input',ev=>{const v=qpNum(ev.target.value);if(!Number.isFinite(v)||v<0)return;
+      d.senior[ev.target.dataset.s]=v;document.querySelectorAll('.qp-senior').forEach(o=>o!==tr&&qpSeniorValores(o));
+      qpEquipeLinhas();qpCapacity();clearTimeout(t);t=setTimeout(()=>qpSalvar('Unicesumar'),800)});
+  }
+}
+function qpSeniorValores(tr){
+  for(const e of tr.querySelectorAll('input[data-s]')){const k=e.dataset.s,v=qpSenior()[k]||0;
+    e.value=k==='real'||k==='plan'||k==='he'?v:v.toLocaleString('pt-BR',{minimumFractionDigits:2})}
+}
+// "Pessoas e custo": linhas de Coordenador e Sênior, salário base em cada cargo e total recalculado
+function qpEquipeLinhas(){
+  const T=e=>e.textContent.replace(/\s+/g,' ').trim(),int=v=>Math.round(v).toLocaleString('pt-BR');
+  const ano=v=>v>=1e6?(v/1e6).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' mi':int(v);
+  const pct=(a,b)=>b?(a/b*100).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%':'—';
+  const poe=(c,v)=>{if(c.textContent!==v)c.textContent=v};
+  for(const tb of document.querySelectorAll('#p-geral table')){
+    if(tb.closest('.qp-cap'))continue;
+    const linhas=[...tb.rows].filter(x=>x.cells.length>10),acha=n=>linhas.find(x=>!x.dataset.qpx&&T(x.cells[0]).startsWith(n));
+    const tot=acha('Total da bandeira'),cons=acha('Total de consultores'),sup=acha('Supervisor de Vendas'),an=acha('Analista de Vendas');
+    if(!tot||!cons||!sup||!an)continue;
+    const b=/uniasselvi/i.test(tb.closest('.row>div')?.querySelector(':scope>.band')?.textContent||'')?'Uniasselvi':'Unicesumar';
+    // o total original do quadro fica guardado; se o quadro redesenhar, o novo valor passa a ser o original
+    const atual=[...tot.cells].map(c=>c.textContent);
+    if(atual.join('|')!==tot.dataset.novo)tot.dataset.orig=JSON.stringify(atual);
+    const orig=JSON.parse(tot.dataset.orig),v=(x,i)=>qpNumBr(x.cells[i].textContent);
+    const coord=i=>{const d=qpNumBr(orig[i])-v(cons,i)-v(sup,i)-v(an,i);return d>2?d:0};
+    const base=qpSenior(),sen=base&&{real:base.real*QP_PARTE,plan:base.plan*QP_PARTE},um=base?qpPessoaMes(base,qpPremissasCusto()):0,sm=sen?sen.real*um:0,sp=sen?sen.plan*um:0;
+    const linha=(chave,nome,antes,real,plan,m,mp)=>{
+      let tr=linhas.find(x=>x.dataset.qpx===chave)||tb.querySelector(`tr[data-qpx="${chave}"]`);
+      if(!tr){tr=document.createElement('tr');tr.dataset.qpx=chave;for(let i=0;i<tot.cells.length;i++){const c=tr.insertCell();if(i)c.className='text-end'}antes(tr)}
+      [nome,qpQtd(real),qpQtd(plan),qpQtd(real-plan),pct(real,plan),ano(m*12),int(m),int(m/21.6667),ano(mp*12),int(mp),int(mp/21.6667)].forEach((x,i)=>{if(i||!tr.cells[0].textContent.startsWith(nome))poe(tr.cells[i],x)});
+      return tr};
+    const linhaCo=linha('coord','Coordenador de Vendas',tr=>sup.before(tr),qpNum(qpEntrada(b,0,'real')?.value),qpNum(qpEntrada(b,0,'plan')?.value),coord(6),coord(9));
+    const linhaSe=sen&&linha('senior','Analista de Vendas Sênior',tr=>an.after(tr),sen.real,sen.plan,sm,sp);
+    const real=qpNumBr(orig[1])+(sen?.real||0),plan=qpNumBr(orig[2])+(sen?.plan||0),m=qpNumBr(orig[6])+sm,mp=qpNumBr(orig[9])+sp;
+    if(sen)[qpQtd(real),qpQtd(plan),qpQtd(real-plan),pct(real,plan),ano(m*12),int(m),int(m/21.6667),ano(mp*12),int(mp),int(mp/21.6667)].forEach((x,i)=>poe(tot.cells[i+1],x));
+    tot.dataset.novo=[...tot.cells].map(c=>c.textContent).join('|');
+    for(const x of [...tb.rows].filter(x=>x.cells.length>10&&x!==tot))poe(x.cells[x.cells.length-1],pct(v(x,6),m));
+    const salarios=[[linhaCo,0],[sup,1],[an,2],[linhaSe,'s'],[acha(b==='Uniasselvi'?'Interno':'EAD'),3],[b==='Unicesumar'&&acha('Presencial'),4]];
+    for(const[tr,i]of salarios){
+      if(!tr)continue;let e=tr.cells[0].querySelector('.qp-sal');
+      if(!e){e=document.createElement('div');e.className='qp-sal small text-muted';tr.cells[0].append(e)}
+      poe(e,'Salário base '+qpReal(qpSalario(b,i)));
+    }
+  }
 }
 // cenários 30/60/100%: fixo + comissão + premiação + outros, por bandeira e por cargo
 function qpCenarios(b,num,inp,meses){
   const R=v=>isFinite(v)?v.toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:v<1000?2:0}):'—';
   const u=b==='Uniasselvi',meta=u?{3:inp(1,'meta')}:{3:inp(0,'meta'),4:inp(1,'meta')},casa=Object.values(meta).reduce((a,v)=>a+v,0);
   const campo=(i,k)=>qpNum(document.querySelector(`#p-custo input[data-b="${QP_B.indexOf(b)}"][data-i="${i}"][data-k="${k}"]`)?.value);
-  const fixo={1:num('Supervisor',6),2:num('Analista',6),3:num(u?'Interno':'EAD',6),...(!u&&{4:num('Presencial',6)})};
-  const ger=num('Total da bandeira',6)-num('Total de consultores',6)-fixo[1]-fixo[2];fixo[0]=ger>10?ger:0; // sobra de arredondamento da tabela não é gerente
-  const nomes=['Gerente','Supervisor','Analista',u?'Assistente Interno':'Assistente EAD',...(u?[]:['Assistente Presencial'])];
-  const de=s=>nomes.map((nome,i)=>{
+  const fixo={0:num('Coordenador',6),s:num('Analista de Vendas Sênior',6),1:num('Supervisor',6),2:num('Analista',6),3:num(u?'Interno':'EAD',6),...(!u&&{4:num('Presencial',6)})};
+  const nomes=[[0,'Coordenador de Vendas'],[1,'Supervisor'],[2,'Analista'],...(qpSenior()?[['s','Analista Sênior (50%)']]:[]),[3,u?'Assistente Interno':'Assistente EAD'],...(u?[]:[[4,'Assistente Presencial']])];
+  const pessoas=i=>i==='s'?qpSenior().real*QP_PARTE:campo(i,'real');
+  const de=s=>nomes.map(([i,nome])=>{
     const v={venda:0,meta:0,mes:0,pct:0},base=(i>2?meta[i]:casa)*s/100;
-    for(const f of qpCampoDe(b,i))v[f.tipo]+=qpConta(f,base,campo(i,'real'),campo(i,'sal'),meses,s);
-    return{nome,fixo:fixo[i]*meses,com:v.venda,prem:v.meta,out:v.mes+v.pct,base}});
+    for(const f of qpCampoDe(b,i))v[f.tipo]+=qpConta(f,base,pessoas(i),qpSalario(b,i),meses,s);
+    return{nome,n:pessoas(i),sal:qpSalario(b,i),mes:fixo[i],fixo:fixo[i]*meses,com:v.venda,prem:v.meta,out:v.mes+v.pct,base}});
   const soma=(l,k)=>l.reduce((a,x)=>a+x[k],0),tot=x=>x.fixo+x.com+x.prem+x.out;
   const tabela=(cab,linhas)=>`<div class="table-responsive"><table class="table table-sm tbl-pro mb-2"><thead><tr>${cab.map((c,i)=>`<th class="${i?'text-end':''}">${c}</th>`).join('')}</tr></thead><tbody>${linhas.map(l=>`<tr>${l.map((c,i)=>`<td class="${i?'text-end':''}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   const cen=[30,60,100].map(s=>{const l=de(s),v=casa*s/100,x={fixo:soma(l,'fixo'),com:soma(l,'com'),prem:soma(l,'prem'),out:soma(l,'out')};
     return[s+'%',Math.round(v).toLocaleString('pt-BR'),R(x.fixo),R(x.com),R(x.prem),R(x.out),R(tot(x)),R(tot(x)/v)]});
-  return`<div class="card mb-3"><div class="card-body"><h6 class="fw-bold">Cenários de meta · equipe da casa</h6>${tabela(['Meta','Vendas','Fixo','Comissão','Premiação','Outros','Custo total','Custo por venda'],cen)}<h6 class="fw-bold">Por cargo, batendo 100%</h6>${tabela(['Cargo','Fixo','Variável','Total','Por venda'],de(100).map(x=>[x.nome,R(x.fixo),R(tot(x)-x.fixo),R(tot(x)),R(tot(x)/x.base)]))}<div class="small text-muted">Fixo: custo real com encargos no processo. Por venda: assistente sobre as vendas dele; apoio sobre as vendas da casa.</div></div></div>`;
+  return`<div class="card mb-3"><div class="card-body"><h6 class="fw-bold">Cenários de meta · equipe da casa</h6>${tabela(['Meta','Vendas','Fixo','Comissão','Premiação','Outros','Custo total','Custo por venda'],cen)}<h6 class="fw-bold">Por cargo, batendo 100%</h6>${tabela(['Cargo','Pessoas','Salário base','Custo/mês','Fixo no processo','Variável','Total','Por venda'],de(100).map(x=>[x.nome,x.n,R(x.sal),R(x.mes),R(x.fixo),R(tot(x)-x.fixo),R(tot(x)),R(tot(x)/x.base)]))}<div class="small text-muted">Fixo: custo real com encargos no processo. Por venda: assistente sobre as vendas dele; apoio sobre as vendas da casa.</div></div></div>`;
 }
 // Capacity: custo por venda (direto e com gestão), lendo "Pessoas e custo" e "Necessário". Nada é digitado aqui.
 function qpCapacity(){
@@ -101,7 +185,7 @@ function qpCapacity(){
     const linha=n=>[...g.querySelectorAll('tr')].find(r=>r.cells.length>10&&T(r.cells[0]).startsWith(n));
     const num=(n,i)=>linha(n)?Number(T(linha(n).cells[i]).replace(/[^\d,]/g,'').replace(',','.')):0;
     const u=re.test('uniasselvi'),ET=u?[['Interno',1],['Terceiro',2]]:[['EAD',0],['Presencial',1],['Terceiro',2]];
-    const b=u?'Uniasselvi':'Unicesumar',apoio=qpComissao(b,0)+qpComissao(b,1)+qpComissao(b,2);
+    const b=u?'Uniasselvi':'Unicesumar',apoio=qpComissao(b,0)+qpComissao(b,1)+qpComissao(b,2)+qpComissao(b,'s');
     const dias=+(T(s).match(/(\d+) dias \(seg–sex\)/)?.[1]||0),meses=dias/21;
     const inp=(i,k)=>qpNum(s.querySelector(`.sim-in[data-i="${i}"][data-k="${k}"]`)?.value);
     const gestao=num('Total da bandeira',6)-num('Total de consultores',6),casa=u?num('Interno',1):num('EAD',1)+num('Presencial',1);
@@ -118,7 +202,7 @@ function qpCapacity(){
 // redesenha quando qualquer campo ou tabela do quadro muda
 function qpCapacityLigar(){
   const q=document.getElementById('quadro');
-  let t;const d=()=>{clearTimeout(t);t=setTimeout(()=>{qpCamposDesenhar();qpPremissas();qpCapacity()},200)};
+  let t;const d=()=>{clearTimeout(t);t=setTimeout(()=>{qpCamposDesenhar();qpPremissas();qpEquipeLinhas();qpCapacity()},200)};
   new MutationObserver(d).observe(q,{childList:true,subtree:true,characterData:true});q.addEventListener('input',d);d();
 }
 const qpCapEspera=setInterval(async()=>{if(!document.querySelector('#quadro #p-sim .qp-cfg'))return;clearInterval(qpCapEspera);
