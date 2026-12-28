@@ -42,7 +42,7 @@ function qpJanela(){
 <label>Meta (só para "uma vez por meta")<select name="marco" style="width:100%"><option value="30">30%</option><option value="60">60%</option><option value="100">100%</option></select></label>
 <div style="display:flex;gap:.5rem;justify-content:flex-end"><button value="n" formnovalidate>Cancelar</button><button value="s">Criar</button></div></form></dialog>
 <div id="qp-msg" role="status" style="position:fixed;right:1rem;bottom:1rem;background:#222;color:#fff;border-radius:.5rem;padding:.2rem .6rem;z-index:9"></div>
-<style>#qp-msg:empty{display:none}#p-custo .qp-chip{display:block;font-size:.8rem;font-weight:400}#p-custo .qp-chip button,#p-custo .qp-mais{border:1px solid currentColor;background:transparent;border-radius:.4rem;cursor:pointer}#p-custo .qp-mais{font-size:.85rem;margin-top:.4rem}</style>`);
+<style>#qp-msg:empty{display:none}#p-custo .qp-chip{display:block;font-size:.8rem;font-weight:400}#p-custo .qp-chip button,#p-custo .qp-mais{border:1px solid currentColor;background:transparent;border-radius:.4rem;cursor:pointer}#p-custo .qp-mais{font-size:.85rem;margin-top:.4rem}#p-custo .qp-campos summary{font-size:.85rem;font-weight:400;cursor:pointer}</style>`);
 }
 // botão "+ campo" e lista de campos dentro da coluna do nome de cada cargo
 function qpCamposDesenhar(){
@@ -50,8 +50,10 @@ function qpCamposDesenhar(){
     const b=QP_B[s.dataset.b],i=+s.dataset.i;if(i>4||(b==='Uniasselvi'&&i>3))continue;
     const td=s.closest('tr').cells[0];let box=td.querySelector(':scope>.qp-campos');
     if(!box){box=document.createElement('div');box.className='qp-campos';td.append(box)}
-    const html=qpCampoDe(b,i).map((f,n)=>`<span class="qp-chip">${qpEsc(f.nome)}: ${f.tipo==='pct'?f.valor+'%':f.valor.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}${f.tipo==='venda'?'/venda':f.tipo==='mes'?'/mês':''} <button type="button" data-x="${n}" aria-label="Excluir campo">×</button></span>`).join('')+'<button type="button" class="qp-mais">+ campo</button>';
-    if(box.dataset.h===html)continue;box.dataset.h=html;box.innerHTML=html;
+    const l=qpCampoDe(b,i),chips=l.map((f,n)=>`<span class="qp-chip">${qpEsc(f.nome)}: ${f.tipo==='pct'?f.valor+'%':f.valor.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}${f.tipo==='venda'?'/venda':f.tipo==='mes'?'/mês':''} <button type="button" data-x="${n}" aria-label="Excluir campo">×</button></span>`).join('');
+    const html=(l.length?`<details><summary>${l.length} campo${l.length>1?'s':''}</summary>${chips}</details>`:'')+'<button type="button" class="qp-mais">+ campo</button>';
+    if(box.dataset.h===html)continue;const aberto=box.querySelector('details')?.open;box.dataset.h=html;box.innerHTML=html;
+    if(aberto&&l.length)box.querySelector('details').open=true;
     box.onclick=e=>{
       const l=qpDados[b].campos[i]||=[];
       if(e.target.dataset.x!==undefined){if(!confirm('Excluir este campo?'))return;l.splice(+e.target.dataset.x,1);mudou()}
