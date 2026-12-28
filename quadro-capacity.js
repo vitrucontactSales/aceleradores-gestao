@@ -74,7 +74,7 @@ const QP_MES='Jan Fev Mar Abr Mai Jun Jul Ago Set Out Nov Dez'.split(' ');
 const QP_PLAN=[['Equipe',[['vpc','Vendas por consultor/mês'],['turn','Turnover (% ao ano)'],['rampa','Rampa do novo (meses)'],['abs','Absenteísmo (%)'],['diss','Dissídio 2027 (%)']]],
 ['Receita e margem',[['tk','Receita por matrícula (R$)'],['evas','Evasão (%)'],['inad','Inadimplência (%)'],['conv','Conversão lead → matrícula (%)']]],
 ['Outros custos (R$)',[['sis','Sistemas e telefonia/mês'],['est','Equipamentos e espaço/mês'],['repo','Reposição por saída'],['orc','Orçado/mês']]]];
-const QP_LEIS=['EC 141/2026, desde 16/12/2026: máximo de 42h por semana e 2 folgas, sem redução de salário; 40h a partir de 16/12/2027.',
+const QP_VIGOR=['EC 141/2026, desde 16/12/2026: máximo de 42h por semana e 2 folgas, sem redução de salário; 40h a partir de 16/12/2027.',
 'Teleatendimento (NR-17, Anexo II, e TST, Tema 176): atividade exclusiva ou predominante de telefone tem limite de 6h por dia e 36h por semana, com pausas.',
 'CLT art. 457: comissão é salário; prêmio por desempenho não.'];
 const QP_JUR=[['jprem','Premiação tem regra escrita?'],['jnr17','Jornada do Contact Center segue a NR-17?'],['jterc','Contrato do terceiro revisado?']];
@@ -84,7 +84,7 @@ function qpPlanoCria(b,col){
   box.innerHTML=`<summary class="card-body fw-bold">Planejamento 2027 · equipe necessária, margem e CAC</summary><div class="card-body pt-0">${QP_PLAN.map(([g,l])=>`<div class="fw-bold small mt-2">${g}</div><div class="row g-2">${l.map(([k,t])=>`<label class="col-6 col-md-4 small">${t}${campo(k,t)}</label>`).join('')}</div>`).join('')}
 <div class="table-responsive mt-3"><table class="table table-sm tbl-pro mb-1"><thead><tr>${['Mês','Meta de matrículas','Consultores necessários','Falta (+) / sobra (−)','Leads necessários','Custo total','Receita líquida','Margem'].map((t,i)=>`<th class="${i?'text-end':''}">${t}</th>`).join('')}</tr></thead><tbody>${QP_MES.map((m,i)=>`<tr><td>${m}</td><td style="min-width:6rem">${campo('m'+i,'Meta de '+m)}</td>${'<td class="text-end"></td>'.repeat(6)}</tr>`).join('')}<tr class="fw-bold"><td>Ano</td>${'<td class="text-end"></td>'.repeat(7)}</tr></tbody></table></div>
 <div class="small mb-2 qp-res"></div><div class="fw-bold small">Jurídico · horário (5 dias por semana)</div><div class="row g-2">${[['h1e','1º período: entrada'],['h1s','1º período: saída'],['h1i','1º período: intervalo (min)'],['h2e','2º período: entrada'],['h2s','2º período: saída'],['h2i','2º período: intervalo (min)']].map(([k,t])=>`<label class="col-6 col-md-4 small">${t}<input class="form-control form-control-sm" style="background:#fffbe6" type="${k[2]==='i'?'number':'time'}" min="0" data-pk="${k}" value="${qpEsc(p[k]??(k==='h1e'?'08:30':''))}"></label>`).join('')}<label class="col-12 col-md-4 small">Cada consultor faz<select class="form-select form-select-sm" data-pk="turnos">${['Um período','Os dois períodos'].map(o=>`<option${p.turnos===o?' selected':''}>${o}</option>`).join('')}</select></label></div>
-<div class="small fw-bold my-1 qp-hora"></div><ul class="small mb-2">${QP_LEIS.map(l=>`<li>${l}</li>`).join('')}</ul><div class="row g-2">${QP_JUR.map(([k,t])=>`<label class="col-md-4 small">${t}<select class="form-select form-select-sm" data-pk="${k}">${['','Sim','Não'].map(o=>`<option${p[k]===o?' selected':''}>${o}</option>`).join('')}</select></label>`).join('')}</div>
+<div class="small fw-bold my-1 qp-hora"></div><ul class="small mb-2">${QP_VIGOR.map(l=>`<li>${l}</li>`).join('')}</ul><div class="row g-2">${QP_JUR.map(([k,t])=>`<label class="col-md-4 small">${t}<select class="form-select form-select-sm" data-pk="${k}">${['','Sim','Não'].map(o=>`<option${p[k]===o?' selected':''}>${o}</option>`).join('')}</select></label>`).join('')}</div>
 <div class="small text-muted mt-2">Em branco conta como zero. Consultores = meta ÷ (vendas por consultor × presença × rampa); na rampa o novo rende metade. Custo = equipe com dissídio + comissão com encargos + outros + reposição; premiações ficam nos cenários.</div></div>`;
   col.append(box);
   let t;box.addEventListener('input',e=>{const k=e.target.dataset.pk;if(!k)return;p[k]=e.target.value;clearTimeout(t);t=setTimeout(()=>qpSalvar(b),800)});
@@ -122,7 +122,7 @@ function qpPremissas(){
 <li>Comissão do assistente sobre as vendas dele; de supervisor, analista e gerente sobre as vendas da equipe da casa.</li>
 <li>Cenários consideram que todos os ocupantes do cargo recebem a premiação da meta atingida.</li>
 <li>Analista Sênior atende as duas bandeiras: custo dividido 50% para cada.</li>
-${QP_LEIS.map(l=>`<li>${l}</li>`).join('')}
+${QP_VIGOR.map(l=>`<li>${l}</li>`).join('')}
 <li>Comissão calculada com DSR, 13º, férias e encargos. Premiação e outros variáveis sem encargos. Terceiro fora dos cenários, sem valor de contrato.</li></ul></div></div>`);
 }
 // Analista de Vendas Sênior (só Unicesumar) separado dos analistas; Coordenador e Sênior com linha própria nas tabelas de equipe.
