@@ -419,6 +419,8 @@ function qpEquipe(box,opt={}){
 #p-custo .qp-ent tr.qp-pn table{display:table;width:100%;table-layout:auto}
 #p-custo .qp-ent tr.qp-pn thead{display:table-header-group!important}
 #p-custo .qp-ent tr.qp-pn tbody{display:table-row-group}
+#p-custo .qp-ent tr.qp-pn .qp-pes>tr:nth-child(4n+3)>td,#p-custo .qp-ent tr.qp-pn .qp-pes>tr:nth-child(4n)>td{background:#d6e4f5!important}
+#p-custo .qp-ent tr.qp-pn .qp-pes>tr:nth-child(odd)>td{border-top:3px solid #0b4a7a!important}
 #p-custo .qp-ent tr.qp-pn table tr{display:table-row;border:0;border-radius:0;box-shadow:none;padding:0;margin:0;background:transparent;overflow:visible}
 #p-custo .qp-ent tr.qp-pn table tr+tr{border-top:1px solid #e5e5e5}
 #p-custo .qp-ent tr.qp-pn table td,#p-custo .qp-ent tr.qp-pn table th{display:table-cell!important;flex:none!important;margin:0!important;background:transparent!important;color:#222!important;font-size:.95rem;border:0}
@@ -498,7 +500,7 @@ function qpEquipe(box,opt={}){
   };
   const painel=(b,n)=>{
     const lista=D[b][n]=D[b][n]||[],tr=document.querySelector(`#p-custo tr[data-qpn="${b}|${n}"]`),real=+tr?.cells[1]?.querySelector('input')?.value||0;
-    const pn=tr.nextElementSibling;const tb=el('tbody'),cab=el('div',{className:'mb-2 small'},`${lista.length} cadastrada(s) · Real no quadro: ${real}`);
+    const pn=tr.nextElementSibling;const tb=el('tbody',{className:'qp-pes'}),cab=el('div',{className:'mb-2 small'},`${lista.length} cadastrada(s) · Real no quadro: ${real}`);
     const salva=()=>{gravar(b);resumo(b);media(b,n);cab.textContent=`${lista.length} cadastrada(s) · Real no quadro: ${real}`};
     const linha=(pe,i)=>{
       const st=el('span',{className:'st'}),chips=el('div'),
