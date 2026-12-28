@@ -160,8 +160,10 @@ header.menu .tag{font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;
       <p id="err" role="alert"></p>
       <dl class="kpis" id="kpis"></dl>
       <p id="info" role="status" aria-live="polite"></p>
+      <p id="calcMeta" role="status" style="font-weight:700;font-size:15px;margin:8px 0"></p>
       <form class="card filtros" id="filtros" aria-label="Filtros dos resultados" onsubmit="return false">
         <div><label for="fCiclo">Processo de vendas</label><select id="fCiclo"><option value="">Período manual</option><option value="51">Processo 51</option><option value="52">Processo 52</option><option value="53">Processo 53</option><option value="54">Processo 54</option></select></div>
+        <div><label for="diasSem">Dias por semana</label><select id="diasSem"><option value="5">5 dias (seg–sex)</option><option value="6">6 dias (seg–sáb)</option></select></div>
         <div><label for="ini">Data início</label><input type="date" id="ini"></div>
         <div><label for="fim">Data fim</label><input type="date" id="fim"></div>
         <div><label for="fGestor">Gestor</label><select id="fGestor"><option value="">Todos os gestores</option></select></div>
@@ -318,7 +320,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
  * @copyright Louis-Dominique Dubeau
  */function n(e){return e>=65&&e<=90||95===e||e>=97&&e<=122||e>=192&&e<=214||e>=216&&e<=246||e>=248&&e<=767||e>=880&&e<=893||e>=895&&e<=8191||e>=8204&&e<=8205||e>=8304&&e<=8591||e>=11264&&e<=12271||e>=12289&&e<=55295||e>=63744&&e<=64975||e>=65008&&e<=65533||e>=65536&&e<=983039}Object.defineProperty(r,"__esModule",{value:!0}),r.NC_NAME_START_CHAR="A-Z_a-z\xc0-\xd6\xd8-\xf6\xf8-\u02ff\u0370-\u037d\u037f-\u1fff\u200c-\u200d\u2070-\u218f\u2c00-\u2fef\u3001-\ud7ff\uf900-\ufdcf\ufdf0-\ufffd\ud800\udc00-\udb7f\udfff",r.NC_NAME_CHAR="-"+r.NC_NAME_START_CHAR+".0-9\xb7\u0300-\u036f\u203f-\u2040",r.NC_NAME_START_CHAR_RE=new RegExp("^["+r.NC_NAME_START_CHAR+"]$","u"),r.NC_NAME_CHAR_RE=new RegExp("^["+r.NC_NAME_CHAR+"]$","u"),r.NC_NAME_RE=new RegExp("^["+r.NC_NAME_START_CHAR+"]["+r.NC_NAME_CHAR+"]*$","u"),r.isNCNameStartChar=n,r.isNCNameChar=function(e){return n(e)||45===e||46===e||e>=48&&e<=57||183===e||e>=768&&e<=879||e>=8255&&e<=8256}},{}]},{},[15])(15)}));
 //# sourceMappingURL=exceljs.min.js.map</script>
-<script src="core.js"></script><script src="idb.js"></script>
+<script src="core.js?v=4"></script><script src="idb.js"></script>
 <script>(() => {
   const $ = id => document.getElementById(id);
   const S = { acel: null, topo: null, res: null, sort: {}, tab: 'cons' };
@@ -408,7 +410,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   }
   function params() {
     const num = (id, d) => { const v = Number($(id).value); return Number.isFinite(v) && v >= 0 ? v : d; };
-    return { acel: S.acel || [], topo: S.topo || [], ini: $('ini').value, fim: $('fim').value, metaDia: num('metaDia', 3), ho: num('ho', 21), folga: num('folga', 24),
+    return { acel: S.acel || [], topo: S.topo || [], ini: $('ini').value, fim: $('fim').value, metaDia: num('metaDia', 3), diasSemana: Number($('diasSem').value) || 5, ho: num('ho', 21), folga: num('folga', 24),
       semanaInicio: Number($('semIni').value), feriados: parseDates($('fer').value), alias: parseAlias($('alias').value), jornada: Core.parseJornada($('jornada').value) };
   }
 
@@ -468,8 +470,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     }
     d.append(el('dt', 'kl', 'Meta do período: quanto falta'), n, bar, lg); return d;
   }
+  const semTxt = () => S.p && S.p.diasSemana === 5 ? 'seg-sex' : 'seg-sáb';
   function draw() {
     const r = S.res, t = r.totals;
+    $('calcMeta').textContent = `Meta por consultor = ${S.p.metaDia} vendas × ${r.nDays} dias (${semTxt()}, sem feriados) = ${nf(r.metaPer)}`;
     const k = (l, v, s) => { const d = el('div', 'kpi'), dd = el('dd'); dd.append(el('div', 'kv', v), el('div', 'ks', s || '')); d.append(el('dt', 'kl', l), dd); return d; };
     $('kpis').replaceChildren(
       k('Total de vendas', nf(t.tot), `Acelerador ${nf(t.ac)} + Topo ${nf(t.tp)}`),
@@ -481,7 +485,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     $('kpis').append(metaCard(t));
     const sd = r.rows.filter(x => x.semDados).length;
     const fl = [$('fGestor').value && 'gestor ' + $('fGestor').value, $('fCons').value && 'consultor ' + $('fCons').value, $('fEquipe').value && 'equipe ' + $('fEquipe').value].filter(Boolean);
-    $('info').textContent = (fl.length ? 'FILTRADO: ' + fl.join(' + ') + ' · ' : '') + (sd ? `${sd} consultor(es) sem dados no período (listados com zero) · ` : '') + (r.excl.n ? `Fora da base (sem gestor ou gestor Jhonatan): ${r.excl.n} consultores, ${nf(r.excl.vendas)} vendas e ${nf(r.excl.qual)} qualificados · ` : '') + `Período ${dmy(S.p.ini)} a ${dmy(S.p.fim)} · ${r.nDays} dias úteis (seg-sáb, sem domingo e feriados)` +
+    $('info').textContent = (fl.length ? 'FILTRADO: ' + fl.join(' + ') + ' · ' : '') + (sd ? `${sd} consultor(es) sem dados no período (listados com zero) · ` : '') + (r.excl.n ? `Fora da base (sem gestor ou gestor Jhonatan): ${r.excl.n} consultores, ${nf(r.excl.vendas)} vendas e ${nf(r.excl.qual)} qualificados · ` : '') + `Período ${dmy(S.p.ini)} a ${dmy(S.p.fim)} · ${r.nDays} dias úteis (${semTxt()}, sem feriados)` +
       (t.foraDiasUteis ? ` · ${t.foraDiasUteis} venda(s) caíram em dia não útil (contam no total, não aparecem na aba Diário)` : '');
     S.models = { md: mMedia(), sg: mSemGestor(), insc: mInscritos(), cons: mConsolidado(), sem: mSemanal(), dia: mDiario(), ges: mGestor(), cic: mCiclos(), mp: mMetaProc(), lac: mLeads('ac'), ltp: mLeads('tp'), lhg: mLeads('hag') };
     renderTab();
@@ -565,7 +569,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     const tot = L.reduce((a, r) => a + r.tot, 0), rows = L.slice().sort((a, b) => b.tot - a.tot || a.chave.localeCompare(b.chave, 'pt-BR')).map(r => [C(r.chave), C(r.gestor || '(Sem gestor)'), N(r.ac), N(r.tp), N(r.tot, 'b'), N(n), C(md(r.tot), n ? d1(md(r.tot)) : '', 'b', 'n')]);
     return { head: ['Consultor', 'Gestor', 'Acelerador', 'Topo', 'Total vendas', 'Dias úteis', 'Média por dia'], rows,
       foot: [C('TOTAL / média por consultor'), C(''), N(L.reduce((a, r) => a + r.ac, 0)), N(L.reduce((a, r) => a + r.tp, 0)), N(tot), N(n), C(L.length && n ? tot / L.length / n : null, L.length && n ? d1(tot / L.length / n) : '', 'b', 'n')],
-      note: `${dmy(rg.ini)} a ${dmy(rg.fim)} · ${n} dia(s) útil(eis) (seg-sáb, sem feriados) · ${L.length} consultores${L.some(r => !r.tot) ? ' (' + L.filter(r => !r.tot).length + ' sem vendas)' : ''} · média por gestor: ` + [...gs].map(([g, o]) => `${g} ${n ? d1(o.t / o.n / n) : '—'}`).join(' · ') + ` · meta ${S.p.metaDia} por dia.` };
+      note: `${dmy(rg.ini)} a ${dmy(rg.fim)} · ${n} dia(s) útil(eis) (${semTxt()}, sem feriados) · ${L.length} consultores${L.some(r => !r.tot) ? ' (' + L.filter(r => !r.tot).length + ' sem vendas)' : ''} · média por gestor: ` + [...gs].map(([g, o]) => `${g} ${n ? d1(o.t / o.n / n) : '—'}`).join(' · ') + ` · meta ${S.p.metaDia} por dia.` };
   }
   function mAprov_() { // aproveitamento = vendas do consultor no período ÷ atendimentos distribuídos a ele na aba Distribuição
     if (!S.atend || !S.full) return null;
@@ -610,7 +614,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     const list = [...map.values()].sort((a, b) => b.per.reduce((s, r) => s + (r ? r.tot : 0), 0) - a.per.reduce((s, r) => s + (r ? r.tot : 0), 0));
     const rows = list.map(x => { const row = [C(x.chave), C(x.gestor)]; cs.forEach((c, ci) => { const r = x.per[ci]; row.push(N(r ? r.tot : 0, 'b'), N(r ? r.meta : 0), P(r && r.meta ? r.pct : null), sit(r)); }); return row; });
     const foot = [C('TOTAL'), C('')]; cs.forEach(c => { const t = c.v.totals; foot.push(N(t.tot), N(t.meta), P(t.pct), C('')); });
-    return { head, rows, foot, groups, lead: 2, note: 'Processos com data inválida/vazia são ignorados. Meta do processo = dias úteis do processo inteiro (seg-sáb, sem domingo e feriados) × meta por dia, só para consultores com venda no processo.' };
+    return { head, rows, foot, groups, lead: 2, note: `Processos com data inválida/vazia são ignorados. Meta do processo = dias úteis do processo inteiro (${semTxt()}, sem feriados) × meta por dia, só para consultores com venda no processo.` };
   }
   /* ---------- aba Meta do processo: meta por dia × dias úteis do processo inteiro; vendido, falta e ritmo necessário por consultor (vendas = Acelerador + Topo) ---------- */
   function mMetaProc_() {
@@ -626,7 +630,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       C(x.media, d1(x.media), '', 'n'), C(x.nec, x.nec == null ? '—' : d1(x.nec), 'b', 'n'), N(Math.round(x.proj)), C(sit(x.st), null, x.st)]);
     const foot = [C('TOTAL'), C(''), N(T), N(meta * n), P(meta * n ? T / (meta * n) : null), N(esp * n), N(T - esp * n, T >= esp * n ? 'ok' : 'bad'), N(F), C(n && nDec ? T / n / nDec : null, n && nDec ? d1(T / n / nDec) : '—', '', 'n'), C(n && rest ? F / n / rest : null, n && rest ? d1(F / n / rest) : '—', 'b', 'n'), N(Math.round(PJ)), C('')];
     return { head: ['Consultor', 'Gestor', 'Vendido', 'Meta do processo', '% da meta', 'Esperado hoje', 'Saldo', 'Falta', 'Média atual (por dia útil)', 'Ritmo necessário (por dia útil)', 'Projeção', 'Situação'], rows, foot,
-      note: `Processo ${c.n}: ${nDec} de ${v.nDays} dias úteis decorridos, ${rest} restantes (seg-sáb, sem feriados) · meta ${md} por dia × ${v.nDays} = ${meta} por consultor · esperado hoje = ${md} × ${nDec} = ${esp} · ritmo necessário = falta ÷ dias úteis restantes · projeção = vendido + ${usa ? d1(tx) + ' por dia (valor digitado)' : 'média atual'} × ${rest} dias · Situação: verde se a projeção alcança a meta, amarelo se o ritmo necessário fica até 1 acima da meta por dia, vermelho acima disso · vendas = Acelerador + Topo.` };
+      note: `Processo ${c.n}: ${nDec} de ${v.nDays} dias úteis decorridos, ${rest} restantes (${semTxt()}, sem feriados) · meta ${md} por dia × ${v.nDays} = ${meta} por consultor · esperado hoje = ${md} × ${nDec} = ${esp} · ritmo necessário = falta ÷ dias úteis restantes · projeção = vendido + ${usa ? d1(tx) + ' por dia (valor digitado)' : 'média atual'} × ${rest} dias · Situação: verde se a projeção alcança a meta, amarelo se o ritmo necessário fica até 1 acima da meta por dia, vermelho acima disso · vendas = Acelerador + Topo.` };
   }
   function mCicloResumo() {
     const cs = getCic().filter(c => !c.invalid);
@@ -894,7 +898,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       [['Total de vendas', t.tot, '#,##0', `Acelerador ${nf(t.ac)} + Topo ${nf(t.tp)}`], ['Meta do período', t.meta, '#,##0', `${t.ativo} consultores ativos × ${r.metaPer}`], ['% da meta', t.pct, '0.0%', ''], ['Falta para a meta', t.falta, '#,##0', ''],
         ['Qualificados (falta pagar)', t.qual, '#,##0', 'Não entram no cálculo'], ['Potencial (vendas + qualificados)', t.pot, '#,##0', ''], ['% da meta com qualificados', t.pctPot, '0.0%', '']].forEach((x, i) => line(5 + i, ...x));
       sec(13, 'Parâmetros usados');
-      [['Período', `${dmy(p.ini)} a ${dmy(p.fim)}`], ['Dias úteis (sem domingo e feriados)', r.nDays], ['Meta por consultor por dia', p.metaDia], ['Home Office a partir de (vendas na semana)', p.ho], ['Folga a partir de (vendas na semana)', p.folga],
+      [['Período', `${dmy(p.ini)} a ${dmy(p.fim)}`], [`Dias úteis (${semTxt()}, sem feriados)`, r.nDays], ['Meta por consultor por dia', p.metaDia], ['Home Office a partir de (vendas na semana)', p.ho], ['Folga a partir de (vendas na semana)', p.folga],
         ['Semana começa em', ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'][p.semanaInicio]], ['Feriados', p.feriados.map(dmy).join(', ') || '—'], ['Filtros', filt]].forEach((x, i) => line(14 + i, x[0], x[1]));
       sec(23, 'Regras aplicadas');
       ['Venda = 1 registro do Acelerador (data = Registrado Em; sufixo Z = UTC convertido para −3h) ou 1 matrícula do Topo (Matrícula = 1, data = Data Pago RA).', 'Qualificado que falta pagar = Qualificado 1 e Matrícula 0; aparece à parte e não entra na meta.', 'Consultor ativo = ao menos 1 venda no período; só ele tem meta (dias úteis × meta por dia).', 'Domingo e feriados não contam. Home Office / Folga comparam as vendas da semana (Acelerador + Topo) aos limites.'].forEach((x, i) => { rs.mergeCells(24 + i, 1, 24 + i, 3); const c = rs.getCell(24 + i, 1); c.value = x; c.alignment = { wrapText: true, vertical: 'top' }; c.font = { name: 'Arial', size: 10 }; rs.getRow(24 + i).height = 30; });
@@ -1263,7 +1267,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     ['mpProc', 'mpSim'].forEach(id => $(id).addEventListener(id === 'mpSim' ? 'input' : 'change', () => { if (S.full) { S.models.mp = mMetaProc(); renderTab(); } }));
     $('fCiclo').addEventListener('change', applyCicloFilter);
     $('cicSel').addEventListener('change', () => { if (S.res) { const cs = getCic().filter(c => !c.invalid); chartCons(cs); } });
-    ['metaDia', 'ho', 'folga', 'semIni', 'fer', 'alias', 'jornada'].forEach(id => $(id).addEventListener('input', run));
+    ['diasSem', 'metaDia', 'ho', 'folga', 'semIni', 'fer', 'alias', 'jornada'].forEach(id => $(id).addEventListener('input', run));
     $('q').addEventListener('input', () => { if (S.res) { S.models.cons = mConsolidado(); renderTab(); } });
     $('soAtivos').addEventListener('change', () => { if (S.res) { S.models.cons = mConsolidado(); renderTab(); } });
     const tabs = [...document.querySelectorAll('.tab')];
@@ -1304,7 +1308,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   }
   /* Mesmo acesso do dashboard.html: a mesma senha e a mesma chave de sessão (dash_auth). Atenção: é checagem no navegador, não no servidor. */
   const SENHA = 'Aceleradores@2026';
-  const CFG_IDS = ['metaDia', 'ho', 'folga', 'semIni', 'fer', 'alias', 'jornada'];
+  const CFG_IDS = ['diasSem', 'metaDia', 'ho', 'folga', 'semIni', 'fer', 'alias', 'jornada'];
   const lerCfg = () => ({ ...Object.fromEntries(CFG_IDS.map(i => [i, $(i).value])), ciclos: Object.fromEntries(CICLOS.map(n => [n, [$('c' + n + 'i').value, $('c' + n + 'f').value]])) });
   function aplicarCfg(c) {
     CFG_IDS.forEach(i => { if (c[i] != null) $(i).value = c[i]; });
