@@ -10,7 +10,7 @@ main{max-width:1240px;margin:0 auto;padding-top:clamp(20px,6vh,64px)}
 </style></head><body>
 <header><b>Contact Sales</b><span class="sp"></span><span class="mut" id="nome"></span><a href="#" id="sair">Sair</a></header>
 <main><div id="inicio"><h1>Escolha o sistema</h1><div class="marcas" id="marcas"></div></div><div id="funil"></div></main>
-<script src="auth.js"></script><script src="common.js"></script><script src="quadro-processos.js"></script><script>
+<script src="auth.js"></script><script src="common.js"></script><script src="quadro-processos.js"></script><script src="quadro-capacity.js"></script><script>
 Auth.ready.then(()=>{
   const u=Auth.require();
   if(u.perfil==='consultor')return location.replace('index.html');
@@ -24,7 +24,7 @@ Auth.ready.then(()=>{
 // Quadro de pessoas e custo: vem do banco (RLS: só admin e gerente). Nada de salário neste repositório.
 // Entra na própria página: CSS preso em #quadro (@scope) e as abas dele vão para o menu do portal.
 const BS='https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/';
-const ABAS=[['inicio','Início'],['t-geral','Pessoas e custo'],['t-sim','Necessário e próximo processo'],['t-custo','Custo da equipe'],['notas','Premissas']];
+const ABAS=[['inicio','Início'],['t-geral','Capacity'],['t-sim','Necessário e próximo processo'],['t-custo','Custo da equipe'],['notas','Premissas']];
 async function programa(){
   const funil=document.getElementById('funil');
   try{
