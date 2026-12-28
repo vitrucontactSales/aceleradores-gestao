@@ -243,7 +243,7 @@ const Core = (() => {
     }
     const J = P.jornada || new Map(); for (const k of J.keys()) get(k); // quem está na jornada existe mesmo sem nenhum dado
     const sum = (m, a, b) => { let n = 0; for (const [d, v] of m) if (d >= a && d <= b) n += v; return n; };
-    const nDays = days.length, metaPer = nDays * P.metaDia;
+    const nDays = days.length, metaPer = Math.round(nDays * P.metaDia);
 
     let rows = [];
     for (const c of C.values()) {
@@ -262,7 +262,7 @@ const Core = (() => {
       const qp = sum(c.qp, P.ini, P.fim);
       const fg = (P.forcar && P.forcar.has(c.chave)) || J.has(c.chave);
       if (tot === 0 && c.qual === 0 && qp === 0 && !fg) continue;
-      const ativo = meu && tot > 0 && gestor !== globalThis.SAIU ? 1 : 0, meta = ativo * workDays(globalThis.aPartirDe?.(c.chave, P.ini) || P.ini, P.fim) * P.metaDia;
+      const ativo = meu && tot > 0 && gestor !== globalThis.SAIU ? 1 : 0, meta = Math.round(ativo * workDays(globalThis.aPartirDe?.(c.chave, P.ini) || P.ini, P.fim) * P.metaDia);
       rows.push({ chave: c.chave, gestor, acG, ac, tp, tot, qual: c.qual, qp, pot: tot + c.qual, ativo, meta, j: J.get(c.chave) || null, eq: equipe(J.get(c.chave)), rost: J.has(c.chave), semDados: tot === 0 && c.qual === 0 && qp === 0,
         pct: meta ? tot / meta : null, falta: Math.max(0, meta - tot), pctPot: meta ? (tot + c.qual) / meta : null,
         faltaPot: Math.max(0, meta - tot - c.qual), _c: c });
@@ -283,7 +283,7 @@ const Core = (() => {
     }
     for (const r of rows) {
       r.weeks = weeks.map(w => {
-        const ac = sum(r._c.ac, w.ini, w.fim), tp = sum(r._c.tp, w.ini, w.fim), qp = sum(r._c.qp, w.ini, w.fim), tot = ac + tp, meta = r.ativo * workDays(globalThis.aPartirDe?.(r.chave, w.ini) || w.ini, w.fim) * P.metaDia;
+        const ac = sum(r._c.ac, w.ini, w.fim), tp = sum(r._c.tp, w.ini, w.fim), qp = sum(r._c.qp, w.ini, w.fim), tot = ac + tp, meta = Math.round(r.ativo * workDays(globalThis.aPartirDe?.(r.chave, w.ini) || w.ini, w.fim) * P.metaDia);
         return { ac, tp, qp, tot, meta, pct: meta ? tot / meta : null, falta: Math.max(0, meta - tot),
           ho: r.ativo || r.rost ? (tot >= P.ho ? 0 : P.ho - tot) : null, fo: r.ativo || r.rost ? (tot >= P.folga ? 0 : P.folga - tot) : null };
       });
