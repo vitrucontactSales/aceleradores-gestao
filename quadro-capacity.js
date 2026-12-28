@@ -42,20 +42,25 @@ function qpJanela(){
 <label>Meta (só para "uma vez por meta")<select name="marco" style="width:100%"><option value="30">30%</option><option value="60">60%</option><option value="100">100%</option></select></label>
 <div style="display:flex;gap:.5rem;justify-content:flex-end"><button value="n" formnovalidate>Cancelar</button><button value="s">Criar</button></div></form></dialog>
 <div id="qp-msg" role="status" style="position:fixed;right:1rem;bottom:1rem;background:#222;color:#fff;border-radius:.5rem;padding:.2rem .6rem;z-index:9"></div>
-<style>#qp-msg:empty{display:none}#p-custo .qp-chip{display:block;font-size:.8rem;font-weight:400}#p-custo .qp-chip button,#p-custo .qp-mais{border:1px solid currentColor;background:transparent;border-radius:.4rem;cursor:pointer}#p-custo .qp-mais{font-size:.85rem;margin-top:.4rem}#p-custo .qp-campos summary{font-size:.85rem;font-weight:400;cursor:pointer}</style>`);
+<style>#qp-msg:empty{display:none}#p-custo .qp-topo{order:-1;flex:1 1 100%;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(13rem,1fr);gap:.75rem;overflow-x:auto;margin:-.75rem -.75rem .25rem 0;padding:.5rem .75rem;background:#eef3f8;color:#222;border-bottom:2px solid var(--qc)}#p-custo .qp-topo[hidden]{display:none}#p-custo .qp-chip b{display:block;font-size:1.15rem}#p-custo .qp-chip>span{display:flex;align-items:center;gap:.35rem;font-size:1.1rem}#p-custo .qp-chip input{width:7rem;height:2.4rem;font-size:1.35rem;font-weight:600;padding:.1rem .4rem;background:#fffbe6;border:1px solid #e0c766;border-radius:.4rem}#p-custo .qp-chip button,#p-custo .qp-mais{border:1px solid currentColor;background:transparent;border-radius:.4rem;cursor:pointer}#p-custo .qp-mais{font-size:.85rem;margin-top:.4rem}#p-custo .qp-campos summary{font-size:.85rem;font-weight:400;cursor:pointer}</style>`);
 }
-// botão "+ campo" e lista de campos dentro da coluna do nome de cada cargo
+// botão "+ campo" na coluna do nome; ao expandir, os campos viram cabeçalhos na horizontal, no topo da linha
 function qpCamposDesenhar(){
   qpSeniorLinha();
   for(const s of document.querySelectorAll('#p-custo tr input[data-k="sal"],#p-custo tr input[data-s="sal"]')){
     const b=s.closest('tr').dataset.qpb||QP_B[s.dataset.b],i=s.dataset.s?'s':+s.dataset.i;if(i>4||(b==='Uniasselvi'&&i>3))continue;
     const td=s.closest('tr').cells[0];let box=td.querySelector(':scope>.qp-campos');
     if(!box){box=document.createElement('div');box.className='qp-campos';td.append(box)}
-    const l=qpCampoDe(b,i),chips=l.map((f,n)=>`<span class="qp-chip">${qpEsc(f.nome)}: ${f.tipo==='pct'?f.valor+'%':f.valor.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}${f.tipo==='venda'?'/venda':f.tipo==='mes'?'/mês':''} <button type="button" data-x="${n}" aria-label="Excluir campo">×</button></span>`).join('');
-    const html=(l.length?`<details><summary>${l.length} campo${l.length>1?'s':''}</summary>${chips}</details>`:'')+'<button type="button" class="qp-mais">+ campo</button>';
-    if(box.dataset.h===html)continue;const aberto=box.querySelector('details')?.open;box.dataset.h=html;box.innerHTML=html;
-    if(aberto&&l.length)box.querySelector('details').open=true;
-    box.onclick=e=>{
+    const l=qpCampoDe(b,i),chips=l.map((f,n)=>`<span class="qp-chip"><b>${qpEsc(f.nome)}</b><span>${f.tipo==='pct'?'':'R$'}<input name="${n}" inputmode="decimal" aria-label="${qpEsc(f.nome)}">${f.tipo==='pct'?'%':f.tipo==='venda'?'/venda':f.tipo==='mes'?'/mês':''}<button type="button" data-x="${n}" aria-label="Excluir campo">×</button></span></span>`).join('');
+    const html=(l.length?`<details><summary>${l.length} campo${l.length>1?'s':''}</summary></details>`:'')+'<button type="button" class="qp-mais">+ campo</button>';
+    let topo=td.parentElement.querySelector(':scope>.qp-topo');
+    if(!topo){topo=document.createElement('div');topo.className='qp-topo';topo.hidden=true;td.parentElement.append(topo)}
+    if(box.dataset.h===html+chips)continue;const aberto=box.querySelector('details')?.open;box.dataset.h=html+chips;box.innerHTML=html;topo.innerHTML=chips;
+    for(const e of topo.querySelectorAll('input'))if(e!==document.activeElement)e.value=l[e.name].valor.toLocaleString('pt-BR',{minimumFractionDigits:2});
+    topo.onchange=e=>{const f=qpDados[b].campos[i]?.[e.target.name],v=qpNum(e.target.value);if(!f)return;
+      if(/^\s*\d[\d.,]*\s*$/.test(e.target.value)){f.valor=v;qpCapacity();qpSalvar(b)}else e.target.value=f.valor.toLocaleString('pt-BR',{minimumFractionDigits:2})};
+    const det=box.querySelector('details');if(det){det.open=!!aberto;det.ontoggle=()=>topo.hidden=!det.open}topo.hidden=!det?.open;
+    box.onclick=topo.onclick=e=>{
       const l=qpDados[b].campos[i]||=[];
       if(e.target.dataset.x!==undefined){if(!confirm('Excluir este campo?'))return;l.splice(+e.target.dataset.x,1);mudou()}
       else if(e.target.matches('.qp-mais')){const d=document.getElementById('qp-dlg'),f=d.firstElementChild;f.reset();d.returnValue='';
