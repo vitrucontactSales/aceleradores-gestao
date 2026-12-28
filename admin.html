@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Usuários — Contact Sales</title><link rel="stylesheet" href="common.css"><style>.tabs button{background:#fff;color:var(--ink);border-color:#cfd5df}.tabs button.on{background:var(--navy);color:#fff}.rola{overflow-x:auto}#eq select,#eq input{width:auto;min-width:130px;padding:6px 8px}#eq td{white-space:nowrap}#eq th,#eq td{padding:8px 6px}#eq input,#eq button{font-size:.85rem}.filtro{max-width:340px}</style></head><body>
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Usuários — Contact Sales</title><link rel="stylesheet" href="common.css"><style>.tabs button{background:#fff;color:var(--ink);border-color:#cfd5df}.tabs button.on{background:var(--navy);color:#fff}.rola{overflow-x:auto}#eq select,#eq input{width:auto;min-width:130px;padding:6px 8px}#eq td{white-space:nowrap}#eq th,#eq td{padding:8px 6px}#eq input,#eq button{font-size:.85rem}.filtro{max-width:340px}[data-datas]:not([hidden]){display:flex;flex-wrap:wrap;gap:6px;align-items:center}#resumo{margin-bottom:16px}</style></head><body>
 <main><div id="msg" role="status"></div>
 <div class="tabs"><button data-aba="cad" class="on">Cadastro e aprovação</button><button data-aba="eqp">Equipes</button><button data-aba="usr" id="bUsr">Todos os usuários</button><button data-aba="cnv" id="bCnv">Convites</button></div>
 <section data-sec="cad"><div class="card"><h1 id="tNovo">Cadastrar usuário</h1>
@@ -10,7 +10,7 @@
 <div><button type="submit">Cadastrar</button></div></form></div>
 <div class="card" id="cPend"><h1>Cadastros pendentes</h1><div id="pend"></div></div>
 </section>
-<section data-sec="eqp" hidden><div class="card"><h1>Equipes</h1><label for="fEq">Equipe</label><select id="fEq" class="filtro"></select> <button id="xls" type="button">Exportar Excel</button><p id="eqRes" class="mut"></p><div id="eq" class="rola"></div></div>
+<section data-sec="eqp" hidden><div class="card"><h1>Equipes</h1><label for="fEq">Equipe</label><select id="fEq" class="filtro"></select> <button id="xls" type="button">Exportar Excel</button><p id="eqRes" class="mut"></p><div id="resumo" class="rola"></div><div id="eq" class="rola"></div></div>
 <div class="card" id="cHist"><h1>Histórico de ausências</h1><p class="mut">Lance períodos de folga, falta, atestado ou férias, inclusive de datas antigas, para formar a base. A justificativa não pode ter doença, CID nem anexo.</p>
 <form id="fHist" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;align-items:end"><div><label for="hC">Consultor</label><select id="hC" required></select></div><div><label for="hT">Tipo</label><select id="hT"><option value="folga">Folga (campanha)</option><option value="atestado">Atestado</option><option value="ferias">Férias</option><option value="falta">Falta</option></select></div><div><label for="hI">Início</label><input id="hI" type="date" required></div><div><label for="hF">Fim</label><input id="hF" type="date" required></div><div style="grid-column:span 2"><label for="hM">Justificativa</label><input id="hM" maxlength="300" placeholder="Obrigatória na falta (sem doença ou CID)"></div><div><button>Registrar período</button></div></form>
 <label for="hFiltro">Ver</label><select id="hFiltro" class="filtro"></select><div id="hist" class="rola"></div></div></section>
@@ -52,6 +52,7 @@ function pintaEq(){const alto=me.cargo!=='gestor'&&me.cargo!=='supervisor',marca
  f.innerHTML=[['*','Todas as equipes'],...gs.map(g=>[g,nome(g)]),['-','Sem equipe'],['x','Saíram da equipe']].map(([k,t])=>`<option value="${esc(k)}">${esc(t)} (${vis.filter(b=>doFiltro(b,k)).length})</option>`).join('');
  f.value=v;if(!f.value)f.value='*';
  const L=vis.filter(b=>doFiltro(b,f.value)),n=k=>L.filter(b=>hojeSt(b.email)===k).length;
+ pintaResumo(L,nome);
  VIS=L;GES=nome;VALL=vis.filter(b=>b.ativo&&(!SUP||b.gestor_email===me.email));pintaHist();
  $('eqRes').textContent=semTab?'A situação do consultor ainda não está ligada: falta criar a tabela no banco (equipes-status.sql).':`Hoje: ${n('ativo')} ativos · ${n('folga')} de folga · ${n('atestado')} de atestado · ${n('ferias')} de férias · ${n('falta')} com falta`;
  /* supervisor: outras equipes só para consulta */
@@ -63,16 +64,21 @@ function pintaEq(){const alto=me.cargo!=='gestor'&&me.cargo!=='supervisor',marca
   <td><span data-datas ${s==='ativo'?'hidden':''}><input type="date" data-ini aria-label="Início" value="${vale?esc(x.inicio):''}"> a <input type="date" data-fim aria-label="Fim" value="${vale?esc(x.fim):''}"> <input data-mot maxlength="300" aria-label="Justificativa" placeholder="Justificativa (sem doença ou CID)" value="${vale?esc(x.motivo||''):''}"> <button data-salvast>Salvar</button></span>${x&&x.status!=='ativo'&&x.fim<hojeIso()?`<span class="mut">voltou após ${esc(brd(x.fim))}</span>`:''}</td>
   <td>${b.ativo?(b.gestor_email?'<button class="sec" data-tirar>Tirar da equipe</button>':''):'<button class="sec" data-volta>Readmitir</button>'}</td></tr>`};
  $('eq').innerHTML=L.length?`<table><tr><th>Consultor</th><th>Gestor</th><th>Situação</th><th>Período</th><th></th></tr>${L.map(b=>so(b,linha(b))).join('')}</table>`:'<span class="mut">Ninguém neste filtro.</span>'}
+/* resumo: ausências em andamento ou futuras do filtro atual */
+function pintaResumo(L,nome){const R=L.map(b=>[b,STA[b.email]]).filter(([,x])=>x&&x.status!=='ativo'&&x.fim>=hojeIso()).sort((a,b)=>a[1].inicio.localeCompare(b[1].inicio));
+ $('resumo').innerHTML=R.length?`<h2 style="margin:8px 0">Resumo de ausências (${R.length})</h2><table><tr><th>Consultor</th><th>Gestor</th><th>Situação</th><th>Período</th><th>Dias úteis</th><th>Justificativa</th></tr>${R.map(([b,x])=>`<tr><td>${esc(b.nome)}</td><td>${esc(b.gestor_email?nome(b.gestor_email):'Sem equipe')}</td><td>${esc(SIT[x.status])}</td><td>${esc(brd(x.inicio))} a ${esc(brd(x.fim))}</td><td>${diasSemana(x.inicio,x.fim)}</td><td>${esc(x.motivo||'')}</td></tr>`).join('')}</table>`:'<p class="mut">Nenhuma ausência lançada para hoje ou datas futuras.</p>'}
 function doFiltro(b,k){return k==='x'?!b.ativo:b.ativo&&(k==='*'||(k==='-'?!b.gestor_email:b.gestor_email===k))}
 const TIPOS={folga:'Folga',atestado:'Atestado',ferias:'Férias',falta:'Falta'};
 async function carregaHist(){const r=await Auth.client.from('portal_consultor_historico').select('*').order('inicio',{ascending:false}).limit(500);SEMFN=!!r.error;HIST=r.data||[];pintaHist()}
-function pintaHist(){const f=$('hFiltro'),v=f.value||'*',c=$('hC'),vc=c.value,nomeE=e=>(MB.find(b=>b.email===e)||{}).nome||e;
+function pintaHist(){$('cHist').hidden=SEMFN;const f=$('hFiltro'),v=f.value||'*',c=$('hC'),vc=c.value,nomeE=e=>(MB.find(b=>b.email===e)||{}).nome||e;
  c.innerHTML=VALL.map(b=>`<option value="${esc(b.email)}">${esc(b.nome)}</option>`).join('');if(vc)c.value=vc;
  f.innerHTML='<option value="*">Todos os consultores</option>'+[...new Set(HIST.map(h=>h.email))].sort((a,b)=>nomeE(a).localeCompare(nomeE(b))).map(e=>`<option value="${esc(e)}">${esc(nomeE(e))}</option>`).join('');f.value=v;if(!f.value)f.value='*';
  const L=HIST.filter(h=>f.value==='*'||h.email===f.value),podeDel=e=>!SUP||(MB.find(b=>b.email===e)||{}).gestor_email===me.email;
  $('hist').innerHTML=SEMFN?'<span class="mut">O histórico ainda não existe: rode equipes-historico.sql no Supabase.</span>':L.length?`<table><tr><th>Consultor</th><th>Tipo</th><th>Início</th><th>Fim</th><th>Dias úteis</th><th>Justificativa</th><th>Lançado por</th><th></th></tr>${L.map(h=>`<tr><td>${esc(nomeE(h.email))}</td><td>${esc(TIPOS[h.status]||h.status)}</td><td>${esc(brd(h.inicio))}</td><td>${esc(brd(h.fim))}</td><td>${diasSemana(h.inicio,h.fim)}</td><td>${esc(h.motivo||'')}</td><td class="mut">${esc(h.registrado_por||'')}${h.registrado_em?' · '+esc(brd(h.registrado_em.slice(0,10))):''}</td><td>${podeDel(h.email)?`<button class="sec" data-hdel="${esc(h.email)}" data-hini="${esc(h.inicio)}">Excluir</button>`:''}</td></tr>`).join('')}</table>`:'<span class="mut">Nenhum período registrado.</span>'}
 async function salvaSt(email,status,inicio,fim,motivo){
- const r=await Auth.client.from('portal_consultor_status').upsert({email,status,inicio:inicio||null,fim:fim||null,atualizado_em:new Date().toISOString(),motivo:status==='ativo'?null:motivo||null});
+ const v={email,status,inicio:inicio||null,fim:fim||null,atualizado_em:new Date().toISOString()},grava=x=>Auth.client.from('portal_consultor_status').upsert(x);
+ let r=await grava({...v,motivo:status==='ativo'?null:motivo||null});
+ if(r.error&&/motivo/.test(r.error.message))r=await grava(v); /* coluna motivo ainda não criada: salva sem a justificativa */
  if(r.error)throw new Error(r.error.message)}
 const EXC='https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
 const diasSemana=(a,b)=>{let n=0;for(let t=Date.parse(a);t<=Date.parse(b);t+=864e5)if(new Date(t).getUTCDay()%6)n++;return n};
@@ -89,7 +95,7 @@ async function exportarUsuarios(){
 async function exportar(){
  const H=[];
  for(let o=0;;o+=1000){const r=await Auth.client.from('portal_consultor_historico').select('email,status,inicio,fim,motivo').order('inicio').order('email').range(o,o+999);
-  if(r.error)throw new Error('O histórico ainda não existe: rode equipes-historico.sql no Supabase.');H.push(...r.data);if(r.data.length<1000)break}
+  if(r.error){H.push(...Object.values(STA).filter(x=>x.status!=='ativo'&&x.inicio&&x.fim));break}H.push(...r.data);if(r.data.length<1000)break}
  await carregaExcel();
  const P=Object.fromEntries(VIS.map(b=>[b.email,b])),R=H.filter(x=>P[x.email]),gest=b=>b.gestor_email?GES(b.gestor_email):'Sem equipe';
  const wb=new ExcelJS.Workbook(),sub=`${$('fEq').selectedOptions[0].text} · gerado em ${brd(hojeIso())}`,fino={style:'thin',color:{argb:'FFDDE3E6'}};
@@ -98,8 +104,8 @@ async function exportar(){
   w.getRow(4).values=cab;w.getRow(4).eachCell(c=>{c.font={bold:true,color:{argb:'FFFFFFFF'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF0E3043'}};c.alignment={vertical:'middle'}});w.getRow(4).height=20;
   w.autoFilter={from:{row:4,column:1},to:{row:4,column:cab.length}};return w};
  const borda=(w,l,n)=>{for(let c=1;c<=n;c++)l.getCell(c).border={bottom:fino}};
- const tipos=['falta','atestado','folga','ferias'],res=aba('Resumo','Ausências por consultor (dias de segunda a sexta)',['Consultor','Gestor','Situação hoje',...tipos.map(k=>SIT[k]==='Folga (campanha)'?'Folga':SIT[k]),'Total'],[42,40,22,12,12,12,12,12]);
  const reg=aba('Registros','Registros de ausência',['Consultor','Gestor','Tipo','Início','Fim','Dias (seg a sex)','Motivo da falta'],[42,40,14,13,13,16,60]),fimR=4+Math.max(R.length,1);
+ const tipos=['falta','atestado','folga','ferias'],res=aba('Resumo','Ausências por consultor (dias de segunda a sexta)',['Consultor','Gestor','Situação hoje',...tipos.map(k=>SIT[k]==='Folga (campanha)'?'Folga':SIT[k]),'Total'],[42,40,22,12,12,12,12,12]);
  R.forEach((x,i)=>{const b=P[x.email],n=5+i,l=reg.getRow(n);l.values=[b.nome,gest(b),x.status==='folga'?'Folga':SIT[x.status],new Date(x.inicio),new Date(x.fim),{formula:`NETWORKDAYS(D${n},E${n})`,result:diasSemana(x.inicio,x.fim)},x.motivo||''];
   l.getCell(4).numFmt=l.getCell(5).numFmt='dd/mm/yyyy';l.getCell(7).alignment={wrapText:true,vertical:'top'};borda(reg,l,7)});
  const L=[...VIS].sort((a,b)=>gest(a).localeCompare(gest(b))||a.nome.localeCompare(b.nome)),col='DEFG';
