@@ -452,6 +452,7 @@ function qpEquipe(box,opt={}){
 #p-custo .qp-medias p{margin:0}#p-custo .qp-medias small{display:block}#p-custo .qp-medias b{font-size:1.4rem}
 #p-custo .qp-custo{grid-column:1/-1}#p-custo .qp-custo p{display:flex;justify-content:space-between;gap:1rem;margin:0;padding:.3rem 0;border-bottom:1px solid #eef1f4;font-size:1.1rem}
 #p-custo .qp-custo p:nth-last-child(-n+2){font-size:1.35rem;color:var(--qc,#124e78)}
+#p-custo .qp-pn label{position:relative}#p-custo .qp-pn label>.qp-lei{position:absolute;top:0;right:0}
 #p-custo .qp-rodape{grid-column:1/-1;text-align:right}
 #p-custo .qp-pn summary.qp-excel{font-size:1.1rem}
 @media(max-width:800px){#p-custo .qp-pessoa>summary{grid-template-columns:1.2rem 1fr}#p-custo .qp-pessoa>summary>*:not(b){grid-column:2}#p-custo .qp-corpo{grid-template-columns:1fr}#p-custo .qp-campos2{grid-template-columns:1fr}}
@@ -546,8 +547,9 @@ function qpEquipe(box,opt={}){
         add=el('button',{type:'button',className:'btn btn-sm btn-outline-primary',onclick:()=>{if(!ini.value||!fim.value||fim.value<ini.value)return aviso('Informe início e fim válidos.',1);pe.f.push([ini.value,fim.value]);pe.f.sort((x,y)=>x[0].localeCompare(y[0]));ini.value=fim.value='';pintar();salva()}},'+ Férias');
       const previsto=()=>window.qpPrev?.[b]?.[{Gerente:0,Supervisor:1,Analista:2,'Consultor Presencial':4}[n]??3];
       const prev=el('div',{className:'qp-grupo qp-custo'}),prever=()=>{const c=custo(pe);
-        prev.replaceChildren(el('h6',{},'Custo desta pessoa (previsto a 100% da meta)'),...(c?[...c.linhas,['Total por mês',c.mes],['Total por ano (12 meses)',c.mes*12]].map(([t,v])=>el('p',{},el('span',{},t),el('b',{},R$(v)))):[el('p',{},'Preencha o salário para calcular.')]));
+        prev.replaceChildren(el('h6',{},'Custo desta pessoa (previsto a 100% da meta)'),...(c?[...c.linhas,['Total por mês',c.mes],['Total por ano (12 meses)',c.mes*12]].map(([t,v])=>el('p',{},el('span',{'data-lei':LINHA[t]},t),el('b',{},R$(v)))):[el('p',{},'Preencha o salário para calcular.')]));
         rCus.replaceChildren(el('small',{},'Custo/mês'),c?R$(c.mes):'-')};
+      const LINHA={'Salário':'sal','13º salário':'p13','Férias + 1/3':'pf','INSS, RAT, Sistema S e FGTS':'cenc','Hora extra com reflexos':'hep','Bonificação':'bon','Comissão prevista':'com','DSR, 13º, férias e encargos da comissão':'ccomx','Premiação prevista':'pre','Assist. médica, alimentação e transporte':'cben','Total por mês':'ctot','Total por ano (12 meses)':'cano'};
       const nome=el('input',{value:pe.n,maxLength:80,oninput:()=>{pe.n=nome.value;resumir();salva()}}),
         adm=el('input',{type:'date',value:pe.adm,onchange:()=>{pe.adm=adm.value;resumir();pintar();salva()}});
       const campo=k=>{
@@ -556,9 +558,11 @@ function qpEquipe(box,opt={}){
         const i2=el('input',{type:'text',inputMode:'decimal',value:fmt(),placeholder:k==='he'?'0':(regra||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}),onchange:()=>i2.value=fmt(),oninput:()=>{
           let x=i2.value.trim();if(/^\d{1,3}(\.\d{3})+$/.test(x))x=x.replace(/\./g,'');
           const v=/^\d[\d.,]*$/.test(x)?qpNum(x):NaN;pe.v=pe.v||{};if(v>=0)pe.v[k]=v;else delete pe.v[k];resumir();prever();salva()}});
+        i2.dataset.lei=k==='he'?'hep':k;
         return el('label',{},CAMPOS.find(c=>c[0]===k)[1]+(k==='pre'?' (R$/mês)':''),k==='he'?i2:el('div',{className:'qp-din'},el('span',{},'R$'),i2));
       };
       const remover=el('button',{type:'button',className:'btn btn-sm btn-outline-danger',onclick:()=>{if(confirm('Remover '+(pe.n||'esta pessoa')+'?')){lista.splice(i,1);redesenhar();salva()}}},'Remover pessoa');
+      adm.dataset.lei='adm';ini.dataset.lei=fim.dataset.lei='fer';
       resumir();pintar();prever();
       return el('details',{className:'qp-pessoa',open:abertas.has(pe),ontoggle:e=>{if(!e.target.open)return abertas.delete(pe);abertas.add(pe);prever()}},
         el('summary',{},titulo,rAdm,rSal,rCus,st),
@@ -636,11 +640,31 @@ he:{t:'Adicional de hora extra',base:['CF/88, art. 7º, XVI','CLT, art. 59, §1�
 dsr:{t:'Reflexo da hora extra no DSR',base:['Lei 605/1949, art. 7º','TST, Súmula 172'],lei:'A hora extra habitual reflete no descanso semanal remunerado. O percentual depende da quantidade de dias úteis, domingos e feriados do mês.',obs:'O 20% é uma premissa de cálculo do sistema.'},
 dfer:{t:'Dias de férias por pessoa',base:['CLT, art. 130 (duração)','CLT, art. 134, §1º (fracionamento)'],lei:'30 dias corridos, reduzidos por faltas injustificadas no período aquisitivo (24, 18 ou 12 dias). Podem ser divididos em até 3 períodos, desde que um tenha no mínimo 14 dias e os outros no mínimo 5, com concordância do empregado.',obs:''}
 };
+// fórmula de cada campo de premissa e da ficha da pessoa (chave = data-p ou data-lei)
+const QP_FORMULAS={p13:'Salário × 8,3333% (1/12) por mês',pf:'Salário × 11,1111% (1/12 + 1/3) por mês',inss:'(Salário + 13º + férias) × % do INSS',rat:'(Salário + 13º + férias) × % do RAT',terc:'(Salário + 13º + férias) × % de Terceiros',fgts:'(Salário + 13º + férias) × % do FGTS',he:'Salário ÷ divisor × (1 + adicional) × horas por dia × dias × (1 + DSR)',dsr:'Valor variável × % de DSR'};
+for(const[k,f]of Object.entries(QP_FORMULAS))QP_LEIS[k].f=f;
+Object.assign(QP_LEIS,{
+sal:{t:'Salário base',f:'Valor mensal informado (folha). É a base do 13º, das férias, dos encargos e do desconto do vale-transporte.',base:['CLT, art. 457, §1º'],lei:'Integram o salário o valor fixo, as gratificações legais e as comissões.'},
+com:{t:'Comissão',f:'Comissão/mês = R$ por venda × vendas da pessoa a 100% da meta ÷ meses do processo',base:['CLT, art. 457, §1º','CLT, art. 466','Lei 3.207/1957 (vendedores)'],lei:'A comissão é salário: gera reflexos em descanso semanal, férias, 13º e FGTS.'},
+ccomx:{t:'Reflexos da comissão',f:'Comissão × (1 + DSR%) × (1 + 13º% + férias%) × (1 + encargos%) − comissão',base:['Lei 605/1949','TST, Súmula 27','CLT, art. 457, §1º'],lei:'O comissionista tem direito ao descanso semanal remunerado sobre as comissões, que também entram em férias, 13º e encargos.'},
+pre:{t:'Premiação',f:'Prêmio/mês = soma dos prêmios dos marcos (30%, 60% e 100%) ÷ meses do processo. Com a premissa de encargos marcada: × (1 + INSS + RAT + Terceiros + FGTS).',base:['CLT, art. 457, §§2º e 4º'],lei:'Prêmio por desempenho acima do esperado não integra a remuneração nem a base de encargos trabalhistas e previdenciários.',obs:'Se a premissa de encargos sobre premiação estiver marcada, o sistema cobra encargos que a CLT dispensa. Confirmar com o DP.'},
+bon:{t:'Bonificação',f:'Valor mensal informado. Com a premissa de encargos marcada: × (1 + 13º + férias) × (1 + encargos).',base:['CLT, art. 457, §§1º e 2º'],lei:'Gratificações legais integram o salário; prêmios e abonos não. O tratamento depende da natureza do pagamento.',obs:'Confirmar com o DP como a bonificação é paga.'},
+med:{t:'Assistência médica',f:'Valor mensal pago pela empresa, sem encargos',base:['CLT, art. 458, §2º, IV e §5º'],lei:'Assistência médica e odontológica não é salário nem base de contribuição previdenciária.'},
+ali:{t:'Alimentação',f:'R$ 450,00 por funcionário por mês (regra informada pela empresa), sem encargos',base:['CLT, art. 457, §2º','Lei 6.321/1976 (PAT)','Lei 14.442/2022'],lei:'O auxílio-alimentação não pago em dinheiro não integra a remuneração nem a base de encargos.'},
+vt:{t:'Vale-transporte (parte da empresa)',f:'Custo do mês (R$ 5,80 × 2 passagens × 21 dias = R$ 243,60) − 6% do salário base. Se der negativo, é zero.',base:['Lei 7.418/1985, art. 4º, parágrafo único','Decreto 10.854/2021, art. 114'],lei:'O empregado paga até 6% do salário básico, sem adicionais; a empresa paga o que exceder.',obs:'O valor gravado não se recalcula sozinho quando mudam o salário ou a passagem.'},
+hep:{t:'Hora extra da pessoa',f:'Salário ÷ divisor × (1 + adicional) × horas por dia × dias × (1 + DSR), mais 13º, férias e encargos',base:['CF/88, art. 7º, XVI','CLT, art. 59, §1º','Lei 605/1949, art. 7º'],lei:'Adicional mínimo de 50% sobre a hora normal, com reflexo no descanso semanal.'},
+adm:{t:'Admissão e direito a férias',f:'Cada 12 meses desde a admissão geram 30 dias, a tirar nos 12 meses seguintes',base:['CLT, arts. 130 e 134'],lei:'Férias fora do prazo são pagas em dobro (art. 137).'},
+fer:{t:'Férias planejadas',f:'Dias do período = fim − início + 1',base:['CLT, art. 134, §1º'],lei:'Até 3 períodos: um com 14 dias ou mais e os outros com 5 ou mais.'},
+cenc:{t:'INSS, RAT, Sistema S e FGTS',f:'(Salário + 13º + férias) × (INSS% + RAT% + Terceiros% + FGTS%)',base:['Lei 8.212/1991, art. 22, I e II','Lei 8.036/1990, art. 15','IN RFB 2.110/2022'],lei:'Contribuições da empresa sobre a folha e depósito do FGTS.'},
+cben:{t:'Benefícios',f:'Assistência médica + alimentação + vale-transporte (parte da empresa)',base:['CLT, arts. 457, §2º e 458, §2º','Lei 7.418/1985'],lei:'Benefícios sem natureza salarial não geram encargos.'},
+ctot:{t:'Total por mês',f:'Soma de todas as linhas acima',base:['Cálculo do sistema'],lei:'Previsão a 100% da meta. Não inclui rescisão (multa de 40% do FGTS e aviso prévio).'},
+cano:{t:'Total por ano',f:'Total por mês × 12',base:['Cálculo do sistema'],lei:'Projeção que repete o mês previsto por 12 meses.'}
+});
 //FIM_LEIS
 function qpLeis(box){
   const p=box.querySelector('#p-custo');if(!p||p.dataset.qpLei)return;p.dataset.qpLei=1;
   let L={...QP_LEIS};
-  Auth.client.from('quadro_processos').select('dados').eq('bandeira','Unicesumar').eq('nome','__leis').then(r=>{if(!r.error&&r.data?.[0]?.dados)L={...L,...r.data[0].dados}},()=>{});
+  Auth.client.from('quadro_processos').select('dados').eq('bandeira','Unicesumar').eq('nome','__leis').then(r=>{if(!r.error&&r.data?.[0]?.dados)for(const[k,v]of Object.entries(r.data[0].dados))L[k]={...L[k],...v}},()=>{});
   const pop=document.createElement('div');pop.popover='auto';
   pop.style.cssText='position:fixed;inset:0;margin:auto;width:min(36rem,92vw);height:fit-content;max-height:85vh;overflow:auto;border:2px solid #333;border-radius:.75rem;padding:1rem 1.25rem;font-size:1rem;color:#111;background:#fff';
   document.body.append(pop);
@@ -649,17 +673,18 @@ function qpLeis(box){
     el('h5',d.t,'margin:0 0 .5rem;font-weight:700'),
     el('div','Base legal','font-weight:700'),
     (u=>{(d.base||[]).forEach(b=>u.append(el('li',b)));return u})(el('ul',null,'margin:.25rem 0 .75rem;padding-left:1.25rem')),
+    ...(d.f?[el('div','Fórmula de cálculo','font-weight:700'),el('p',d.f,'margin:.25rem 0 .75rem')]:[]),
     el('div','O que diz a lei','font-weight:700'),el('p',d.lei,'margin:.25rem 0 .75rem'),
     el('div','Valor usado neste sistema','font-weight:700'),el('p',valor,'margin:.25rem 0 .75rem'),
     ...(d.obs?[el('div','Atenção','font-weight:700'),el('p',d.obs,'margin:.25rem 0 .75rem')]:[]),
     ...(/^https:\/\/www\.planalto\.gov\.br\//.test(d.link||'')?[(a=>{a.href=d.link;a.target='_blank';a.rel='noopener';return a})(el('a','Ver o texto da lei no Planalto','display:block;margin-bottom:.75rem'))]:[]),
-    el('small','Informativo. Conferido em fontes oficiais em dezembro de 2026. Validar o enquadramento da empresa com o DP ou o jurídico.','color:#555;display:block'));
+    el('small','Informativo. '+(k in QP_FORMULAS?'Conferido em fontes oficiais em dezembro de 2026. ':'')+'Validar o enquadramento da empresa com o DP ou o jurídico.','color:#555;display:block'));
     pop.showPopover()};
-  const aplicar=()=>p.querySelectorAll('label').forEach(l=>{
-    if(l.querySelector('.qp-lei'))return;const inp=l.parentElement.querySelector('input');if(!inp)return;
-    const k=inp.dataset.p||(/^Dias de férias por pessoa/.test(l.textContent.trim())?'dfer':'');if(!L[k])return;
+  const aplicar=()=>p.querySelectorAll('label,span[data-lei]').forEach(l=>{
+    if(l.querySelector('.qp-lei'))return;const linha=l.dataset.lei,inp=linha?null:l.querySelector('input')||l.parentElement.querySelector('input');if(!linha&&!inp)return;
+    const k=linha||inp.dataset.p||inp.dataset.lei||(/^Dias de férias por pessoa/.test(l.textContent.trim())?'dfer':'');if(!L[k])return;
     const b=el('button','i','margin-left:.4rem;width:1.4rem;height:1.4rem;border-radius:50%;border:2px solid #333;background:#fff;color:#000;font-weight:700;font-size:.8rem;line-height:1;padding:0;cursor:pointer');
     b.type='button';b.className='qp-lei';b.title='Base legal';b.setAttribute('aria-label','Base legal: '+L[k].t);
-    b.onclick=e=>{e.preventDefault();e.stopPropagation();abrir(k,l.firstChild.textContent.trim()+': '+inp.value)};l.append(b)});
+    b.onclick=e=>{e.preventDefault();e.stopPropagation();abrir(k,l.firstChild.textContent.trim()+': '+(inp?inp.value||inp.placeholder:l.nextElementSibling.textContent))};l.append(b)});
   aplicar();new MutationObserver(aplicar).observe(p,{childList:true,subtree:true});
 }
