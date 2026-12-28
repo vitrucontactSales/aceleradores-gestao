@@ -422,7 +422,7 @@ function qpEquipe(box,opt={}){
 #p-custo .qp-pn *{box-sizing:border-box}
 #p-custo .qp-barra{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;justify-content:space-between;margin-bottom:.75rem}
 #p-custo .qp-barra span{font-size:1.1rem;font-weight:700}
-#p-custo .qp-pn input{height:2.8rem;font-size:1.2rem;padding:.25rem .6rem;border:1px solid #b8c2cc;border-radius:.5rem;background:#fff;color:#222;width:100%;min-width:0}
+#p-custo .qp-pn input{height:2.8rem;font-size:1.2rem;padding:.25rem .6rem;border:1px solid #b8c2cc;border-radius:.5rem;background:#fff;color:#222;width:100%;max-width:none;min-width:0}
 #p-custo .qp-pn input:focus-visible,#p-custo .qp-pn summary:focus-visible,#p-custo .qp-pn button:focus-visible{outline:3px solid #1d6fd8;outline-offset:1px}
 #p-custo .qp-pn .qp-busca{max-width:22rem}
 #p-custo .qp-pessoa{border:1px solid #d5dde5;border-radius:.6rem;margin-bottom:.5rem;background:#fff}
@@ -441,7 +441,7 @@ function qpEquipe(box,opt={}){
 #p-custo .qp-campos2{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
 #p-custo .qp-pn label{display:flex;flex-direction:column;justify-content:flex-end;gap:.25rem;font-size:1.05rem;font-weight:600;margin:0}
 #p-custo .qp-din{display:flex;align-items:center;gap:.4rem}
-#p-custo .qp-din span{color:#5a6673;font-weight:600}
+#p-custo .qp-din span{color:#5a6673;font-weight:600;flex:none;white-space:nowrap}
 #p-custo .qp-din input{text-align:right}
 #p-custo .qp-pn .btn{font-size:1.1rem;font-weight:700;padding:.5rem 1.1rem;white-space:nowrap}
 #p-custo .qp-pn .chip{display:inline-flex;gap:.5rem;align-items:center;background:#eef3f8;border-radius:1rem;padding:.25rem .4rem .25rem .8rem;margin:0 .4rem .5rem 0;font-size:1.05rem}
