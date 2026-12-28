@@ -65,6 +65,54 @@ function qpCamposDesenhar(){
     const mudou=()=>{qpCamposDesenhar();qpCapacity();qpSalvar(b)};
   }
 }
+// comissão é salário (CLT art. 457): leva DSR, 13º, férias e encargos das premissas da tela
+function qpFator(){const P=qpPremissasCusto(),k=v=>(v||0)/100;return(1+k(P.p13)+k(P.pf))*(1+k(P.inss+P.rat+P.terc+P.fgts))*(1+k(P.dsr))}
+// horas trabalhadas no período: saída − entrada − intervalo (min)
+function qpHoras(e,s,i){const m=t=>{const[h,n]=String(t||'').split(':').map(Number);return h*60+n},v=(m(s)-m(e)-(Number(i)||0))/60;return v>0?v:null}
+// Planejamento 2027: tudo nasce em branco e é digitado; grava em __campos (dados.plan)
+const QP_MES='Jan Fev Mar Abr Mai Jun Jul Ago Set Out Nov Dez'.split(' ');
+const QP_PLAN=[['Equipe',[['vpc','Vendas por consultor/mês'],['turn','Turnover (% ao ano)'],['rampa','Rampa do novo (meses)'],['abs','Absenteísmo (%)'],['diss','Dissídio 2027 (%)']]],
+['Receita e margem',[['tk','Receita por matrícula (R$)'],['evas','Evasão (%)'],['inad','Inadimplência (%)'],['conv','Conversão lead → matrícula (%)']]],
+['Outros custos (R$)',[['sis','Sistemas e telefonia/mês'],['est','Equipamentos e espaço/mês'],['repo','Reposição por saída'],['orc','Orçado/mês']]]];
+const QP_LEIS=['EC 141/2026, desde 16/12/2026: máximo de 42h por semana e 2 folgas, sem redução de salário; 40h a partir de 16/12/2027.',
+'Teleatendimento (NR-17, Anexo II, e TST, Tema 176): atividade exclusiva ou predominante de telefone tem limite de 6h por dia e 36h por semana, com pausas.',
+'CLT art. 457: comissão é salário; prêmio por desempenho não.'];
+const QP_JUR=[['jprem','Premiação tem regra escrita?'],['jnr17','Jornada do Contact Center segue a NR-17?'],['jterc','Contrato do terceiro revisado?']];
+function qpPlanoCria(b,col){
+  const p=qpDados[b].plan||={},campo=(k,t)=>`<input class="form-control form-control-sm text-end" style="background:#fffbe6" inputmode="decimal" data-pk="${k}" aria-label="${t}" value="${qpEsc(p[k]??'')}">`;
+  const box=document.createElement('details');box.className='qp-plan card mb-3';
+  box.innerHTML=`<summary class="card-body fw-bold">Planejamento 2027 · equipe necessária, margem e CAC</summary><div class="card-body pt-0">${QP_PLAN.map(([g,l])=>`<div class="fw-bold small mt-2">${g}</div><div class="row g-2">${l.map(([k,t])=>`<label class="col-6 col-md-4 small">${t}${campo(k,t)}</label>`).join('')}</div>`).join('')}
+<div class="table-responsive mt-3"><table class="table table-sm tbl-pro mb-1"><thead><tr>${['Mês','Meta de matrículas','Consultores necessários','Falta (+) / sobra (−)','Leads necessários','Custo total','Receita líquida','Margem'].map((t,i)=>`<th class="${i?'text-end':''}">${t}</th>`).join('')}</tr></thead><tbody>${QP_MES.map((m,i)=>`<tr><td>${m}</td><td style="min-width:6rem">${campo('m'+i,'Meta de '+m)}</td>${'<td class="text-end"></td>'.repeat(6)}</tr>`).join('')}<tr class="fw-bold"><td>Ano</td>${'<td class="text-end"></td>'.repeat(7)}</tr></tbody></table></div>
+<div class="small mb-2 qp-res"></div><div class="fw-bold small">Jurídico · horário (5 dias por semana)</div><div class="row g-2">${[['h1e','1º período: entrada'],['h1s','1º período: saída'],['h1i','1º período: intervalo (min)'],['h2e','2º período: entrada'],['h2s','2º período: saída'],['h2i','2º período: intervalo (min)']].map(([k,t])=>`<label class="col-6 col-md-4 small">${t}<input class="form-control form-control-sm" style="background:#fffbe6" type="${k[2]==='i'?'number':'time'}" min="0" data-pk="${k}" value="${qpEsc(p[k]??(k==='h1e'?'08:30':''))}"></label>`).join('')}<label class="col-12 col-md-4 small">Cada consultor faz<select class="form-select form-select-sm" data-pk="turnos">${['Um período','Os dois períodos'].map(o=>`<option${p.turnos===o?' selected':''}>${o}</option>`).join('')}</select></label></div>
+<div class="small fw-bold my-1 qp-hora"></div><ul class="small mb-2">${QP_LEIS.map(l=>`<li>${l}</li>`).join('')}</ul><div class="row g-2">${QP_JUR.map(([k,t])=>`<label class="col-md-4 small">${t}<select class="form-select form-select-sm" data-pk="${k}">${['','Sim','Não'].map(o=>`<option${p[k]===o?' selected':''}>${o}</option>`).join('')}</select></label>`).join('')}</div>
+<div class="small text-muted mt-2">Em branco conta como zero. Consultores = meta ÷ (vendas por consultor × presença × rampa); na rampa o novo rende metade. Custo = equipe com dissídio + comissão com encargos + outros + reposição; premiações ficam nos cenários.</div></div>`;
+  col.append(box);
+  let t;box.addEventListener('input',e=>{const k=e.target.dataset.pk;if(!k)return;p[k]=e.target.value;clearTimeout(t);t=setTimeout(()=>qpSalvar(b),800)});
+}
+function qpPlanoCalcula(b,col,atual,equipe,comissao){
+  const box=col.querySelector(':scope>.qp-plan')||(qpPlanoCria(b,col),col.lastElementChild),p=qpDados[b].plan;
+  const n=k=>qpNum(p[k])||0,pc=k=>n(k)/100,int=v=>v==null?'—':Math.round(v).toLocaleString('pt-BR'),R=v=>v==null?'—':v.toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0});
+  const poe=(c,v)=>{if(c.textContent!==v)c.textContent=v};
+  const rende=n('vpc')*Math.max(0,1-pc('abs'))*Math.max(0,1-pc('turn')*n('rampa')/24),linhas=box.querySelectorAll('tbody tr');
+  const tot={meta:0,leads:0,custo:0,rec:0,marg:0};let meses=0,soma=0,pico=0;
+  QP_MES.forEach((_,i)=>{
+    const meta=n('m'+i),c=linhas[i].cells,nec=meta&&rende?Math.ceil(meta/rende):null;
+    const leads=meta&&n('conv')?meta/pc('conv'):null,repo=nec?nec*pc('turn')/12*n('repo'):0;
+    const custo=meta?equipe*(1+pc('diss'))+meta*comissao+n('sis')+n('est')+repo:null;
+    const rec=meta&&n('tk')?meta*n('tk')*(1-pc('evas'))*(1-pc('inad')):null,marg=rec==null?null:rec-custo;
+    [int(nec),nec==null?'—':(nec>atual?'+':'')+int(nec-atual),int(leads),R(custo),R(rec),R(marg)].forEach((x,j)=>poe(c[j+2],x));
+    if(meta){meses++;tot.meta+=meta;tot.leads+=leads||0;tot.custo+=custo;tot.rec+=rec||0;tot.marg+=marg||0}
+    if(nec){soma+=nec;pico=Math.max(pico,nec)}
+  });
+  const temRec=meses&&n('tk');
+  [int(meses?tot.meta:null),int(pico||null),pico?(pico>atual?'+':'')+int(pico-atual):'—',int(tot.leads||null),R(meses?tot.custo:null),R(temRec?tot.rec:null),R(temRec?tot.marg:null)].forEach((x,j)=>poe(linhas[12].cells[j+1],x));
+  const partes=[`Consultores hoje: ${int(atual)}`];
+  if(meses){partes.push(`CAC (custo por matrícula): ${R(tot.custo/tot.meta)}`);if(soma&&n('turn'))partes.push(`Reposições no ano: ${int(soma/meses*pc('turn'))}`);if(n('orc'))partes.push(`Orçado menos realizado: ${R(n('orc')*meses-tot.custo)}`)}
+  poe(box.querySelector('.qp-res'),partes.join(' · '));
+  const h1=qpHoras(p.h1e??'08:30',p.h1s,p.h1i),h2=qpHoras(p.h2e,p.h2s,p.h2i);
+  const lista=p.turnos==='Os dois períodos'?[['Jornada',h1!=null&&h2!=null?h1+h2:null]]:[['1º período',h1],['2º período',h2]];
+  poe(box.querySelector('.qp-hora'),lista.filter(x=>x[1]!=null).map(([t,h])=>`${t}: ${qpQtd(h)}h por dia, ${qpQtd(h*5)}h por semana${h*5>42?' (acima do teto de 42h)':h>6?' (acima de 6h/36h, se for teleatendimento)':' (dentro dos limites)'}`).join(' · ')||'Preencha entrada e saída para conferir a jornada.');
+}
 // bloco de premissas no topo de "Premissas"
 function qpPremissas(){
   const n=document.getElementById('notas');if(!n||n.querySelector(':scope>.qp-prem'))return;
@@ -74,7 +122,8 @@ function qpPremissas(){
 <li>Comissão do assistente sobre as vendas dele; de supervisor, analista e gerente sobre as vendas da equipe da casa.</li>
 <li>Cenários consideram que todos os ocupantes do cargo recebem a premiação da meta atingida.</li>
 <li>Analista Sênior atende as duas bandeiras: custo dividido 50% para cada.</li>
-<li>Variáveis sem encargos. Terceiro fora dos cenários, sem valor de contrato.</li></ul></div></div>`);
+${QP_LEIS.map(l=>`<li>${l}</li>`).join('')}
+<li>Comissão calculada com DSR, 13º, férias e encargos. Premiação e outros variáveis sem encargos. Terceiro fora dos cenários, sem valor de contrato.</li></ul></div></div>`);
 }
 // Analista de Vendas Sênior (só Unicesumar) separado dos analistas; Coordenador e Sênior com linha própria nas tabelas de equipe.
 const qpNumBr=t=>Number(String(t).replace(/[^\d,-]/g,'').replace(',','.'))||0;
@@ -169,6 +218,7 @@ function qpCenarios(b,num,inp,meses){
   const de=s=>nomes.map(([i,nome])=>{
     const v={venda:0,meta:0,mes:0,pct:0},base=(i>2?meta[i]:casa)*s/100;
     for(const f of qpCampoDe(b,i))v[f.tipo]+=qpConta(f,base,pessoas(i),qpSalario(b,i),meses,s);
+    v.venda*=qpFator();
     return{nome,n:pessoas(i),sal:qpSalario(b,i),mes:fixo[i],fixo:fixo[i]*meses,com:v.venda,prem:v.meta,out:v.mes+v.pct,base}});
   const soma=(l,k)=>l.reduce((a,x)=>a+x[k],0),tot=x=>x.fixo+x.com+x.prem+x.out;
   const tabela=(cab,linhas)=>`<div class="table-responsive"><table class="table table-sm tbl-pro mb-2"><thead><tr>${cab.map((c,i)=>`<th class="${i?'text-end':''}">${c}</th>`).join('')}</tr></thead><tbody>${linhas.map(l=>`<tr>${l.map((c,i)=>`<td class="${i?'text-end':''}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
@@ -191,12 +241,13 @@ function qpCapacity(){
     const gestao=num('Total da bandeira',6)-num('Total de consultores',6),casa=u?num('Interno',1):num('EAD',1)+num('Presencial',1);
     const rows=ET.map(([n,i])=>{
       const meta=inp(i,'meta'),tk=inp(i,'tk'),mes=num(n,6),rat=casa&&mes?gestao*num(n,1)/casa:0;
-      const cv=mes?qpComissao(b,i===0||(u&&i===1)?3:4):0,dir=meta&&mes?mes*meses/meta+cv:0,full=meta&&mes?(mes+rat)*meses/meta+cv+apoio:0;
+      const F=qpFator(),cv=mes?qpComissao(b,i===0||(u&&i===1)?3:4)*F:0,dir=meta&&mes?mes*meses/meta+cv:0,full=meta&&mes?(mes+rat)*meses/meta+cv+apoio*F:0;
       return `<tr><td>${n}</td><td class="text-end">${R(mes)}</td><td class="text-end">${R(cv)}</td><td class="text-end">${R(dir)}</td><td class="text-end fw-bold">${R(full)}</td><td class="text-end">${R(tk)}</td><td class="text-end">${full&&tk?(tk/full).toLocaleString('pt-BR',{maximumFractionDigits:1})+'x':'—'}</td></tr>`}).join('');
-    const html=qpCenarios(b,num,inp,meses)+`<div class="card mb-3"><div class="card-body"><h6 class="fw-bold">Capacity · custo de uma venda (processo, ${dias} dias úteis)</h6><div class="table-responsive"><table class="table table-sm tbl-pro mb-1"><thead><tr><th>Etapa</th>${['Custo da equipe/mês','Comissão por venda','Custo direto por venda','Com gestão por venda','Ticket por venda','Ticket ÷ custo'].map(t=>`<th class="text-end">${t}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div><div class="small text-muted">Custo real com encargos, da aba Custo da equipe; meta, ticket e dias, da aba Necessário. Gestão (${R(gestao)}/mês) rateada por pessoa entre ${u?'a equipe interna':'EAD e Presencial'}. Terceiro sem valor de contrato aparece como —. Inclui comissão por venda (a do apoio só na coluna com gestão); premiações estão nos cenários.</div></div></div>`;
+    const html=qpCenarios(b,num,inp,meses)+`<div class="card mb-3"><div class="card-body"><h6 class="fw-bold">Capacity · custo de uma venda (processo, ${dias} dias úteis)</h6><div class="table-responsive"><table class="table table-sm tbl-pro mb-1"><thead><tr><th>Etapa</th>${['Custo da equipe/mês','Comissão por venda','Custo direto por venda','Com gestão por venda','Ticket por venda','Ticket ÷ custo'].map(t=>`<th class="text-end">${t}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div><div class="small text-muted">Custo real com encargos, da aba Custo da equipe; meta, ticket e dias, da aba Necessário. Gestão (${R(gestao)}/mês) rateada por pessoa entre ${u?'a equipe interna':'EAD e Presencial'}. Terceiro sem valor de contrato aparece como —. Inclui comissão por venda com DSR e encargos (a do apoio só na coluna com gestão); premiações estão nos cenários.</div></div></div>`;
     let box=g.querySelector(':scope>.qp-cap');
     if(!box){box=document.createElement('div');box.className='qp-cap';g.querySelector(':scope>.band').after(box)}
     if(box.dataset.h!==html){box.dataset.h=html;box.innerHTML=html}
+    qpPlanoCalcula(b,g,num('Total de consultores',1),num('Total da bandeira',6),(qpComissao(b,3)+apoio)*qpFator());
   }
 }
 // redesenha quando qualquer campo ou tabela do quadro muda
