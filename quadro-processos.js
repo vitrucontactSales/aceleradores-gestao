@@ -428,7 +428,7 @@ function qpEquipe(box,opt={}){
 #p-custo .qp-pessoa{border:1px solid #d5dde5;border-radius:.6rem;margin-bottom:.5rem;background:#fff}
 #p-custo .qp-pessoa[hidden]{display:none}
 #p-custo .qp-pessoa[open]{border:2px solid var(--qc,#124e78);box-shadow:0 2px 8px rgba(0,0,0,.12)}
-#p-custo .qp-pessoa>summary{display:grid;grid-template-columns:1.2rem minmax(0,2.5fr) minmax(0,1fr) minmax(0,1fr) minmax(0,2fr);gap:1rem;align-items:center;padding:.75rem 1rem;cursor:pointer;list-style:none;font-size:1.15rem}
+#p-custo .qp-pessoa>summary{display:grid;grid-template-columns:1.2rem minmax(0,2.2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,2fr);gap:1rem;align-items:center;padding:.75rem 1rem;cursor:pointer;list-style:none;font-size:1.15rem}
 #p-custo .qp-pessoa>summary::-webkit-details-marker{display:none}
 #p-custo .qp-pessoa>summary::before{content:"\\25B8";transition:transform .15s}
 #p-custo .qp-pessoa[open]>summary::before{transform:rotate(90deg)}
@@ -448,7 +448,10 @@ function qpEquipe(box,opt={}){
 #p-custo .qp-pn .chip button{border:0;background:transparent;font-size:1.2rem;font-weight:700;cursor:pointer;color:#a00}
 #p-custo .qp-pn .st{justify-self:start;font-weight:700;font-size:1rem;border-radius:1rem;padding:.2rem .8rem;background:#eef1f4}
 #p-custo .qp-pn .st.ok{color:#14632d;background:#e3f4e8}#p-custo .qp-pn .st.av{color:#7a4b00;background:#fff1d6}#p-custo .qp-pn .st.vc{color:#8f0018;background:#fde4e8}
-#p-custo .qp-prev{margin:.75rem 0 0;font-size:1.1rem;font-weight:700;color:var(--qc,#124e78)}
+#p-custo .qp-medias{display:flex;flex-wrap:wrap;gap:.5rem 2rem;align-items:flex-end;background:#f2f6fa;border-radius:.6rem;padding:.75rem 1rem;margin-bottom:.75rem}
+#p-custo .qp-medias p{margin:0}#p-custo .qp-medias small{display:block}#p-custo .qp-medias b{font-size:1.4rem}
+#p-custo .qp-custo{grid-column:1/-1}#p-custo .qp-custo p{display:flex;justify-content:space-between;gap:1rem;margin:0;padding:.3rem 0;border-bottom:1px solid #eef1f4;font-size:1.1rem}
+#p-custo .qp-custo p:nth-last-child(-n+2){font-size:1.35rem;color:var(--qc,#124e78)}
 #p-custo .qp-rodape{grid-column:1/-1;text-align:right}
 #p-custo .qp-pn summary.qp-excel{font-size:1.1rem}
 @media(max-width:800px){#p-custo .qp-pessoa>summary{grid-template-columns:1.2rem 1fr}#p-custo .qp-pessoa>summary>*:not(b){grid-column:2}#p-custo .qp-corpo{grid-template-columns:1fr}#p-custo .qp-campos2{grid-template-columns:1fr}}
@@ -516,19 +519,24 @@ function qpEquipe(box,opt={}){
     }
     return q;
   };
-  const abertas=new WeakSet();
+  const abertas=new WeakSet(),R$=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
   const GRUPOS=[['Remuneração',['sal','com','pre','bon']],['Benefícios e jornada',['med','ali','vt','he']]];
   const painel=(b,n)=>{
     const lista=D[b][n]=D[b][n]||[],tr=document.querySelector(`#p-custo tr[data-qpn="${b}|${n}"]`),real=+tr?.cells[1]?.querySelector('input')?.value||0;
     const pn=tr.nextElementSibling,corpoLista=el('div',{className:'qp-pes'}),total=el('span'),
       contar=()=>total.textContent=`${lista.length} cadastrada(s) · Real no quadro: ${real}`;
-    const salva=()=>{gravar(b);resumo(b);media(b,n);contar()};
+    const idx={Gerente:0,Supervisor:1,Analista:2,'Consultor Presencial':4}[n]??3,previsto=()=>window.qpPrev?.[b]?.[idx];
+    const custo=pe=>qpCustoPessoa(pe.v||{},previsto(),qpPremissasCusto(),k=>qpNum(tr.querySelector(`input[data-k="${k}"]`)?.value));
+    const medias=el('div',{className:'qp-medias'}),somar=()=>{const l=lista.map(pe=>[pe.v?.sal,custo(pe)]).filter(x=>x[1]),t=l.reduce((a,x)=>a+x[1].mes,0),q=l.length||1;
+      medias.replaceChildren(...[['Média de salário',l.reduce((a,x)=>a+x[0],0)/q],['Custo médio por pessoa/mês',t/q],['Custo de todos/mês',t],['Custo de todos/ano',t*12]].map(([k,v])=>el('p',{},el('small',{},k),el('b',{},R$(v)))),
+        el('small',{},`${l.length} de ${lista.length} com salário preenchido`))};
+    const salva=()=>{gravar(b);resumo(b);media(b,n);contar();somar()};
     const semAcento=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
     const busca=el('input',{type:'search',className:'qp-busca',placeholder:'Buscar por nome','aria-label':'Buscar por nome',oninput:()=>filtrar()}),
       filtrar=()=>{const q=semAcento(busca.value.trim());[...corpoLista.children].forEach((c,i)=>c.hidden=!semAcento(lista[i].n).includes(q))};
     const grupo=(t,...k)=>el('div',{className:'qp-grupo'},el('h6',{},t),...k);
     const linha=(pe,i)=>{
-      const titulo=el('b'),rAdm=el('span'),rSal=el('span'),st=el('span',{className:'st'}),chips=el('div'),
+      const titulo=el('b'),rAdm=el('span'),rSal=el('span'),rCus=el('span'),st=el('span',{className:'st'}),chips=el('div'),
         resumir=()=>{titulo.textContent=pe.n||'(sem nome)';
           rAdm.replaceChildren(el('small',{},'Admissão'),br(pe.adm));
           rSal.replaceChildren(el('small',{},'Salário'),pe.v?.sal!=null?pe.v.sal.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}):'-')},
@@ -537,35 +545,35 @@ function qpEquipe(box,opt={}){
       const ini=el('input',{type:'date'}),fim=el('input',{type:'date'}),
         add=el('button',{type:'button',className:'btn btn-sm btn-outline-primary',onclick:()=>{if(!ini.value||!fim.value||fim.value<ini.value)return aviso('Informe início e fim válidos.',1);pe.f.push([ini.value,fim.value]);pe.f.sort((x,y)=>x[0].localeCompare(y[0]));ini.value=fim.value='';pintar();salva()}},'+ Férias');
       const previsto=()=>window.qpPrev?.[b]?.[{Gerente:0,Supervisor:1,Analista:2,'Consultor Presencial':4}[n]??3];
-      const prev=el('p',{className:'qp-prev'}),prever=()=>{const x=previsto();if(!x||!x.meses){prev.textContent='';return}
-        const R=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
-        prev.textContent=`Previsto a 100% da meta (${Math.round(x.vendas)} vendas/pessoa, sem encargos): comissão ${R((pe.v?.com??x.com)*x.vendas/x.meses)}/mês · premiação ${R(pe.v?.pre??x.pre)} no processo`};
+      const prev=el('div',{className:'qp-grupo qp-custo'}),prever=()=>{const c=custo(pe);
+        prev.replaceChildren(el('h6',{},'Custo desta pessoa (previsto a 100% da meta)'),...(c?[...c.linhas,['Total por mês',c.mes],['Total por ano (12 meses)',c.mes*12]].map(([t,v])=>el('p',{},el('span',{},t),el('b',{},R$(v)))):[el('p',{},'Preencha o salário para calcular.')]));
+        rCus.replaceChildren(el('small',{},'Custo/mês'),c?R$(c.mes):'-')};
       const nome=el('input',{value:pe.n,maxLength:80,oninput:()=>{pe.n=nome.value;resumir();salva()}}),
         adm=el('input',{type:'date',value:pe.adm,onchange:()=>{pe.adm=adm.value;resumir();pintar();salva()}});
       const campo=k=>{
-        const regra=previsto()?.[k];
+        const x=previsto(),regra=k==='com'?x?.com:k==='pre'&&x?.meses?x.pre/x.meses:0;
         const fmt=()=>pe.v?.[k]!=null?pe.v[k].toLocaleString('pt-BR',{minimumFractionDigits:k==='he'?0:2,maximumFractionDigits:2}):'';
         const i2=el('input',{type:'text',inputMode:'decimal',value:fmt(),placeholder:k==='he'?'0':(regra||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}),onchange:()=>i2.value=fmt(),oninput:()=>{
           let x=i2.value.trim();if(/^\d{1,3}(\.\d{3})+$/.test(x))x=x.replace(/\./g,'');
           const v=/^\d[\d.,]*$/.test(x)?qpNum(x):NaN;pe.v=pe.v||{};if(v>=0)pe.v[k]=v;else delete pe.v[k];resumir();prever();salva()}});
-        return el('label',{},CAMPOS.find(c=>c[0]===k)[1],k==='he'?i2:el('div',{className:'qp-din'},el('span',{},'R$'),i2));
+        return el('label',{},CAMPOS.find(c=>c[0]===k)[1]+(k==='pre'?' (R$/mês)':''),k==='he'?i2:el('div',{className:'qp-din'},el('span',{},'R$'),i2));
       };
       const remover=el('button',{type:'button',className:'btn btn-sm btn-outline-danger',onclick:()=>{if(confirm('Remover '+(pe.n||'esta pessoa')+'?')){lista.splice(i,1);redesenhar();salva()}}},'Remover pessoa');
-      resumir();pintar();
+      resumir();pintar();prever();
       return el('details',{className:'qp-pessoa',open:abertas.has(pe),ontoggle:e=>{if(!e.target.open)return abertas.delete(pe);abertas.add(pe);prever()}},
-        el('summary',{},titulo,rAdm,rSal,st),
+        el('summary',{},titulo,rAdm,rSal,rCus,st),
         el('div',{className:'qp-corpo'},
           grupo('Cadastro',el('div',{className:'qp-campos2'},el('label',{},'Nome',nome),el('label',{},'Admissão',adm))),
           grupo('Férias planejadas',chips,el('div',{className:'qp-campos2'},el('label',{},'Início',ini),el('label',{},'Fim',fim)),el('div',{style:'margin-top:.75rem'},add)),
-          ...GRUPOS.map(([t,ks],g)=>grupo(t,el('div',{className:'qp-campos2'},...ks.map(campo)),g?'':prev)),
+          ...GRUPOS.map(([t,ks],g)=>grupo(t,el('div',{className:'qp-campos2'},...ks.map(campo)))),prev,
           el('div',{className:'qp-rodape'},remover)));
     };
-    const redesenhar=()=>{corpoLista.replaceChildren(...lista.map(linha));filtrar()};redesenhar();contar();
+    const redesenhar=()=>{corpoLista.replaceChildren(...lista.map(linha));filtrar()};redesenhar();contar();somar();
     const novo=el('button',{type:'button',className:'btn btn-sm btn-primary',onclick:()=>{const pe={n:'',adm:'',f:[]};lista.push(pe);abertas.add(pe);busca.value='';redesenhar();salva();corpoLista.lastElementChild.querySelector('input').focus()}},'+ Pessoa');
     const area=el('textarea',{rows:4,style:'width:100%',placeholder:'Nome | Admissão (dd/mm/aaaa) | Salário | Bonificação | Premiação | Hora extra | Médica | Alimentação | Transporte | Comissão'}),
       importar=el('button',{type:'button',className:'btn btn-sm btn-outline-primary mt-1',onclick:()=>{const q=colar(lista,area.value);if(!q)return aviso('Nada para importar.',1);area.value='';redesenhar();salva();aviso(q+' pessoa(s) importada(s).')}},'Importar'),
       doExcel=el('details',{className:'mt-2'},el('summary',{className:'qp-excel',style:'cursor:pointer;font-weight:700'},'Colar do Excel'),area,importar);
-    pn.cells[0].replaceChildren(el('div',{className:'qp-barra'},total,busca,novo),corpoLista,doExcel);
+    pn.cells[0].replaceChildren(el('div',{className:'qp-barra'},total,busca,novo),medias,corpoLista,doExcel);
   };
   const anexar=()=>{
     p.querySelectorAll('table.qp-ent tbody tr').forEach(tr=>{
