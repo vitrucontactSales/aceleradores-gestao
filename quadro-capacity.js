@@ -160,7 +160,8 @@ function qpSeniorLinha(){
     for(const e of tr.querySelectorAll('input')){
       const k=e.dataset.k;for(const x of['data-k','data-b','data-i','id'])e.removeAttribute(x);e.dataset.s=k;
     }
-    an.after(tr);qpSeniorValores(tr);
+    // a lista de pessoas (qp-pn) precisa ficar colada na linha do analista: o quadro a acha por nextElementSibling
+    const pn=an.nextElementSibling;(pn?.classList.contains('qp-pn')?pn:an).after(tr);qpSeniorValores(tr);
     let t;tr.addEventListener('input',ev=>{const v=qpNum(ev.target.value);if(!Number.isFinite(v)||v<0)return;
       d.senior[ev.target.dataset.s]=v;document.querySelectorAll('.qp-senior').forEach(o=>o!==tr&&qpSeniorValores(o));
       qpEquipeLinhas();qpCapacity();clearTimeout(t);t=setTimeout(()=>qpSalvar('Unicesumar'),800)});
