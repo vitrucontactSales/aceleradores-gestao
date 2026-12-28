@@ -23,7 +23,7 @@ async function qpCarregar(){
   for(const b of QP_B)qpDados[b]=r.data.find(x=>x.bandeira===b)?.dados||qpPadrao(b);
   const p=document.getElementById('p-custo');
   for(const e of p.querySelectorAll('input,select')){
-    if(e.closest('.qp-pn')||e.dataset.s||!Object.keys(e.dataset).length)continue;
+    if(e.closest('.qp-pn')||e.readOnly||e.dataset.s||!Object.keys(e.dataset).length)continue;
     const v=qpDados[qpBandeira(e)].custo[JSON.stringify(e.dataset)];if(v===undefined)continue;
     if(e.type==='checkbox')e.checked=v;else e.value=v;
     e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));
@@ -158,7 +158,7 @@ function qpSeniorLinha(){
     const tr=an.cloneNode(true);tr.className='qp-senior';tr.removeAttribute('data-qpn');tr.dataset.qpb=b;
     tr.cells[0].innerHTML='Analista de Vendas Sênior<div style="font-size:.8rem;font-weight:400">2 bandeiras · 50% aqui</div>';
     for(const e of tr.querySelectorAll('input')){
-      const k=e.dataset.k;for(const x of['data-k','data-b','data-i','id'])e.removeAttribute(x);e.dataset.s=k;
+      const k=e.dataset.k;e.readOnly=false;e.parentElement.querySelector('.qp-media')?.remove();for(const x of['data-k','data-b','data-i','id'])e.removeAttribute(x);e.dataset.s=k;
     }
     // a lista de pessoas (qp-pn) precisa ficar colada na linha do analista: o quadro a acha por nextElementSibling
     const pn=an.nextElementSibling;(pn?.classList.contains('qp-pn')?pn:an).after(tr);qpSeniorValores(tr);
