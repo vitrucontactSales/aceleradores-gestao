@@ -183,7 +183,7 @@ function qpResumo(dados,hoje){
 async function QuadroProcessos(box){
   const T=()=>Auth.client.from('quadro_processos'),ok=r=>{if(r.error)throw r.error;return r.data};
   const db=window.QP_STORE||{
-    listar:async b=>ok(await T().select('nome,dados').eq('bandeira',b).not('nome','in','(__equipe,__leis)')),
+    listar:async b=>ok(await T().select('nome,dados').eq('bandeira',b).not('nome','in','(__equipe,__leis,__comissao)')),
     salvar:async(b,nome,dados)=>ok(await T().upsert({bandeira:b,nome,dados,atualizado_em:new Date().toISOString()})),
     excluir:async(b,nome)=>ok(await T().delete().eq('bandeira',b).eq('nome',nome))};
   const br=d=>d?d.split('-').reverse().join('/'):'-',n0=x=>x.toLocaleString('pt-BR');
