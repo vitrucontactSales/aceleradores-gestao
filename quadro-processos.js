@@ -469,10 +469,37 @@ function qpEquipe(box,opt={}){
     const aberto=alvo.querySelector('details')?.open;
     alvo.replaceChildren(el('details',{open:!!aberto},el('summary',{},'Planejamento de férias — a tirar em '+ano+' e '+(ano+1)),el('table',{},tb)));
   };
+  // valores por pessoa: o campo do cargo passa a mostrar a média de quem está preenchido (1 pessoa = valor real)
+  const CAMPOS=[['sal','Salário'],['bon','Bonificação'],['pre','Premiação'],['he','Hora extra (h/dia)'],['med','Assist. médica'],['ali','Alimentação'],['vt','Transporte']];
+  const media=(b,n)=>{
+    const tr=document.querySelector(`#p-custo tr[data-qpn="${b}|${n}"]`);if(!tr)return;
+    for(const[k]of CAMPOS){
+      const e=tr.querySelector(`input[data-k="${k}"]`);if(!e)continue;
+      const l=(D[b]?.[n]||[]).map(x=>x.v?.[k]).filter(v=>v!=null);let s=e.parentElement.querySelector('.qp-media');
+      if(!l.length){if(s){s.remove();e.readOnly=false}continue}
+      const m=l.reduce((a,v)=>a+v,0)/l.length,t=e.type==='number'?String(+m.toFixed(2)):m.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+      if(!s){s=el('small',{className:'qp-media',style:'display:block;font-weight:700'});e.after(s)}
+      e.readOnly=true;s.textContent=l.length>1?'média de '+l.length:'valor real';
+      if(e.value!==t){e.value=t;e.dispatchEvent(new Event('input',{bubbles:true}))}
+    }
+  };
+  // linhas coladas do Excel: Nome, Admissão, Salário, Bonificação, Premiação, Hora extra, Médica, Alimentação, Transporte
+  const colar=(lista,texto)=>{
+    let q=0;
+    for(const linha of texto.split(/\r?\n/).slice(0,300)){
+      const c=linha.split(/\t|;/).map(x=>x.trim()),nome=(c[0]||'').slice(0,80);if(!nome||/^nome$/i.test(nome))continue;
+      let pe=lista.find(x=>x.n.trim().toLowerCase()===nome.toLowerCase());
+      if(!pe)lista.push(pe={n:nome,adm:'',f:[]});
+      const d=(c[1]||'').match(/^(\d{2})\/(\d{2})\/(\d{4})$/);if(d)pe.adm=`${d[3]}-${d[2]}-${d[1]}`;
+      CAMPOS.forEach(([k],i)=>{const t=(c[i+2]||'').replace(/[R$\s]/g,'');if(!t)return;const v=Number(t.includes(',')?t.replace(/\./g,'').replace(',','.'):t);if(v>=0)(pe.v=pe.v||{})[k]=v});
+      q++;
+    }
+    return q;
+  };
   const painel=(b,n)=>{
     const lista=D[b][n]=D[b][n]||[],tr=document.querySelector(`#p-custo tr[data-qpn="${b}|${n}"]`),real=+tr?.cells[1]?.querySelector('input')?.value||0;
     const pn=tr.nextElementSibling;const tb=el('tbody'),cab=el('div',{className:'mb-2 small'},`${lista.length} cadastrada(s) · Real no quadro: ${real}`);
-    const salva=()=>{gravar(b);resumo(b);cab.textContent=`${lista.length} cadastrada(s) · Real no quadro: ${real}`};
+    const salva=()=>{gravar(b);resumo(b);media(b,n);cab.textContent=`${lista.length} cadastrada(s) · Real no quadro: ${real}`};
     const linha=(pe,i)=>{
       const st=el('span',{className:'st'}),chips=el('div'),
         pintar=()=>{const[t,c]=situ(pe);st.textContent=t;st.className='st '+c;
@@ -482,11 +509,19 @@ function qpEquipe(box,opt={}){
       const nome=el('input',{value:pe.n,placeholder:'Nome',maxLength:80,oninput:()=>{pe.n=nome.value;salva()}}),
         adm=el('input',{type:'date',value:pe.adm,onchange:()=>{pe.adm=adm.value;pintar();salva()}});
       pintar();
-      return el('tr',{},el('td',{style:'min-width:12rem'},nome),el('td',{},adm),el('td',{},chips,el('div',{className:'d-flex gap-2 align-items-center'},ini,'a',fim,add)),el('td',{},st),el('td',{},el('button',{type:'button',className:'rm',title:'Remover pessoa',onclick:()=>{if(confirm('Remover '+(pe.n||'esta pessoa')+'?')){lista.splice(i,1);redesenhar();salva()}}},'×')));
+      const tr1=el('tr',{},el('td',{style:'min-width:12rem'},nome),el('td',{},adm),el('td',{},chips,el('div',{className:'d-flex gap-2 align-items-center'},ini,'a',fim,add)),el('td',{},st),el('td',{},el('button',{type:'button',className:'rm',title:'Remover pessoa',onclick:()=>{if(confirm('Remover '+(pe.n||'esta pessoa')+'?')){lista.splice(i,1);redesenhar();salva()}}},'×')));
+      const campos=el('div',{style:'display:flex;flex-wrap:wrap;gap:.4rem'},...CAMPOS.map(([k,t])=>{
+        const i2=el('input',{type:'number',min:'0',step:'0.01',value:pe.v?.[k]??'',style:'width:8rem',oninput:()=>{const v=i2.valueAsNumber;pe.v=pe.v||{};if(v>=0)pe.v[k]=v;else delete pe.v[k];salva()}});
+        return el('label',{style:'font-size:.78rem;margin:0'},t,i2);
+      }));
+      return[tr1,el('tr',{},el('td',{colSpan:5,style:'padding-bottom:.6rem!important'},campos))];
     };
-    const redesenhar=()=>tb.replaceChildren(...lista.map(linha));redesenhar();
+    const redesenhar=()=>tb.replaceChildren(...lista.flatMap(linha));redesenhar();
     const novo=el('button',{type:'button',className:'btn btn-sm btn-primary mt-2',onclick:()=>{lista.push({n:'',adm:'',f:[]});redesenhar();salva()}},'+ Pessoa');
-    pn.cells[0].replaceChildren(cab,el('table',{},el('thead',{},el('tr',{},...['Nome','Admissão','Férias planejadas (início e fim)','Situação',''].map(h=>el('th',{},h)))),tb),novo);
+    const area=el('textarea',{rows:4,style:'width:100%',placeholder:'Nome | Admissão (dd/mm/aaaa) | Salário | Bonificação | Premiação | Hora extra | Médica | Alimentação | Transporte'}),
+      importar=el('button',{type:'button',className:'btn btn-sm btn-outline-primary mt-1',onclick:()=>{const q=colar(lista,area.value);if(!q)return aviso('Nada para importar.',1);area.value='';redesenhar();salva();aviso(q+' pessoa(s) importada(s).')}},'Importar'),
+      doExcel=el('details',{className:'mt-2'},el('summary',{style:'cursor:pointer;font-weight:700'},'Colar do Excel'),area,importar);
+    pn.cells[0].replaceChildren(cab,el('table',{},el('thead',{},el('tr',{},...['Nome','Admissão','Férias planejadas (início e fim)','Situação',''].map(h=>el('th',{},h)))),tb),novo,doExcel);
   };
   const anexar=()=>{
     p.querySelectorAll('table.qp-ent tbody tr').forEach(tr=>{
@@ -499,6 +534,7 @@ function qpEquipe(box,opt={}){
       const abre=on=>{bt.setAttribute('aria-expanded',on);pn.hidden=!on;tr.classList.toggle('qp-abre',on);if(on){abertos.add(tr.dataset.qpn);painel(b,n)}else abertos.delete(tr.dataset.qpn)};
       bt.onclick=()=>abre(bt.getAttribute('aria-expanded')!=='true');
       if(abertos.has(tr.dataset.qpn))abre(true);
+      media(b,n);
     });
   };
   (async()=>{
@@ -509,6 +545,7 @@ function qpEquipe(box,opt={}){
       resumo(b);
     }
     anexar();new MutationObserver(()=>anexar()).observe(p,{childList:true,subtree:true});
+    p.addEventListener('click',e=>{if(/Restaurar/.test(e.target.textContent))setTimeout(()=>p.querySelectorAll('tr[data-qpn]').forEach(tr=>media(...tr.dataset.qpn.split('|'))),100)});
   })();
 }
 // Cargos como a folha chama (só o texto exibido; as chaves dos dados continuam as mesmas).
