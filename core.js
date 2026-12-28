@@ -221,7 +221,7 @@ const Core = (() => {
   function compute(P) {
     const topo = P.topo.filter(r => !POS.test(r.id));
     const fer = new Set(P.feriados || []);
-    const work = k => dow(k) !== 0 && !fer.has(k);
+    const work = k => dow(k) !== 0 && !(P.diasSemana === 5 && dow(k) === 6) && !fer.has(k); // 5 = seg-sex; padrão 6 = seg-sáb
     const inP = k => k >= P.ini && k <= P.fim;
     const workDays = (a, b) => { let n = 0; for (let k = a; k <= b; k = addDays(k, 1)) if (work(k)) n++; return n; };
     const days = []; for (let k = P.ini; k <= P.fim; k = addDays(k, 1)) if (work(k)) days.push(k);
