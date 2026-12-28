@@ -419,30 +419,38 @@ function qpEquipe(box,opt={}){
 #p-custo .qp-ent tr.qp-pn{margin-top:-12px;border-top:0;border-radius:0 0 .75rem .75rem;padding:0;box-shadow:0 1px 3px rgba(0,0,0,.12)}
 #p-custo .qp-ent tr.qp-pn td:first-child{flex:1 1 100%;align-self:auto;margin:0;padding:.75rem 1rem;display:block;background:#fff;color:#222;font-size:1rem}
 #p-custo .qp-ent tr.qp-pn[hidden]{display:none}
-#p-custo .qp-ent tr.qp-pn table{display:table;width:100%;table-layout:auto}
-#p-custo .qp-ent tr.qp-pn thead{display:table-header-group!important}
-#p-custo .qp-ent tr.qp-pn tbody{display:table-row-group}
-#p-custo .qp-ent tr.qp-pn .qp-pes>tr:nth-child(4n+3)>td,#p-custo .qp-ent tr.qp-pn .qp-pes>tr:nth-child(4n)>td{background:#d6e4f5!important}
-#p-custo .qp-ent tr.qp-pn .qp-pes>tr:nth-child(odd)>td{border-top:3px solid #0b4a7a!important}
-#p-custo .qp-ent tr.qp-pn table tr{display:table-row;border:0;border-radius:0;box-shadow:none;padding:0;margin:0;background:transparent;overflow:visible}
-#p-custo .qp-ent tr.qp-pn table tr+tr{border-top:1px solid #e5e5e5}
-#p-custo .qp-ent tr.qp-pn table td,#p-custo .qp-ent tr.qp-pn table th{display:table-cell!important;flex:none!important;margin:0!important;background:transparent!important;color:#222!important;font-size:1.15rem;border:0}
-#p-custo .qp-ent tr.qp-pn table th{font-size:1.1rem}
-#p-custo .qp-pn table{width:100%;border-collapse:collapse}
-#p-custo .qp-pn td:first-child{overflow-x:auto}
-#p-custo .qp-pn .small,#p-custo .qp-pn summary{font-size:1.1rem}
-#p-custo .qp-pn .btn{font-size:1.15rem;font-weight:700;padding:.4rem 1rem;white-space:nowrap}
-#p-custo .qp-pn label{font-size:1.05rem;font-weight:700;margin:0}
-#p-custo .qp-pn th{font-size:1.1rem;text-align:left;padding:.2rem .4rem;color:#444}
-#p-custo .qp-pn td{display:table-cell!important;padding:.25rem .4rem!important;vertical-align:top;font-size:1.15rem}
-#p-custo .qp-pn td::before{content:none!important}
-#p-custo .qp-pn input{max-width:none;height:2.6rem;font-size:1.25rem;font-weight:500;width:100%}
-#p-custo .qp-pn input[type=date]{width:11.5rem}
-#p-custo .qp-pn .chip{display:inline-flex;gap:.3rem;align-items:center;background:#eef3f8;border-radius:1rem;padding:.1rem .2rem .1rem .6rem;margin:0 .3rem .3rem 0;font-size:1.1rem}
-#p-custo .qp-pn .chip button,#p-custo .qp-pn .rm{border:0;background:transparent;font-weight:700;cursor:pointer;color:#a00}
-#p-custo .qp-pn .rm{font-size:1.6rem;border:1px solid #a00;border-radius:.4rem;padding:0 .7rem}
-#p-custo .qp-pn .st{font-weight:600;font-size:1.1rem}
-#p-custo .qp-pn .st.ok{color:#1b7a3a}#p-custo .qp-pn .st.av{color:#a86500}#p-custo .qp-pn .st.vc{color:#b00020}
+#p-custo .qp-pn *{box-sizing:border-box}
+#p-custo .qp-barra{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;justify-content:space-between;margin-bottom:.75rem}
+#p-custo .qp-barra span{font-size:1.1rem;font-weight:700}
+#p-custo .qp-pn input{height:2.8rem;font-size:1.2rem;padding:.25rem .6rem;border:1px solid #b8c2cc;border-radius:.5rem;background:#fff;color:#222;width:100%;min-width:0}
+#p-custo .qp-pn input:focus-visible,#p-custo .qp-pn summary:focus-visible,#p-custo .qp-pn button:focus-visible{outline:3px solid #1d6fd8;outline-offset:1px}
+#p-custo .qp-pn .qp-busca{max-width:22rem}
+#p-custo .qp-pessoa{border:1px solid #d5dde5;border-radius:.6rem;margin-bottom:.5rem;background:#fff}
+#p-custo .qp-pessoa[hidden]{display:none}
+#p-custo .qp-pessoa[open]{border:2px solid var(--qc,#124e78);box-shadow:0 2px 8px rgba(0,0,0,.12)}
+#p-custo .qp-pessoa>summary{display:grid;grid-template-columns:1.2rem minmax(0,2.5fr) minmax(0,1fr) minmax(0,1fr) minmax(0,2fr);gap:1rem;align-items:center;padding:.75rem 1rem;cursor:pointer;list-style:none;font-size:1.15rem}
+#p-custo .qp-pessoa>summary::-webkit-details-marker{display:none}
+#p-custo .qp-pessoa>summary::before{content:"\\25B8";transition:transform .15s}
+#p-custo .qp-pessoa[open]>summary::before{transform:rotate(90deg)}
+#p-custo .qp-pessoa>summary:hover{background:#f2f6fa}
+#p-custo .qp-pessoa>summary b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#p-custo .qp-pessoa>summary small{display:block;font-size:.85rem;color:#5a6673}
+#p-custo .qp-corpo{display:grid;grid-template-columns:repeat(auto-fit,minmax(32rem,1fr));gap:1rem;padding:1rem;border-top:1px solid #d5dde5;background:#f7f9fb}
+#p-custo .qp-grupo{background:#fff;border:1px solid #e2e8ee;border-radius:.6rem;padding:.75rem 1rem}
+#p-custo .qp-grupo h6{font-size:1.1rem;font-weight:700;color:var(--qc,#124e78);margin:0 0 .6rem}
+#p-custo .qp-campos2{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
+#p-custo .qp-pn label{display:flex;flex-direction:column;justify-content:flex-end;gap:.25rem;font-size:1.05rem;font-weight:600;margin:0}
+#p-custo .qp-din{display:flex;align-items:center;gap:.4rem}
+#p-custo .qp-din span{color:#5a6673;font-weight:600}
+#p-custo .qp-din input{text-align:right}
+#p-custo .qp-pn .btn{font-size:1.1rem;font-weight:700;padding:.5rem 1.1rem;white-space:nowrap}
+#p-custo .qp-pn .chip{display:inline-flex;gap:.5rem;align-items:center;background:#eef3f8;border-radius:1rem;padding:.25rem .4rem .25rem .8rem;margin:0 .4rem .5rem 0;font-size:1.05rem}
+#p-custo .qp-pn .chip button{border:0;background:transparent;font-size:1.2rem;font-weight:700;cursor:pointer;color:#a00}
+#p-custo .qp-pn .st{justify-self:start;font-weight:700;font-size:1rem;border-radius:1rem;padding:.2rem .8rem;background:#eef1f4}
+#p-custo .qp-pn .st.ok{color:#14632d;background:#e3f4e8}#p-custo .qp-pn .st.av{color:#7a4b00;background:#fff1d6}#p-custo .qp-pn .st.vc{color:#8f0018;background:#fde4e8}
+#p-custo .qp-rodape{grid-column:1/-1;text-align:right}
+#p-custo .qp-pn summary.qp-excel{font-size:1.1rem}
+@media(max-width:800px){#p-custo .qp-pessoa>summary{grid-template-columns:1.2rem 1fr}#p-custo .qp-pessoa>summary>*:not(b){grid-column:2}#p-custo .qp-corpo{grid-template-columns:1fr}#p-custo .qp-campos2{grid-template-columns:1fr}}
 #p-custo .qp-res{background:#fff;border:2px solid var(--qc);border-radius:.75rem;padding:.75rem 1rem;margin-bottom:1rem}
 #p-custo .qp-res summary{cursor:pointer;font-size:1.1rem;font-weight:700;list-style:none}
 #p-custo .qp-res summary::-webkit-details-marker{display:none}
@@ -481,8 +489,7 @@ function qpEquipe(box,opt={}){
   };
   // valores por pessoa: o campo do cargo passa a mostrar a média de quem está preenchido (1 pessoa = valor real)
   const CAMPOS=[['sal','Salário'],['bon','Bonificação'],['pre','Premiação'],['he','Hora extra (h/dia)'],['med','Assist. médica'],['ali','Alimentação'],['vt','Transporte'],['com','Comissão (R$/venda)']];
-  // na tela, comissão e premiação vêm logo após o salário; a ordem do CAMPOS é a das colunas coladas do Excel
-  const TELA=['sal','com','pre','bon','he','med','ali','vt'].map(k=>CAMPOS.find(c=>c[0]===k));
+  // a ordem do CAMPOS é a das colunas coladas do Excel; a da tela está em GRUPOS
   const media=(b,n)=>{
     const tr=document.querySelector(`#p-custo tr[data-qpn="${b}|${n}"]`);if(!tr)return;
     for(const[k]of CAMPOS){
@@ -508,32 +515,51 @@ function qpEquipe(box,opt={}){
     }
     return q;
   };
+  const abertas=new WeakSet();
+  const GRUPOS=[['Remuneração',['sal','com','pre','bon']],['Benefícios e jornada',['med','ali','vt','he']]];
   const painel=(b,n)=>{
     const lista=D[b][n]=D[b][n]||[],tr=document.querySelector(`#p-custo tr[data-qpn="${b}|${n}"]`),real=+tr?.cells[1]?.querySelector('input')?.value||0;
-    const pn=tr.nextElementSibling;const tb=el('tbody',{className:'qp-pes'}),cab=el('div',{className:'mb-2 small'},`${lista.length} cadastrada(s) · Real no quadro: ${real}`);
-    const salva=()=>{gravar(b);resumo(b);media(b,n);cab.textContent=`${lista.length} cadastrada(s) · Real no quadro: ${real}`};
+    const pn=tr.nextElementSibling,corpoLista=el('div',{className:'qp-pes'}),total=el('span'),
+      contar=()=>total.textContent=`${lista.length} cadastrada(s) · Real no quadro: ${real}`;
+    const salva=()=>{gravar(b);resumo(b);media(b,n);contar()};
+    const semAcento=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+    const busca=el('input',{type:'search',className:'qp-busca',placeholder:'Buscar por nome','aria-label':'Buscar por nome',oninput:()=>filtrar()}),
+      filtrar=()=>{const q=semAcento(busca.value.trim());[...corpoLista.children].forEach((c,i)=>c.hidden=!semAcento(lista[i].n).includes(q))};
+    const grupo=(t,...k)=>el('div',{className:'qp-grupo'},el('h6',{},t),...k);
     const linha=(pe,i)=>{
-      const st=el('span',{className:'st'}),chips=el('div'),
+      const titulo=el('b'),rAdm=el('span'),rSal=el('span'),st=el('span',{className:'st'}),chips=el('div'),
+        resumir=()=>{titulo.textContent=pe.n||'(sem nome)';
+          rAdm.replaceChildren(el('small',{},'Admissão'),br(pe.adm));
+          rSal.replaceChildren(el('small',{},'Salário'),pe.v?.sal!=null?pe.v.sal.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}):'-')},
         pintar=()=>{const[t,c]=situ(pe);st.textContent=t;st.className='st '+c;
-          chips.replaceChildren(...pe.f.map(([a,f],j)=>el('span',{className:'chip'},br(a)+' a '+br(f),el('button',{type:'button',title:'Remover',onclick:()=>{pe.f.splice(j,1);pintar();salva()}},'×'))))};
+          chips.replaceChildren(...pe.f.map(([a,f],j)=>el('span',{className:'chip'},br(a)+' a '+br(f),el('button',{type:'button',title:'Remover período','aria-label':'Remover período',onclick:()=>{pe.f.splice(j,1);pintar();salva()}},'×'))))};
       const ini=el('input',{type:'date'}),fim=el('input',{type:'date'}),
         add=el('button',{type:'button',className:'btn btn-sm btn-outline-primary',onclick:()=>{if(!ini.value||!fim.value||fim.value<ini.value)return aviso('Informe início e fim válidos.',1);pe.f.push([ini.value,fim.value]);pe.f.sort((x,y)=>x[0].localeCompare(y[0]));ini.value=fim.value='';pintar();salva()}},'+ Férias');
-      const nome=el('input',{value:pe.n,placeholder:'Nome',maxLength:80,oninput:()=>{pe.n=nome.value;salva()}}),
-        adm=el('input',{type:'date',value:pe.adm,onchange:()=>{pe.adm=adm.value;pintar();salva()}});
-      pintar();
-      const tr1=el('tr',{},el('td',{style:'min-width:12rem'},nome),el('td',{},adm),el('td',{},chips,el('div',{className:'d-flex gap-2 align-items-center'},ini,'a',fim,add)),el('td',{},st),el('td',{},el('button',{type:'button',className:'rm',title:'Remover pessoa',onclick:()=>{if(confirm('Remover '+(pe.n||'esta pessoa')+'?')){lista.splice(i,1);redesenhar();salva()}}},'×')));
-      const campos=el('div',{style:'display:flex;flex-wrap:wrap;gap:.4rem'},...TELA.map(([k,t])=>{
-        const i2=el('input',{type:'number',min:'0',step:'0.01',value:pe.v?.[k]??'',style:'display:block;width:10rem',oninput:()=>{const v=i2.valueAsNumber;pe.v=pe.v||{};if(v>=0)pe.v[k]=v;else delete pe.v[k];salva()}});
-        return el('label',{},t,i2);
-      }));
-      return[tr1,el('tr',{},el('td',{colSpan:5,style:'padding-bottom:.6rem!important'},campos))];
+      const nome=el('input',{value:pe.n,maxLength:80,oninput:()=>{pe.n=nome.value;resumir();salva()}}),
+        adm=el('input',{type:'date',value:pe.adm,onchange:()=>{pe.adm=adm.value;resumir();pintar();salva()}});
+      const campo=k=>{
+        const fmt=()=>pe.v?.[k]!=null?pe.v[k].toLocaleString('pt-BR',{minimumFractionDigits:k==='he'?0:2,maximumFractionDigits:2}):'';
+        const i2=el('input',{type:'text',inputMode:'decimal',value:fmt(),placeholder:k==='he'?'0':'0,00',onchange:()=>i2.value=fmt(),oninput:()=>{
+          let x=i2.value.trim();if(/^\d{1,3}(\.\d{3})+$/.test(x))x=x.replace(/\./g,'');
+          const v=/^\d[\d.,]*$/.test(x)?qpNum(x):NaN;pe.v=pe.v||{};if(v>=0)pe.v[k]=v;else delete pe.v[k];resumir();salva()}});
+        return el('label',{},CAMPOS.find(c=>c[0]===k)[1],k==='he'?i2:el('div',{className:'qp-din'},el('span',{},'R$'),i2));
+      };
+      const remover=el('button',{type:'button',className:'btn btn-sm btn-outline-danger',onclick:()=>{if(confirm('Remover '+(pe.n||'esta pessoa')+'?')){lista.splice(i,1);redesenhar();salva()}}},'Remover pessoa');
+      resumir();pintar();
+      return el('details',{className:'qp-pessoa',open:abertas.has(pe),ontoggle:e=>e.target.open?abertas.add(pe):abertas.delete(pe)},
+        el('summary',{},titulo,rAdm,rSal,st),
+        el('div',{className:'qp-corpo'},
+          grupo('Cadastro',el('div',{className:'qp-campos2'},el('label',{},'Nome',nome),el('label',{},'Admissão',adm))),
+          grupo('Férias planejadas',chips,el('div',{className:'qp-campos2'},el('label',{},'Início',ini),el('label',{},'Fim',fim)),el('div',{style:'margin-top:.75rem'},add)),
+          ...GRUPOS.map(([t,ks])=>grupo(t,el('div',{className:'qp-campos2'},...ks.map(campo)))),
+          el('div',{className:'qp-rodape'},remover)));
     };
-    const redesenhar=()=>tb.replaceChildren(...lista.flatMap(linha));redesenhar();
-    const novo=el('button',{type:'button',className:'btn btn-sm btn-primary mt-2',onclick:()=>{lista.push({n:'',adm:'',f:[]});redesenhar();salva()}},'+ Pessoa');
+    const redesenhar=()=>{corpoLista.replaceChildren(...lista.map(linha));filtrar()};redesenhar();contar();
+    const novo=el('button',{type:'button',className:'btn btn-sm btn-primary',onclick:()=>{const pe={n:'',adm:'',f:[]};lista.push(pe);abertas.add(pe);busca.value='';redesenhar();salva();corpoLista.lastElementChild.querySelector('input').focus()}},'+ Pessoa');
     const area=el('textarea',{rows:4,style:'width:100%',placeholder:'Nome | Admissão (dd/mm/aaaa) | Salário | Bonificação | Premiação | Hora extra | Médica | Alimentação | Transporte | Comissão'}),
       importar=el('button',{type:'button',className:'btn btn-sm btn-outline-primary mt-1',onclick:()=>{const q=colar(lista,area.value);if(!q)return aviso('Nada para importar.',1);area.value='';redesenhar();salva();aviso(q+' pessoa(s) importada(s).')}},'Importar'),
-      doExcel=el('details',{className:'mt-2'},el('summary',{style:'cursor:pointer;font-weight:700'},'Colar do Excel'),area,importar);
-    pn.cells[0].replaceChildren(cab,el('table',{},el('thead',{},el('tr',{},...['Nome','Admissão','Férias planejadas (início e fim)','Situação',''].map(h=>el('th',{},h)))),tb),novo,doExcel);
+      doExcel=el('details',{className:'mt-2'},el('summary',{className:'qp-excel',style:'cursor:pointer;font-weight:700'},'Colar do Excel'),area,importar);
+    pn.cells[0].replaceChildren(el('div',{className:'qp-barra'},total,busca,novo),corpoLista,doExcel);
   };
   const anexar=()=>{
     p.querySelectorAll('table.qp-ent tbody tr').forEach(tr=>{
