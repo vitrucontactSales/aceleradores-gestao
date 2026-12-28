@@ -320,6 +320,9 @@ function qpCenarios(b,num,inp,meses){
     return{nome,n:pessoas(i),sal:qpSalario(b,i),mes:fixo[i],fixo:fixo[i]*meses,com:v.venda,prem:v.meta,out:v.mes+v.pct,base}});
   const soma=(l,k)=>l.reduce((a,x)=>a+x[k],0),tot=x=>x.fixo+x.com+x.prem+x.out;
   const tabela=(cab,linhas)=>`<div class="table-responsive"><table class="table table-sm tbl-pro mb-2"><thead><tr>${cab.map((c,i)=>`<th class="${i?'text-end':''}">${c}</th>`).join('')}</tr></thead><tbody>${linhas.map(l=>`<tr>${l.map((c,i)=>`<td class="${i?'text-end':''}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  // previsto por pessoa a 100% da meta: a ficha de cada um lê daqui
+  const l100=de(100);(window.qpPrev=window.qpPrev||{})[b]=Object.fromEntries(nomes.map(([i],k)=>{const p=pessoas(i);
+    return[i,{vendas:p?l100[k].base/p:0,com:qpComissao(b,i),pre:qpCampoDe(b,i).reduce((a,f)=>a+(f.tipo==='meta'&&f.marco<=100?f.valor:0),0),meses}]}));
   const cen=[30,60,100].map(s=>{const l=de(s),v=casa*s/100,x={fixo:soma(l,'fixo'),com:soma(l,'com'),prem:soma(l,'prem'),out:soma(l,'out')};
     return[s+'%',Math.round(v).toLocaleString('pt-BR'),R(x.fixo),R(x.com),R(x.prem),R(x.out),R(tot(x)),R(tot(x)/v)]});
   return`<div class="card mb-3"><div class="card-body"><h6 class="fw-bold">Cenários de meta · equipe da casa</h6>${tabela(['Meta','Vendas','Fixo','Comissão','Premiação','Outros','Custo total','Custo por venda'],cen)}<h6 class="fw-bold">Por cargo, batendo 100%</h6>${tabela(['Cargo','Pessoas','Salário base','Custo/mês','Fixo no processo','Variável','Total','Por venda'],de(100).map(x=>[x.nome,x.n,R(x.sal),R(x.mes),R(x.fixo),R(tot(x)-x.fixo),R(tot(x)),R(tot(x)/x.base)]))}<div class="small text-muted">Fixo: custo real com encargos no processo. Por venda: assistente sobre as vendas dele; apoio sobre as vendas da casa.</div></div></div>`;
