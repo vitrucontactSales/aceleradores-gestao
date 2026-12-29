@@ -113,7 +113,7 @@ function drawMes(){
 }
 let t;const salvar=()=>{clearTimeout(t);t=setTimeout(async()=>{const m=sec.querySelector('.msg');try{ok(await q().upsert({bandeira:'Unicesumar',nome:'__fechamento',dados:F,atualizado_em:new Date().toISOString()}));m.textContent='Salvo'}catch(e){m.textContent='Não salvou: '+e.message}},600)};
 sec.innerHTML=`<style>#mf{max-width:1240px;margin:0 auto;padding:20px 16px;font-size:1.05rem}#mf[hidden]{display:none}#mf .msg:empty{display:none}#mf [hidden]{display:none!important}
-#mf .bar{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;margin-bottom:14px}#mf .bar>label:first-child{width:10rem}#mf .bar .mi select{width:100%}#mf .bar .mi{width:21rem}
+#mf .bar{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;margin-bottom:14px}#mf .bar>label:first-child{width:10rem}#mf .bar .mi select{width:100%}#mf .bar .mi{width:24rem}
 #mf .seg{display:flex}#mf .seg button{height:2.8rem;padding:0 1rem;border-radius:0;margin-left:-2px}#mf .seg button:first-child{border-radius:.5rem 0 0 .5rem;margin:0}#mf .seg button:last-child{border-radius:0 .5rem .5rem 0}
 #mf .tb{overflow:auto;max-height:70vh;border:2px solid #124e78;border-radius:.75rem;background:#fff}#mf table{border-collapse:collapse;width:100%;margin:0}
 #mf th,#mf td{padding:.55rem .7rem;border-bottom:1px solid #d5dde5;text-align:right;white-space:nowrap;vertical-align:top}#mf th{position:sticky;top:0;z-index:1;background:#124e78;color:#fff}
