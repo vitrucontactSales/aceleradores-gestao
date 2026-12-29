@@ -476,7 +476,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   async function carregarQuadro() {
     const q = await SB.from('quadro_processos').select('nome,dados').eq('bandeira', 'Unicesumar');
     const v = (d, k) => d[`{"i":"0","k":"${k}"}`];
-    const linhas = (q.data || []).map(x => ({ nome: x.nome, meta: v(x.dados, 'meta'), ini: v(x.dados, 'ini'), fim: v(x.dados, 'fim') }));
+    S.vendas = (q.data || []).find(x => x.nome === '__vendas')?.dados || {};
+    const linhas = (q.data || []).filter(x => !x.nome.startsWith('__')).map(x => ({ nome: x.nome, meta: v(x.dados, 'meta'), ini: v(x.dados, 'ini'), fim: v(x.dados, 'fim') }));
     const pub = await SB.from('portal_painel_dados').select('valor').eq('chave', 'meta_quadro').maybeSingle();
     const antes = pub.data?.valor?.linhas || [], txt = l => JSON.stringify(l.map(x => [x.nome, x.meta, x.ini, x.fim]).sort());
     if (linhas.length && txt(linhas) !== txt(antes)) {
@@ -486,6 +487,14 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     S.quadro = linhas.length ? linhas : antes;
   }
   const quadroAtual = () => (S.quadro || []).find(x => x.ini === S.p.ini && x.fim === S.p.fim && Number(x.meta) > 0);
+  /* aba Metas Fechamento: guarda vendas por consultor do processo aberto (RLS: só admin e gerente conseguem gravar) */
+  function publicarVendas() {
+    const q = quadroAtual(); if (!q || !S.vendas) return;
+    const linhas = Core.view(S.full, '', '', $('hideNoG').checked, '').rows.map(x => [x.chave, x.gestor || '', x.ac, x.tp, x.qp, x.meta]);
+    if (!linhas.some(l => l[2] || l[3]) || JSON.stringify(S.vendas[q.nome]?.linhas) === JSON.stringify(linhas)) return;
+    S.vendas = { ...S.vendas, [q.nome]: { em: new Date().toISOString(), linhas } };
+    SB.from('quadro_processos').upsert({ bandeira: 'Unicesumar', nome: '__vendas', dados: S.vendas, atualizado_em: new Date().toISOString() }).then(r => r.error && console.warn('vendas', r.error.message));
+  }
   const estipTotal = () => Core.view(S.full, '', '', $('hideNoG').checked, '').totals.meta; // soma das metas estipuladas, sem filtro
   /* filtrado por gestor/consultor: a meta real é rateada na mesma proporção da estipulada */
   function comReal(t) {
@@ -497,6 +506,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 
   function draw() {
     const r = S.res, t = comReal(r.totals), q = quadroAtual();
+    publicarVendas();
     const d2 = x => x.toLocaleString('pt-BR', { maximumFractionDigits: 2 }), base = q ? estipTotal() : 0;
     const est = `Meta estipulada: ${d2(S.p.metaDia)} vendas × ${r.nDays} dias (${semTxt()}, sem feriados) = ${nf(r.metaPer)} por consultor`;
     $('calcMeta').textContent = base
