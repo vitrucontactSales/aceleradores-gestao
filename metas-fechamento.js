@@ -21,6 +21,11 @@ function consultores(k){
   const r=[...(t?.rows||[])].find(r=>r.cells[0]?.innerText.trim()===k);
   return num(r?.cells[2]?.innerText)||F.cfg.n[k];
 }
+function nomeFaixa(l,f){const p=l.find(x=>x[0]>f[0]);return p?`Faixa de ${f[0]}% até ${p[0]}%`:`Faixa de ${f[0]}% ou mais`}
+function faixaDe(L,I){const C=F.cfg;if(!I)return'Sem meta';if(C.v.teto>0)L=Math.min(L,Math.floor(I*C.v.teto/100));
+  const l=C.mat.filter(f=>f[2]===T).sort((a,b)=>a[0]-b[0]),f=l.filter(f=>L/I*100>=f[0]).pop(),x=C.mat.filter(f=>f[2]===E&&L>Math.floor(I*f[0]/100)).sort((a,b)=>a[0]-b[0]).pop();
+  return(f?`${nomeFaixa(l,f)} · ${brl(f[1])} por matrícula`:'Abaixo da 1ª faixa')+(x?` · ${brl(x[1])} no que passa de ${x[0]}%`:'')}
+function faixaSup(at){const l=[...F.cfg.sup].sort((a,b)=>a[0]-b[0]),f=l.filter(f=>at>=f[0]).pop();return f?`${nomeFaixa(l,f)} · ${brl(f[1])}`:'Abaixo da 1ª faixa'}
 function linhas(){
   if(proc===ANT)return F.ant.map(([nome,g,sal,dias,mi,topo,ac,qq,reg,nota])=>calc({nome,g,sal,mi,topo,ac,q:qq,rd:reg/dias,nota}));
   if(!V[proc])return[];
@@ -48,17 +53,17 @@ function draw(){
   if(modo)return drawMes();
   const R=linhas().sort((a,b)=>b.tot-a.tot);let h='';
   const meta=proc===ANT?0:metaSeg(s),n=consultores(s);
-  if(meta&&n){const I=Math.ceil(meta/n);h+=`<h3>Cenários · meta ${int(meta)} · ${n} consultores · ${I} por consultor</h3>`+[30,60,100,120,150].map(p=>{const L=Math.floor(I*p/100);return cartao(p+'%',`<div class="vls">${valor('Vendas por consultor',L)}${valor('Matrícula por consultor',brl(mat(L,I)))}${valor('Vendas do segmento',int(Math.round(meta*p/100)))}${valor('Matrícula da equipe',brl(mat(L,I)*n))}</div>`)}).join('')}
+  if(meta&&n){const I=Math.ceil(meta/n);h+=`<h3>Cenários · meta ${int(meta)} · ${n} consultores · ${I} por consultor</h3><div class="cens">`+[30,60,100,120,150].map(p=>{const L=Math.floor(I*p/100);return cartao(p+'%',`<div class="vls">${valor('Vendas por consultor',L)}${valor('Matrícula por consultor',brl(mat(L,I)))}${valor('Vendas do segmento',int(Math.round(meta*p/100)))}${valor('Matrícula da equipe',brl(mat(L,I)*n))}</div>`)}).join('')+'</div>'}
   if(s==='EAD'&&R.length){
     const t=k=>sum(R.map(x=>x[k])),tot=t('tot'),a=C.v.alvo;
     h+=cartao('Total',`<div class="vls">${valor('PBV consultores',brl(tot))}${valor('Vendas',int(t('L')))}${valor('Topo',int(t('topo')))}${valor('Acelerador',int(t('ac')))}${a>0?valor(tot>a?'Acima do alvo':'Sobra do alvo',brl(Math.abs(a-tot))):''}</div>`);
     h+=`<h3>Consultores (${R.length})</h3>`+(proc===ANT?'':`<p class="mut">Vendas do Painel de Vendas em ${new Date(V[proc].em).toLocaleString('pt-BR')}. * salário padrão.</p>`)+R.map(x=>{
       const ed=(f,v)=>proc===ANT?`<b>${f==='rd'?v.toFixed(1):v}</b>`:`<input type="number" min="0" step="any" data-man="${f}" data-n="${esc(x.nome)}" value="${v}">`;
-      return `<details data-n="${esc(x.nome)}" ${abertos.has(x.nome)?'open':''}><summary><b>${esc(x.nome)}${x.semSal?' *':''}</b><span><small>Gestor</small>${esc(x.g)}</span><span><small>Vendas / meta</small>${x.L} / ${x.mi}</span><span><small>Atingimento</small>${x.mi?pc(x.L/x.mi*100):'—'}</span><span><small>PBV total</small><b>${brl(x.tot)}</b></span></summary><div class="vls">${valor('Topo',x.topo)}${valor('Acelerador',x.ac)}${valor('Matrícula',brl(x.m))}${valor('Conversão',brl(x.bc))}${valor('Registros',brl(x.br))}${valor('Qualidade',brl(x.bq))}${campo('Registros por dia',ed('rd',x.rd))}${campo('Nota de qualidade',ed('nota',x.nota))}</div></details>`}).join('');
+      return `<details data-n="${esc(x.nome)}" ${abertos.has(x.nome)?'open':''}><summary><b>${esc(x.nome)}${x.semSal?' *':''}</b><span><small>Gestor</small>${esc(x.g)}</span><span><small>Vendas / meta</small>${x.L} / ${x.mi}</span><span><small>Atingimento</small>${x.mi?pc(x.L/x.mi*100):'—'}</span><span><small>Faixa de pagamento</small>${faixaDe(x.L,x.mi)}</span><span><small>PBV total</small><b>${brl(x.tot)}</b></span></summary><div class="vls">${valor('Topo',x.topo)}${valor('Acelerador',x.ac)}${valor('Matrícula',brl(x.m))}${valor('Conversão',brl(x.bc))}${valor('Registros',brl(x.br))}${valor('Qualidade',brl(x.bq))}${campo('Registros por dia',ed('rd',x.rd))}${campo('Nota de qualidade',ed('nota',x.nota))}</div></details>`}).join('');
     const gs=[...new Set(R.map(x=>x.g))].filter(Boolean);
     h+='<h3>Supervisores</h3>'+gs.map(g=>{const e=R.filter(x=>x.g===g&&x.mi),at=proc===ANT?F.supAnt[g]||0:e.length?sum(e.map(x=>x.L/x.mi*100))/e.length:0,m=faixa(C.sup,at);
-      return cartao(esc(g),`<div class="vls">${valor('Atingimento da equipe',pc(at))}${valor('Matrícula',brl(m))}${valor('Total',brl(Math.min(m+C.v.supReg+C.v.supFeed+C.v.supIQ+C.v.supAbs,C.v.supTeto)))}</div>`)}).join('');
-    h+='<h3>Analistas</h3>'+F.analistas.map(([nm,sal])=>cartao(esc(nm),`<div class="vls">${valor('Salário base',brl(sal))}${valor('Bônus',brl(sal*C.v.peso))}</div>`)).join('');
+      return cartao(esc(g),`<div class="vls">${valor('Atingimento da equipe',pc(at))}${valor('Faixa de pagamento',faixaSup(at))}${valor('Matrícula',brl(m))}${valor('Total',brl(Math.min(m+C.v.supReg+C.v.supFeed+C.v.supIQ+C.v.supAbs,C.v.supTeto)))}</div>`)}).join('');
+    h+='<h3>Analistas</h3>'+F.analistas.map(([nm,sal])=>cartao(esc(nm),`<div class="vls">${valor('Como recebe','Salário × '+C.v.peso.toLocaleString('pt-BR'))}${valor('Salário base',brl(sal))}${valor('Bônus',brl(sal*C.v.peso))}</div>`)).join('');
   } else h+=`<p class="mut">${s==='EAD'?'Sem vendas deste processo: abra o Painel de Vendas sem filtros para publicá-las.':'Ainda sem vendas por consultor neste segmento.'}</p>`;
   sec.querySelector('.saida').innerHTML=h;
 }
@@ -81,12 +86,12 @@ function tabela(ms,vend,eq,n,sup){
   if(s==='Terceiro')add('Equipe terceirizada ('+n+')','Terceiro',x=>({meta:x.me,valor:mat(x.I,x.I)*n}));
   else{
     const cargo='Consultor '+s,C=Q[cargo]||[],usados=new Set();
-    const cons=v=>x=>({meta:x.I,valor:mat(x.I,x.I),feito:feito(v,x.m),real:v.length&&x.m<=hoje?mat(feito(v,x.m)||0,x.I):null});
+    const cons=v=>x=>({meta:x.I,valor:mat(x.I,x.I),feito:feito(v,x.m),real:v.length&&x.m<=hoje?mat(feito(v,x.m)||0,x.I):null,fx:v.length&&tem&&x.m<=hoje?faixaDe(feito(v,x.m)||0,x.I):null});
     C.forEach(p=>{const v=V2.filter(x=>x.k===key(p.n));v.forEach(x=>usados.add(x));add(p.n,cargo,v.length||!tem?cons(v):cons([{mes:{}}]))});
     V2.filter(x=>!usados.has(x)).forEach(x=>add(x.nome+' (fora do quadro)',cargo,cons([x])));
     vagas(C.length,n,cargo,x=>({meta:x.I,valor:mat(x.I,x.I)}));
   }
-  const cel=c=>c.meta===undefined?'—':`<b>${int(c.meta)}</b>${c.valor!=null?`<small>${brl(c.valor)}</small>`:''}${c.feito!=null?`<small class="ft">feito ${int(c.feito)}${c.real!=null?' · '+brl(c.real):''}</small>`:''}`;
+  const cel=c=>c.meta===undefined?'—':`<b>${int(c.meta)}</b>${c.valor!=null?`<small>${brl(c.valor)}</small>`:''}${c.feito!=null?`<small class="ft">feito ${int(c.feito)}${c.real!=null?' · '+brl(c.real):''}</small>`:''}${c.fx?`<small>${c.fx}</small>`:''}`;
   const soma=c=>{const t={};c.forEach(x=>['meta','valor','feito','real'].forEach(k=>{if(x[k]!=null)t[k]=(t[k]||0)+x[k]}));return t};
   const curto=m=>new Date(m+'-15').toLocaleDateString('pt-BR',{month:'short',year:'2-digit'}).replace('. de ','/');
   return `<h3>Todos os funcionários (${R.length})</h3><p class="mut">Em cada mês: meta de vendas, matrícula a 100% e o realizado. O prêmio da liderança é do processo inteiro.</p><div class="tb"><table><thead><tr><th>Funcionário</th><th>Cargo</th>${ms.map(x=>`<th>${curto(x.m)}</th>`).join('')}<th>Total</th><th>Prêmio no processo</th></tr></thead><tbody>${R.map(r=>`<tr><td>${esc(r.nome)}</td><td>${r.cargo}</td>${r.c.map(c=>`<td>${cel(c)}</td>`).join('')}<td>${cel(soma(r.c))}</td><td>${r.premio?brl(r.premio):'—'}</td></tr>`).join('')}</tbody></table></div>`;
@@ -105,7 +110,7 @@ function drawMes(){
     const feito=sum(vend.map(l=>l[6][m]||0)),nome=new Date(m+'-15').toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
     const cen=[30,60,100,120,150].map(p=>{const L=Math.floor(I*p/100);return cartao(p+'%',`<div class="vls">${valor('Vendas por consultor',L)}${valor('Matrícula por consultor',brl(mat(L,I)))}${valor('Vendas da equipe',int(Math.round(me*p/100)))}${valor('Matrícula da equipe',brl(mat(L,I)*n))}</div>`)}).join('');
     const real=vend.length?`${valor('Realizado',int(feito))}${valor('% da meta',me?pc(feito/me*100):'—')}`:'';
-    return `<details data-n="${m}" ${abertos.has(m)?'open':''}><summary><b>${nome}</b><span><small>Dias úteis</small>${du}</span><span><small>Meta da equipe</small>${int(me)}</span><span><small>Meta por consultor</small>${I}</span><span><small>Matrícula da equipe (100%)</small><b>${brl(eqm)}</b></span></summary><div class="vls">${valor('Matrícula por consultor',brl(mat(I,I)))}${real}${campo('Ajustar meta do mês',`<input type="number" min="0" data-aj="${m}" value="${aj??''}" placeholder="${me}">`)}</div><div class="ct-c">${cen}</div></details>`});
+    return `<details data-n="${m}" ${abertos.has(m)?'open':''}><summary><b>${nome}</b><span><small>Dias úteis</small>${du}</span><span><small>Meta da equipe</small>${int(me)}</span><span><small>Meta por consultor</small>${I}</span><span><small>Matrícula da equipe (100%)</small><b>${brl(eqm)}</b></span></summary><div class="vls">${valor('Matrícula por consultor',brl(mat(I,I)))}${real}${campo('Ajustar meta do mês',`<input type="number" min="0" data-aj="${m}" value="${aj??''}" placeholder="${me}">`)}</div><div class="cens">${cen}</div></details>`});
   const sup=Math.min(faixa(C.sup,100)+C.v.supReg+C.v.supFeed+C.v.supIQ+C.v.supAbs,C.v.supTeto);
   sai.innerHTML=cartao('Processo',`<div class="vls">${valor('Meta',int(meta))}${valor('Dias úteis',dias.length)}${valor('Consultores ('+(pl==='plan'?'planejado':'real')+')',n)}${valor('Matrícula da equipe (100%)',brl(totMat))}${saldo?valor(saldo>0?'Meta sem distribuir':'Meta excedida',int(Math.abs(saldo))):''}</div>`)
     +cartao('Equipe',`<div class="vls">${eq.map(c=>valor(c.nome,c[pl])).join('')}</div>`)
@@ -131,11 +136,12 @@ sec.innerHTML=`<style>#mf{max-width:1240px;margin:0 auto;padding:20px 16px;font-
 #mf .vls{display:flex;flex-wrap:wrap;gap:.75rem 2rem;align-items:flex-end}#mf .vl span,#mf summary small{display:block;font-size:.85rem;color:#5a6673;font-weight:600}#mf .vl b{font-size:1.25rem}
 #mf .vls label{width:11rem}
 #mf details{border:1px solid #d5dde5;border-radius:.6rem;background:#fff;margin-bottom:.5rem}#mf details[open]{border:2px solid #124e78}
-#mf summary{display:grid;grid-template-columns:minmax(0,2.4fr) repeat(4,minmax(0,1fr));gap:1rem;align-items:center;padding:.75rem 1rem;cursor:pointer}
+#mf summary{display:grid;grid-template-columns:minmax(0,2.4fr) repeat(5,minmax(0,1fr));gap:1rem;align-items:center;padding:.75rem 1rem;cursor:pointer}
 #mf details>.vls{padding:1rem;border-top:1px solid #d5dde5;background:#f7f9fb}
 #mf .conf>summary{display:block;font-weight:700;font-size:1.2rem}#mf .conf>.cfg{padding:10px}
 main{max-width:none!important;margin:0!important}#mf{max-width:none!important;zoom:.9}
 #mf .aj dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(18rem,1fr));gap:.75rem 2rem;margin:0;padding:.25rem 1rem 1rem}#mf .aj dt{font-weight:700;color:#124e78}#mf .aj dd{margin:0}#mf .ex{margin:-4px 0 10px;color:#3d4a57}
+#mf .cens{display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:10px;margin-bottom:10px}#mf .cens .ct{margin:0;flex-direction:column;flex-wrap:nowrap}#mf .cens .ct-t{flex:0 0 auto;justify-content:center}#mf .cens .ct-c{flex:1}#mf .cens .vls{flex-direction:column;align-items:flex-start}#mf details .cens{padding:10px}
 @media(max-width:768px){#mf summary{grid-template-columns:1fr 1fr}#mf .ct-t{flex-basis:100%}}</style>
 <div class="band">Unicesumar · Metas Fechamento</div>
 <div class="bar">${campo('Processo','<select id="mfP"></select>')}<div class="seg"><button data-mo="">Do processo</button><button data-mo="1">Por mês</button></div><div class="seg">${Object.keys(SEG).map(k=>`<button data-s="${k}">${k}</button>`).join('')}</div><div class="seg pl"><button data-pl="plan">Planejado</button><button data-pl="real">Real</button></div><div class="mi">${campo('Meta individual','<select id="mfM"><option value="0">Painel de Vendas</option><option value="1">Planejamento (meta ÷ consultores)</option></select>')}</div><span class="msg mut" role="status"></span></div>
@@ -171,12 +177,21 @@ sec.addEventListener('change',e=>{const el=e.target,d=el.dataset,v=()=>Math.max(
   else if(d.p){const k=d.p.split('.'),u=k.pop(),o=k.reduce((a,x)=>a[x],F.cfg);o[u]=el.tagName==='SELECT'?el.value:v()}
   else return;
   salvar();draw()});
+function atualizarVendas(){
+  if(sec.querySelector('iframe'))return;
+  const f=document.createElement('iframe'),antes=JSON.stringify(V);let n=0;f.hidden=true;f.src='painel.html';sec.append(f);
+  const t=setInterval(async()=>{
+    const d=(await q().select('dados').eq('bandeira','Unicesumar').eq('nome','__vendas')).data?.[0]?.dados,mudou=d&&JSON.stringify(d)!==antes;
+    if(mudou){V=d;draw()}
+    if(mudou||++n>=30){clearInterval(t);f.remove()}
+  },3000);
+}
 return{sec,async abrir(){
   try{
     const rows=ok(await q().select('nome,dados').eq('bandeira','Unicesumar')),de=n=>rows.find(r=>r.nome===n)?.dados;
     F=de('__fechamento');V=de('__vendas')||{};Q=de('__equipe')||{};P=rows.filter(r=>!r.nome.startsWith('__'));
     if(!F)throw new Error('configuração não encontrada');
-    proc=P.some(p=>p.nome===proc)||proc===ANT?proc:P.at(-1)?.nome||ANT;config();draw();
+    proc=P.some(p=>p.nome===proc)||proc===ANT?proc:P.at(-1)?.nome||ANT;config();draw();atualizarVendas();
   }catch(e){sec.querySelector('.saida').textContent='Metas Fechamento indisponível: '+e.message}
 }};
 }
