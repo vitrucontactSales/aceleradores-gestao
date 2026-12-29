@@ -9,8 +9,8 @@ main{max-width:1240px;margin:0 auto;padding-top:clamp(20px,6vh,64px)}
 .marcas a:hover{border-color:var(--cor);background:#f6f7fa;box-shadow:inset 4px 0 0 var(--cor)}.marcas small{font-weight:500;color:var(--mut)}.marcas a.pronto small{color:var(--ok)}
 </style></head><body>
 <header><b>Contact Sales</b><span class="sp"></span><span class="mut" id="nome"></span><a href="#" id="sair">Sair</a></header>
-<main><div id="inicio"><h1>Escolha o sistema</h1><div class="marcas" id="marcas"></div></div><div id="funil"></div></main>
-<script src="auth.js"></script><script src="common.js"></script><script src="quadro-processos.js"></script><script src="quadro-capacity.js"></script><script src="metas-fechamento.js"></script><script>
+<main><div id="inicio"><h1>Escolha o sistema</h1><div class="marcas" id="marcas"></div><div id="vp"></div></div><div id="funil"></div></main>
+<script src="auth.js"></script><script src="common.js"></script><script src="quadro-processos.js"></script><script src="quadro-capacity.js"></script><script src="metas-fechamento.js"></script><script src="painel-vp.js"></script><script>
 Auth.ready.then(()=>{
   const u=Auth.require();
   if(u.perfil==='consultor')return location.replace('index.html');
@@ -19,7 +19,7 @@ Auth.ready.then(()=>{
   document.getElementById('marcas').innerHTML=Object.entries(SISTEMAS).map(([b,ms])=>`<section class="card ${b}"><h2><img src="logo-${b.toLowerCase()}.svg" alt="${b}"></h2><nav aria-label="${b}">${ms.map(m=>{
     const k=b+'|'+m,ok=k in PRONTOS;
     return `<a class="${ok?'pronto':''}" href="${linkSistema(k)}">${m}<small>${ok?'disponível':'em construção'}</small></a>`}).join('')}</nav></section>`).join('');
-  if(['admin','gerente'].includes(u.cargo))programa();
+  if(['admin','gerente'].includes(u.cargo)){programa();PainelVP(document.getElementById('vp'),PainelVP.portal())}
 });
 // Quadro de pessoas e custo: vem do banco (RLS: só admin e gerente). Nada de salário neste repositório.
 // Entra na própria página: CSS preso em #quadro (@scope) e as abas dele vão para o menu do portal.
