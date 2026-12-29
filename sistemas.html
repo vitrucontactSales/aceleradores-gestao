@@ -10,7 +10,7 @@ main{max-width:1240px;margin:0 auto;padding-top:clamp(20px,6vh,64px)}
 </style></head><body>
 <header><b>Contact Sales</b><span class="sp"></span><span class="mut" id="nome"></span><a href="#" id="sair">Sair</a></header>
 <main><div id="inicio"><h1>Escolha o sistema</h1><div class="marcas" id="marcas"></div></div><div id="funil"></div></main>
-<script src="auth.js"></script><script src="common.js"></script><script src="quadro-processos.js"></script><script src="quadro-capacity.js"></script><script>
+<script src="auth.js"></script><script src="common.js"></script><script src="quadro-processos.js"></script><script src="quadro-capacity.js"></script><script src="metas-fechamento.js"></script><script>
 Auth.ready.then(()=>{
   const u=Auth.require();
   if(u.perfil==='consultor')return location.replace('index.html');
@@ -24,7 +24,7 @@ Auth.ready.then(()=>{
 // Quadro de pessoas e custo: vem do banco (RLS: só admin e gerente). Nada de salário neste repositório.
 // Entra na própria página: CSS preso em #quadro (@scope) e as abas dele vão para o menu do portal.
 const BS='https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/';
-const ABAS=[['inicio','Início'],['t-geral','Capacity'],['t-sim','Planejamento'],['t-custo','Custo da equipe'],['notas','Premissas']];
+const ABAS=[['inicio','Início'],['t-geral','Capacity'],['t-sim','Planejamento'],['t-fech','Metas Fechamento'],['t-custo','Custo da equipe'],['notas','Premissas']];
 async function programa(){
   const funil=document.getElementById('funil');
   try{
@@ -63,12 +63,13 @@ async function programa(){
 function menu(box){
   const head=document.querySelector('header'),ini=document.getElementById('inicio');
   head.querySelector('b').insertAdjacentHTML('afterend',ABAS.map(([i,t])=>`<a href="#" data-aba="${i}" class="${i==='inicio'?'on':''}">${t}</a>`).join(''));
+  const fech=MetasFechamento(box);
   head.addEventListener('click',ev=>{
     const a=ev.target.closest('[data-aba]');if(!a)return;ev.preventDefault();
     const i=a.dataset.aba;
     head.querySelectorAll('[data-aba]').forEach(x=>x.classList.toggle('on',x===a));
-    ini.hidden=i!=='inicio';box.hidden=i==='inicio';
-    if(i.startsWith('t-'))document.getElementById(i)?.click();
+    const f=i==='t-fech';ini.hidden=i!=='inicio';box.hidden=i==='inicio'||f;fech.sec.hidden=!f;if(f)fech.abrir();
+    if(i.startsWith('t-')&&!f)document.getElementById(i)?.click();
     i==='notas'?document.getElementById('notas')?.scrollIntoView():scrollTo(0,0);
   });
 }
