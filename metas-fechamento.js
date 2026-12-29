@@ -134,10 +134,29 @@ sec.innerHTML=`<style>#mf{max-width:1240px;margin:0 auto;padding:20px 16px;font-
 #mf summary{display:grid;grid-template-columns:minmax(0,2.4fr) repeat(4,minmax(0,1fr));gap:1rem;align-items:center;padding:.75rem 1rem;cursor:pointer}
 #mf details>.vls{padding:1rem;border-top:1px solid #d5dde5;background:#f7f9fb}
 #mf .conf>summary{display:block;font-weight:700;font-size:1.2rem}#mf .conf>.cfg{padding:10px}
+html{font-size:clamp(17px,1.2vw,24px)}main{max-width:none!important;margin:0!important}#mf{max-width:none!important}
+#mf .aj dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(18rem,1fr));gap:.75rem 2rem;margin:0;padding:.25rem 1rem 1rem}#mf .aj dt{font-weight:700;color:#124e78}#mf .aj dd{margin:0}#mf .ex{margin:-4px 0 10px;color:#3d4a57}
 @media(max-width:768px){#mf summary{grid-template-columns:1fr 1fr}#mf .ct-t{flex-basis:100%}}</style>
 <div class="band">Unicesumar · Metas Fechamento</div>
 <div class="bar">${campo('Processo','<select id="mfP"></select>')}<div class="seg"><button data-mo="">Do processo</button><button data-mo="1">Por mês</button></div><div class="seg">${Object.keys(SEG).map(k=>`<button data-s="${k}">${k}</button>`).join('')}</div><div class="seg pl"><button data-pl="plan">Planejado</button><button data-pl="real">Real</button></div><div class="mi">${campo('Meta individual','<select id="mfM"><option value="0">Painel de Vendas</option><option value="1">Planejamento (meta ÷ consultores)</option></select>')}</div><span class="msg mut" role="status"></span></div>
-<details class="conf"><summary>Configurar valores</summary><div class="cfg"></div></details><div class="saida"></div>`;
+<details class="conf aj" open></details><details class="conf"><summary>Configurar valores</summary><div class="cfg"></div></details><div class="saida"></div>`;
+function ajuda(sec){
+  const mes=sec.querySelector('[data-mo="1"]').className==='on';
+  const G=[['Processo','A campanha de matrículas que está sendo calculada, com data de início e de fim.'],
+    ['Do processo','Mostra a campanha inteira, do começo ao fim.'],['Por mês','Divide a meta da campanha pelos dias úteis de cada mês.'],
+    ['EAD, Presencial, Terceiro','Os três tipos de equipe: ensino a distância, presencial e empresa parceira.'],
+    ['Meta','Quantas vendas precisam ser feitas.'],['Consultor','Quem atende o aluno e faz a venda.'],
+    ['Supervisor','Quem cuida de um grupo de consultores.'],['Analista','Quem acompanha os números da equipe toda.'],
+    ['Matrícula (R$)','Prêmio em dinheiro pelas matrículas. Quanto mais perto da meta, maior o valor de cada uma.'],
+    ['30%, 60%, 100%…','Simulações: quanto se paga se a equipe fizer essa parte da meta.'],
+    ...(mes?[['Planejado','Conta a equipe que se pretende ter.'],['Real','Conta a equipe que existe hoje.'],['Feito','Vendas que já aconteceram naquele mês.'],['Vaga','Lugar planejado que ainda não tem pessoa.']]
+      :[['Meta individual','A meta de cada consultor: a que está no Painel de Vendas, ou a meta da equipe dividida pelos consultores.'],['Topo e Acelerador','Dois tipos de venda. O total é a soma dos dois.'],['PBV','Total do prêmio da pessoa: matrícula + conversão + registros + qualidade.'],['Conversão','Prêmio pela parte dos interessados qualificados que virou venda.'],['Registros por dia','Média de atendimentos anotados por dia. Também pode gerar prêmio.'],['Qualidade','Nota do atendimento. Também pode gerar prêmio.'],['Atingimento','Quanto da meta já foi feito, em %.']])];
+  const d=sec.querySelector('.aj'),x=`<summary>Como ler esta tela</summary><dl>${G.map(([t,v])=>`<div><dt>${t}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+  if(d.dataset.m!==String(mes)){d.innerHTML=x;d.dataset.m=mes}
+  const EX={'Cenários':'Cada faixa mostra quanto cada consultor precisa vender e receber se chegar naquela parte da meta.','Consultores':'Uma linha por pessoa. Clique no nome para ver de onde vem cada valor.','Supervisores':'O prêmio depende de quanto a equipe de cada supervisor atingiu da meta.','Analistas':'O prêmio do analista é calculado sobre o salário base.','Meses':'A meta dividida mês a mês. Clique em um mês para ver os detalhes ou mudar a meta.'};
+  sec.querySelectorAll('.saida h3').forEach(h=>{const k=Object.keys(EX).find(k=>h.textContent.startsWith(k));if(k&&!h.nextElementSibling?.classList.contains('ex'))h.insertAdjacentHTML('afterend',`<p class="ex">${EX[k]}</p>`)});
+}
+{const sai=sec.querySelector('.saida'),o=new MutationObserver(()=>{o.disconnect();ajuda(sec);o.observe(sai,{childList:true})});o.observe(sai,{childList:true})}
 sec.addEventListener('click',e=>{const d=e.target.dataset;if(!F)return;
   if(d.mo!==undefined){modo=!!d.mo;draw()}
   else if(d.s){s=d.s;draw()}
