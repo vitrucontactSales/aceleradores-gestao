@@ -3,7 +3,7 @@
 function MetasFechamento(box){
 const T='Todas',E='Excedentes',ANT='Processo anterior',SEG={EAD:'0',Presencial:'1',Terceiro:'2'};
 const sec=document.createElement('section');sec.id='mf';sec.hidden=true;box.after(sec);
-let F,V,P=[],proc,s='EAD';
+let F,V,P=[],Q={},proc,s='EAD',modo=false,pl='plan';
 const q=()=>Auth.client.from('quadro_processos'),ok=r=>{if(r.error)throw r.error;return r.data};
 const brl=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}),int=v=>v.toLocaleString('pt-BR'),sum=a=>a.reduce((x,y)=>x+y,0),pc=v=>v.toFixed(1).replace('.',',')+'%';
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -39,10 +39,13 @@ function config(){const C=F.cfg;
     +cartao('Outros valores',`<div class="fx">${Object.entries(OUTROS).map(([k,t])=>campo(t,inp('v.'+k,C.v[k]))).join('')}</div>`);
 }
 function draw(){
+  sec.querySelector('.pl').hidden=!modo;sec.querySelector('.mi').hidden=modo;sec.querySelector('.band').textContent='Unicesumar · Metas Fechamento '+(modo?'· por mês':'do processo');
+  sec.querySelectorAll('[data-mo],[data-s],[data-pl]').forEach(b=>{const d=b.dataset;b.className=(d.mo!==undefined?!!d.mo===modo:d.s?d.s===s:d.pl===pl)?'on':''});
+  if(modo&&proc===ANT)proc=P.at(-1)?.nome||ANT;
   const C=F.cfg,abertos=new Set([...sec.querySelectorAll('.saida details[open]')].map(d=>d.dataset.n));
-  sec.querySelector('#mfP').innerHTML=[...P.map(p=>p.nome),ANT].map(p=>`<option ${p===proc?'selected':''}>${esc(p)}</option>`).join('');
+  sec.querySelector('#mfP').innerHTML=[...P.map(p=>p.nome),...(modo?[]:[ANT])].map(p=>`<option ${p===proc?'selected':''}>${esc(p)}</option>`).join('');
   sec.querySelector('#mfM').value=C.v.metaPlano?'1':'0';
-  sec.querySelectorAll('[data-s]').forEach(b=>b.className=b.dataset.s===s?'on':'');
+  if(modo)return drawMes();
   const R=linhas().sort((a,b)=>b.tot-a.tot);let h='';
   const meta=proc===ANT?0:metaSeg(s),n=consultores(s);
   if(meta&&n){const I=Math.ceil(meta/n);h+=`<h3>Cenários · meta ${int(meta)} · ${n} consultores · ${I} por consultor</h3>`+[30,60,100,120,150].map(p=>{const L=Math.floor(I*p/100);return cartao(p+'%',`<div class="vls">${valor('Vendas por consultor',L)}${valor('Matrícula por consultor',brl(mat(L,I)))}${valor('Vendas do segmento',int(Math.round(meta*p/100)))}${valor('Matrícula da equipe',brl(mat(L,I)*n))}</div>`)}).join('')}
@@ -59,8 +62,62 @@ function draw(){
   } else h+=`<p class="mut">${s==='EAD'?'Sem vendas deste processo: abra o Painel de Vendas sem filtros para publicá-las.':'Ainda sem vendas por consultor neste segmento.'}</p>`;
   sec.querySelector('.saida').innerHTML=h;
 }
+function pessoas(){const C=['Coordenador de Vendas','Supervisor de Vendas','Analista de Vendas','Assistente EAD','Assistente Presencial','Consultor Terceiro'];
+  return C.map((nome,i)=>{const v=k=>box.querySelector(`#p-custo input[data-b="0"][data-i="${i}"][data-k="${k}"]`)?.value;return{nome,plan:num(v('plan')),real:num(v('real'))}})}
+function tabela(ms,vend,eq,n,sup){
+  if(!ms.length)return'';
+  const hoje=new Date().toISOString().slice(0,7),tem=vend.length>0,V2=vend.map(l=>({k:key(l[0]),nome:l[0],g:key(l[1].split(' ')[0]),mes:l[6]}));
+  const feito=(l,m)=>tem&&m<=hoje?sum(l.map(x=>x.mes[m]||0)):null,R=[];
+  const add=(nome,cargo,f,premio)=>R.push({nome,cargo,premio,c:ms.map(f)});
+  const vagas=(lista,qtd,cargo,f,premio)=>{for(let i=lista;i<qtd&&pl==='plan';i++)add('Vaga '+(i-lista+1),cargo,f,premio)};
+  const time=x=>({meta:x.me,feito:feito(V2,x.m)});
+  (Q.Gerente||[]).forEach(p=>add(p.n,'Gerente',time));
+  const S=Q.Supervisor||[];
+  S.forEach(p=>{const t=V2.filter(x=>x.g===key(p.n.split(' ')[0]));add(p.n,'Supervisor',x=>t.length?{meta:t.length*x.I,feito:feito(t,x.m)}:{},sup)});
+  vagas(S.length,eq[1].plan,'Supervisor',()=>({}),sup);
+  const A=Q.Analista||[],med=F.analistas.length?sum(F.analistas.map(a=>a[1]))/F.analistas.length:0,bA=nome=>(F.analistas.find(a=>key(a[0])===key(nome))?.[1]??med)*F.cfg.v.peso;
+  A.forEach(p=>add(p.n,'Analista',time,bA(p.n)));
+  vagas(A.length,eq[2].plan,'Analista',time,med*F.cfg.v.peso);
+  if(s==='Terceiro')add('Equipe terceirizada ('+n+')','Terceiro',x=>({meta:x.me,valor:mat(x.I,x.I)*n}));
+  else{
+    const cargo='Consultor '+s,C=Q[cargo]||[],usados=new Set();
+    const cons=v=>x=>({meta:x.I,valor:mat(x.I,x.I),feito:feito(v,x.m),real:v.length&&x.m<=hoje?mat(feito(v,x.m)||0,x.I):null});
+    C.forEach(p=>{const v=V2.filter(x=>x.k===key(p.n));v.forEach(x=>usados.add(x));add(p.n,cargo,v.length||!tem?cons(v):cons([{mes:{}}]))});
+    V2.filter(x=>!usados.has(x)).forEach(x=>add(x.nome+' (fora do quadro)',cargo,cons([x])));
+    vagas(C.length,n,cargo,x=>({meta:x.I,valor:mat(x.I,x.I)}));
+  }
+  const cel=c=>c.meta===undefined?'—':`<b>${int(c.meta)}</b>${c.valor!=null?`<small>${brl(c.valor)}</small>`:''}${c.feito!=null?`<small class="ft">feito ${int(c.feito)}${c.real!=null?' · '+brl(c.real):''}</small>`:''}`;
+  const soma=c=>{const t={};c.forEach(x=>['meta','valor','feito','real'].forEach(k=>{if(x[k]!=null)t[k]=(t[k]||0)+x[k]}));return t};
+  const curto=m=>new Date(m+'-15').toLocaleDateString('pt-BR',{month:'short',year:'2-digit'}).replace('. de ','/');
+  return `<h3>Todos os funcionários (${R.length})</h3><p class="mut">Em cada mês: meta de vendas, matrícula a 100% e o realizado. O prêmio da liderança é do processo inteiro.</p><div class="tb"><table><thead><tr><th>Funcionário</th><th>Cargo</th>${ms.map(x=>`<th>${curto(x.m)}</th>`).join('')}<th>Total</th><th>Prêmio no processo</th></tr></thead><tbody>${R.map(r=>`<tr><td>${esc(r.nome)}</td><td>${r.cargo}</td>${r.c.map(c=>`<td>${cel(c)}</td>`).join('')}<td>${cel(soma(r.c))}</td><td>${r.premio?brl(r.premio):'—'}</td></tr>`).join('')}</tbody></table></div>`;
+}
+function drawMes(){
+  const C=F.cfg,d=doProc(),g=(k,i)=>d[JSON.stringify(i===undefined?{k}:{i,k})],abertos=new Set([...sec.querySelectorAll('.saida details[open]')].map(x=>x.dataset.n));
+  const meta=metaSeg(s),dias=qpUteis(g('ini',SEG[s]),g('fim',SEG[s]),g('fer')||''),eq=pessoas(),n=eq[{EAD:3,Presencial:4,Terceiro:5}[s]][pl]||consultores(s);
+  const sai=sec.querySelector('.saida');
+  if(!meta||!dias.length||!n){sai.innerHTML='<p class="mut">Informe meta, datas e consultores deste segmento no Planejamento.</p>';return}
+  const porMes={};dias.forEach(x=>porMes[x.slice(0,7)]=(porMes[x.slice(0,7)]||0)+1);
+  const vend=s==='EAD'?(V[proc]?.linhas||[]).filter(l=>l[6]):[],ms=[];
+  let saldo=meta,rest=dias.length,totMat=0;
+  const meses=Object.entries(porMes).map(([m,du])=>{
+    const aj=F.aj?.[proc+'|'+s+'|'+m],me=aj??Math.round(saldo*du/rest);saldo-=me;rest-=du;
+    const I=Math.round(me/n),eqm=mat(I,I)*n;totMat+=eqm;ms.push({m,me,I});
+    const feito=sum(vend.map(l=>l[6][m]||0)),nome=new Date(m+'-15').toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+    const cen=[30,60,100,120,150].map(p=>{const L=Math.floor(I*p/100);return cartao(p+'%',`<div class="vls">${valor('Vendas por consultor',L)}${valor('Matrícula por consultor',brl(mat(L,I)))}${valor('Vendas da equipe',int(Math.round(me*p/100)))}${valor('Matrícula da equipe',brl(mat(L,I)*n))}</div>`)}).join('');
+    const real=vend.length?`${valor('Realizado',int(feito))}${valor('% da meta',me?pc(feito/me*100):'—')}`:'';
+    return `<details data-n="${m}" ${abertos.has(m)?'open':''}><summary><b>${nome}</b><span><small>Dias úteis</small>${du}</span><span><small>Meta da equipe</small>${int(me)}</span><span><small>Meta por consultor</small>${I}</span><span><small>Matrícula da equipe (100%)</small><b>${brl(eqm)}</b></span></summary><div class="vls">${valor('Matrícula por consultor',brl(mat(I,I)))}${real}${campo('Ajustar meta do mês',`<input type="number" min="0" data-aj="${m}" value="${aj??''}" placeholder="${me}">`)}</div><div class="ct-c">${cen}</div></details>`});
+  const sup=Math.min(faixa(C.sup,100)+C.v.supReg+C.v.supFeed+C.v.supIQ+C.v.supAbs,C.v.supTeto);
+  sai.innerHTML=cartao('Processo',`<div class="vls">${valor('Meta',int(meta))}${valor('Dias úteis',dias.length)}${valor('Consultores ('+(pl==='plan'?'planejado':'real')+')',n)}${valor('Matrícula da equipe (100%)',brl(totMat))}${saldo?valor(saldo>0?'Meta sem distribuir':'Meta excedida',int(Math.abs(saldo))):''}</div>`)
+    +cartao('Equipe',`<div class="vls">${eq.map(c=>valor(c.nome,c[pl])).join('')}</div>`)
+    +`<h3>Meses</h3>`+meses.join('')+tabela(ms,vend,eq,n,sup);
+}
 let t;const salvar=()=>{clearTimeout(t);t=setTimeout(async()=>{const m=sec.querySelector('.msg');try{ok(await q().upsert({bandeira:'Unicesumar',nome:'__fechamento',dados:F,atualizado_em:new Date().toISOString()}));m.textContent='Salvo'}catch(e){m.textContent='Não salvou: '+e.message}},600)};
-sec.innerHTML=`<style>#mf{max-width:1240px;margin:0 auto;padding:20px 16px;font-size:1.05rem}#mf[hidden]{display:none}#mf .msg:empty{display:none}
+sec.innerHTML=`<style>#mf{max-width:1240px;margin:0 auto;padding:20px 16px;font-size:1.05rem}#mf[hidden]{display:none}#mf .msg:empty{display:none}#mf [hidden]{display:none!important}
+#mf .bar{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;margin-bottom:14px}#mf .bar label:first-child{width:10rem}#mf .bar .mi{width:21rem}
+#mf .seg{display:flex}#mf .seg button{height:2.8rem;padding:0 1rem;border-radius:0;margin-left:-2px}#mf .seg button:first-child{border-radius:.5rem 0 0 .5rem;margin:0}#mf .seg button:last-child{border-radius:0 .5rem .5rem 0}
+#mf .tb{overflow:auto;max-height:70vh;border:2px solid #124e78;border-radius:.75rem;background:#fff}#mf table{border-collapse:collapse;width:100%;margin:0}
+#mf th,#mf td{padding:.55rem .7rem;border-bottom:1px solid #d5dde5;text-align:right;white-space:nowrap;vertical-align:top}#mf th{position:sticky;top:0;z-index:1;background:#124e78;color:#fff}
+#mf th:first-child,#mf td:first-child{text-align:left;position:sticky;left:0;font-weight:700}#mf td:first-child{background:#fff}#mf th:first-child{z-index:2}#mf td small{display:block;color:#5a6673}#mf td small.ft{color:#0a7a3b;font-weight:700}
 #mf .band{background:linear-gradient(90deg,#fff,#0057b8 80%,#00428c);color:#fff;text-align:right;font-weight:700;font-size:1.3rem;padding:14px 24px;border-radius:.5rem;margin-bottom:14px}
 #mf h3{font-size:1.25rem;font-weight:700;margin:22px 0 10px;text-transform:none;letter-spacing:normal}
 #mf button{border:2px solid #cbd5e1;background:#fff;color:#222;border-radius:.5rem;padding:.55rem 1.4rem;font-size:1.1rem;font-weight:700;cursor:pointer}#mf button.on{background:#124e78;border-color:#124e78;color:#fff}
@@ -79,16 +136,18 @@ sec.innerHTML=`<style>#mf{max-width:1240px;margin:0 auto;padding:20px 16px;font-
 #mf .conf>summary{display:block;font-weight:700;font-size:1.2rem}#mf .conf>.cfg{padding:10px}
 @media(max-width:768px){#mf summary{grid-template-columns:1fr 1fr}#mf .ct-t{flex-basis:100%}}</style>
 <div class="band">Unicesumar · Metas Fechamento</div>
-<div class="topo">${campo('Processo','<select id="mfP"></select>')}${campo('Meta individual','<select id="mfM"><option value="0">Painel de Vendas</option><option value="1">Planejamento (meta ÷ consultores)</option></select>')}<span class="msg mut" role="status"></span></div>
-<div class="topo">${Object.keys(SEG).map(k=>`<button data-s="${k}">${k}</button>`).join('')}</div>
+<div class="bar">${campo('Processo','<select id="mfP"></select>')}<div class="seg"><button data-mo="">Do processo</button><button data-mo="1">Por mês</button></div><div class="seg">${Object.keys(SEG).map(k=>`<button data-s="${k}">${k}</button>`).join('')}</div><div class="seg pl"><button data-pl="plan">Planejado</button><button data-pl="real">Real</button></div><div class="mi">${campo('Meta individual','<select id="mfM"><option value="0">Painel de Vendas</option><option value="1">Planejamento (meta ÷ consultores)</option></select>')}</div><span class="msg mut" role="status"></span></div>
 <details class="conf"><summary>Configurar valores</summary><div class="cfg"></div></details><div class="saida"></div>`;
 sec.addEventListener('click',e=>{const d=e.target.dataset;if(!F)return;
-  if(d.s){s=d.s;draw()}
+  if(d.mo!==undefined){modo=!!d.mo;draw()}
+  else if(d.s){s=d.s;draw()}
+  else if(d.pl){pl=d.pl;draw()}
   else if(d.add){F.cfg[d.add].push(d.add==='mat'?[0,0,T]:[0,0]);salvar();config();draw()}
   else if(d.del){const[k,i]=d.del.split('.');F.cfg[k].splice(i,1);salvar();config();draw()}});
 sec.addEventListener('change',e=>{const el=e.target,d=el.dataset,v=()=>Math.max(0,+el.value||0);
   if(el.id==='mfP'){proc=el.value;return draw()}
   if(el.id==='mfM')F.cfg.v.metaPlano=+el.value;
+  else if(d.aj){F.aj??={};const k=proc+'|'+s+'|'+d.aj;if(el.value==='')delete F.aj[k];else F.aj[k]=Math.round(v())}
   else if(d.man)(F.man[proc+'|'+d.n]??={})[d.man]=el.value===''?'':v();
   else if(d.p){const k=d.p.split('.'),u=k.pop(),o=k.reduce((a,x)=>a[x],F.cfg);o[u]=el.tagName==='SELECT'?el.value:v()}
   else return;
@@ -96,7 +155,7 @@ sec.addEventListener('change',e=>{const el=e.target,d=el.dataset,v=()=>Math.max(
 return{sec,async abrir(){
   try{
     const rows=ok(await q().select('nome,dados').eq('bandeira','Unicesumar')),de=n=>rows.find(r=>r.nome===n)?.dados;
-    F=de('__fechamento');V=de('__vendas')||{};P=rows.filter(r=>!r.nome.startsWith('__'));
+    F=de('__fechamento');V=de('__vendas')||{};Q=de('__equipe')||{};P=rows.filter(r=>!r.nome.startsWith('__'));
     if(!F)throw new Error('configuração não encontrada');
     proc=P.some(p=>p.nome===proc)||proc===ANT?proc:P.at(-1)?.nome||ANT;config();draw();
   }catch(e){sec.querySelector('.saida').textContent='Metas Fechamento indisponível: '+e.message}
