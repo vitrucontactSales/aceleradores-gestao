@@ -488,9 +488,15 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   }
   const quadroAtual = () => (S.quadro || []).find(x => x.ini === S.p.ini && x.fim === S.p.fim && Number(x.meta) > 0);
   /* aba Metas Fechamento: guarda vendas por consultor do processo aberto (RLS: só admin e gerente conseguem gravar) */
+  function porMes(x) {
+    const m = {};
+    for (const c of [x._c.ac, x._c.tp]) for (const [d, n] of c) if (d >= S.p.ini && d <= S.p.fim) m[d.slice(0, 7)] = (m[d.slice(0, 7)] || 0) + n;
+    return m;
+  }
+
   function publicarVendas() {
     const q = quadroAtual(); if (!q || !S.vendas) return;
-    const linhas = Core.view(S.full, '', '', $('hideNoG').checked, '').rows.map(x => [x.chave, x.gestor || '', x.ac, x.tp, x.qp, x.meta]);
+    const linhas = Core.view(S.full, '', '', $('hideNoG').checked, '').rows.map(x => [x.chave, x.gestor || '', x.ac, x.tp, x.qp, x.meta, porMes(x)]);
     if (!linhas.some(l => l[2] || l[3]) || JSON.stringify(S.vendas[q.nome]?.linhas) === JSON.stringify(linhas)) return;
     S.vendas = { ...S.vendas, [q.nome]: { em: new Date().toISOString(), linhas } };
     SB.from('quadro_processos').upsert({ bandeira: 'Unicesumar', nome: '__vendas', dados: S.vendas, atualizado_em: new Date().toISOString() }).then(r => r.error && console.warn('vendas', r.error.message));
