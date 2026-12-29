@@ -60,7 +60,7 @@ function draw(){
   sec.querySelector('.saida').innerHTML=h;
 }
 let t;const salvar=()=>{clearTimeout(t);t=setTimeout(async()=>{const m=sec.querySelector('.msg');try{ok(await q().upsert({bandeira:'Unicesumar',nome:'__fechamento',dados:F,atualizado_em:new Date().toISOString()}));m.textContent='Salvo'}catch(e){m.textContent='Não salvou: '+e.message}},600)};
-sec.innerHTML=`<style>#mf{max-width:1240px;margin:0 auto;padding:20px 16px;font-size:1.05rem}#mf[hidden]{display:none}
+sec.innerHTML=`<style>#mf{max-width:1240px;margin:0 auto;padding:20px 16px;font-size:1.05rem}#mf[hidden]{display:none}#mf .msg:empty{display:none}
 #mf .band{background:linear-gradient(90deg,#fff,#0057b8 80%,#00428c);color:#fff;text-align:right;font-weight:700;font-size:1.3rem;padding:14px 24px;border-radius:.5rem;margin-bottom:14px}
 #mf h3{font-size:1.25rem;font-weight:700;margin:22px 0 10px;text-transform:none;letter-spacing:normal}
 #mf button{border:2px solid #cbd5e1;background:#fff;color:#222;border-radius:.5rem;padding:.55rem 1.4rem;font-size:1.1rem;font-weight:700;cursor:pointer}#mf button.on{background:#124e78;border-color:#124e78;color:#fff}
