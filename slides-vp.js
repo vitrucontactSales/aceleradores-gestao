@@ -55,7 +55,7 @@ const diag=(m,i)=>{const c=cmp(m),L=[];
  if(c){const{a,b}=c,vol=(b.conv-a.conv)*a.taxa,cv=(b.taxa-a.taxa)*b.conv,dC=a.conv?pc(Math.abs(b.conv/a.conv-1),0):'–';
   L.push([`Variação total (${nf(a.t)} → ${nf(b.t)})`,sn(c.tot)],[`Menos conversas${i?'':' na sede'} (${b.conv<a.conv?'−':'+'}${dC})`,sn(vol)],[`Conversão${i?'':' da sede'} (${conv2(a.taxa)} → ${conv2(b.taxa)})`,sn(cv)]);
   if(!i)L.push([`HAG (${nf(a.hag)} → ${nf(b.hag)}), sem conversas na base`,sn(b.hag-a.hag)])}
- const porDia=m.convs/(m.diasConv||1),cl=i?'ua':'uc';
+ const porDia=m.convAnt/(m.diasConv||1),cl=i?'ua':'uc';
  return`<div><h3 class="${cl}">${i?'Uniasselvi: faltaram volume e conversão':'UniCesumar: faltou volume'}</h3>${tab('6a'+i,['Por que caiu na última semana','Matrículas'],L,'d '+cl)}
  <div class="trio">${card(`6g${i}`,cl,`Gap de ${M_}`,nf(m.gap),`≈ ${nf(m.nec/1000,1)} mil conv.`)}${card(`6f${i}`,cl,'Fecha em','≈ '+nf(m.proj),`${pc(m.proj/m.c.meta,0)} de ${nf(m.c.meta)}`)}${card(`6j${i}`,cl,i?Pm:Pm+', sede','–',`conv./dia, hoje ${nf(Math.round(porDia/100)*100)}`)}</div>
  ${tab('6b'+i,['Ação proposta','Alvo'],Array.from({length:4},()=>['–','–']),'d al '+cl)}</div>`};
@@ -75,7 +75,7 @@ SlidesVP.css=`
 #pv-deck h1{font-size:54px;line-height:1.08;color:#FAFAF7}
 #pv-deck h2{font-size:29.5px;line-height:1.17;color:#124E78;margin-bottom:16px}
 #pv-deck .so{font-size:16px;font-weight:600;color:#4a5568;margin-bottom:13px}
-#pv-deck mark{background:#FFEA00;color:#111;padding:0 4px;border-radius:2px}#pv-deck .nota .uc{color:#124E78}
+#pv-deck mark{background:#FFEA00;color:#111;padding:0 4px;border-radius:2px}#pv-deck .nota .uc{color:#124E78}#pv-deck h2 b{font-weight:inherit}
 #pv-deck .nota{position:absolute;left:73px;right:73px;bottom:26px;font-size:13.5px;color:#4a5568}
 #pv-deck .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-bottom:16px}
 #pv-deck .c{background:#EDEFF4;border-top:4px solid #124E78;border-radius:9px;padding:14px 18px;height:150px}
