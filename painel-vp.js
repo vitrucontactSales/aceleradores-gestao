@@ -32,7 +32,7 @@ function calcula(){
     const ritmo=ult.length?soma(ate.filter(x=>x.d>=ult[0]),'t')/ult.length:0;
     m.proj=Math.round(m.t+ritmo*m.restam);
     m.nec=m.gap/m.taxa;m.proc=c.procBase+m.t;
-    m.diasConv=ate.filter(x=>x.conv).length;m.ult=L.at(-1).d;
+    m.diasConv=U.filter(d=>d<ref).length;m.convAnt=soma(ate.filter(x=>x.d<ref),'conv');m.ult=L.at(-1).d;
     let ac=0,acE=0,ant=null;
     const semanas=[];
     for(const x of L){if(!semanas.length||dia(x.d).getUTCDay()===b.ini)semanas.push([]);semanas.at(-1).push(x)}
