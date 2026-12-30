@@ -103,10 +103,6 @@ header.menu .tag{font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;
 <body><script src="auth.js"></script><script src="common.js?v=6"></script><script>(function(){var u=Auth.current();if(!u||(u.perfil!=="gestor"&&u.perfil!=="admin")){location.replace(u?"index.html":"login.html");return}topo(u,"painel.html");try{sessionStorage.setItem("dash_auth","1");sessionStorage.setItem("painel_nome",u.nome)}catch(e){}})()</script>
 <a class="skip" href="#resultados">Ir para os resultados</a>
 <header class="topo"><h1>Painel de Vendas — Acelerador + Topo</h1><p>Acesso restrito a gestores e administradores. Acelerador, Topo e Inscritos vêm do banco (publicados na Base de dados); Atendimentos ficam só no seu computador.</p></header>
-<section class="card" id="gate" style="max-width:380px;margin:60px auto"><h2>🔒 Acesso restrito a gestores</h2>
-<form id="gForm"><label for="gSenha">Senha do dashboard</label><input type="password" id="gSenha" autocomplete="current-password">
-<label for="gNome" style="margin-top:8px">Seu nome <span class="hint">(aparece em "publicado por")</span></label><input type="text" id="gNome" autocomplete="name">
-<p class="st errst" id="gErr" role="alert"></p><button class="btn" type="submit" id="gBtn">Entrar</button></form></section>
 <main hidden>
   <section class="card" id="sec-arq" aria-labelledby="h-arq">
     <div class="arq">
@@ -230,7 +226,7 @@ header.menu .tag{font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;
             </details>
             <details class="msgbox"><summary>Contatos dos consultores (e-mail e WhatsApp)</summary>
               <label for="disContatos">Um por linha: NOME ; e-mail ; telefone com DDD (pode colar direto de uma planilha do Excel)</label>
-              <textarea id="disContatos" rows="8" placeholder="ALESSANDRA ROSA CABRAL ; alessandra@empresa.com.br ; 44999990000"></textarea>
+              <textarea id="disContatos" rows="8" placeholder="NOME COMPLETO ; alessandra@empresa.com.br ; 44999990000"></textarea>
               <p class="hint"><button type="button" class="btn sec" id="disCtModelo">Preencher modelo com os consultores</button> O nome pode ser o completo ou só parte dele (ex.: Alessandra Cabral), desde que identifique um único consultor. Fica salvo só neste navegador. <span id="disCtInfo"></span></p>
             </details>
             <h3>Resumo por gestor</h3><div class="wrap sm" id="disGes"></div>
@@ -970,7 +966,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   /* ---------- distribuição de atendimentos entre consultores / gestores ---------- */
   const DIS_COLS = [['Prioridade', 'prio', 26], ['Identificador', 'id', 14], ['Nome completo', 'nome', 38], ['Telefone', 'tel', 16], ['E-mail', 'email', 32], ['Curso', 'curso', 18], ['Polo', 'polo', 30], ['Status', 'status', 13], ['Origem', 'origem', 11], ['Últ. atendimento', 'dtUlt', 15], ['Retorno', 'dtRet', 12], ['Interações', 'inter', 11], ['Resp. último atendimento', 'resp', 32]];
   const MSG_DEF = 'Olá, {consultor}! Tudo bem?\n\nVocê recebeu {qtd} atendimentos para contato ({data}).\n\nResumo por prioridade:\n{prioridades}\n\nA lista completa (nome, telefone, e-mail, curso e polo) está na planilha em anexo. Qualquer dúvida, é só me chamar.\n\n{gestor}';
-  const CONTATOS_DEF = "Celia de Souza Lima ; celia.lima@vitru.com.br\nNeide Dagues Costa ; neide.costa@vitru.com.br\nVanusa Silvino ; vanusa.silvino@unicesumar.edu.br\nTalita Araujo Dos Santos ; talita.asantos@unicesumar.edu.br\nBeatriz de Oliveira Xavier ; beatriz.xavier@unicesumar.edu.br\nAndreia Ferreira de Oliveira ; andreia.ferreira@unicesumar.edu.br\nWillyan Gabriel Lopes Moreira De Almeida ; willyan.almeida@unicesumar.edu.br\nLeonardo Neves dos Santos ; leonardo.nsantos@unicesumar.edu.br\nMarcos Vinícius Ferreira Fontes ; marcos.fontes@unicesumar.edu.br\nJULIA CAROLINE DA SILVA PESSOA ; julia.pessoa@vitru.com.br\nJOYCE ANDRESSA DA SILVA VALENTINO ; joyce.valentino@vitru.com.br\nSTHEFANNY DAYANNE DA SILVA ROBERTO ; sthefanny.roberto@vitru.com.br\nLEANDRA SANTOS LORENZETTI ; leandra.lorenzetti@vitru.com.br\nGustavo Qualho Cazoni ; gustavo.cazoni@vitru.com.br\nVICTOR KENDY KOZINA ; victor.kozina@vitru.com.br\nLucas Brito Medeiros Da Silva ; lucas.bsilva@vitru.com.br\nEMILY EMANUELLY DE SOUZA ; emily.esouza@vitru.com.br\nAlessandra Rosa Cabral ; alessandra.cabral@vitru.com.br\nMaria Victoria Marques ; maria.marques@vitru.com.br\nJulya Amanda Almeida Silva ; julya.silva@vitru.com\nAna Claudia Monteiro De Vasconcelos ; ana.vasconcelos@vitru.com.br\nErick Alexsander do Santos ; erick.asantos@unicesumar.edu.br\nPedro Henrique Ribeiro dos Santos ; pedro.ssantos@unicesumar.edu.br\nCAROLINE SILVA SANTOS ; caroline.sssantos@vitru.com.br\nFernanda Magioto ; fernanda.magioto@vitru.com.br\nIngrid Kawane Ribeiro Moreira ; ingrid.moreira@unicesumar.edu.br\nThayssa Victoria da Silva Pereira ; thayssa.pereira@unicesumar.edu.br\nGLACIANE CRISTINA DA SILVA ; glaciane.silva@vitru.com.br\nMARIA EDUARDA TOLEDO OLIVEIRA ; maria.etoliveira@vitru.com.br\nHenrique Caua Cupertino Navarro ; henrique.navarro@unicesumar.edu.br\nSABRINA MANOELA DOS SANTOS LIMA ; sabrina.lima@vitru.com.br\nSarah da Silva Purnucena ; sarah.purnucena@unicesumar.edu.br\nRosa Caroline Benedito ; rosa.benedito@vitru.com.br\nGIOVANNA CADIDE CABRAL ; ; \nTHAILA LORRAINE RODRIGUES CORDEIRO ; ; \nJULIE NDINGA ZEFERINO DA SILVA ; ; \nBEATRIZ SHIKI PORTILHO ; ; \nGUILHERME LUIS CAMARGO NETO ; ; \nMALU AMARAL KANDA ; ; \nLUCIANA SIMILI CRECENCIO ; ; \nGISLAINE ANGELICA RODRIGUES SILVA ; ; \nLEONARDO SALVALAGIO GIBIN ; ; ";
+  const CONTATOS_DEF = ""; // lista fica no banco (chave contatos), nunca no codigo
   const SUB_DEF = 'Atendimentos para contato — {qtd} alunos ({data})';
   const hoje = () => new Date().toLocaleDateString('pt-BR');
   const slug = s => Core.norm(s).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40);
@@ -1350,8 +1346,6 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     S.acel = r.rows; status('stAcel', `✓ ${r.rows.length.toLocaleString('pt-BR')} registros · banco (Supabase)` + (r.bad ? ` (${r.bad} ignorados)` : ''), true);
     autoPeriod(); run();
   }
-  /* Mesmo acesso do dashboard.html: a mesma senha e a mesma chave de sessão (dash_auth). Atenção: é checagem no navegador, não no servidor. */
-  const SENHA = 'Aceleradores@2026';
   const CFG_IDS = ['diasSem', 'metaDia', 'ho', 'folga', 'semIni', 'fer', 'alias', 'jornada'];
   const lerCfg = () => ({ ...Object.fromEntries(CFG_IDS.map(i => [i, $(i).value])), ciclos: Object.fromEntries(CICLOS.map(n => [n, [$('c' + n + 'i').value, $('c' + n + 'f').value]])) });
   function aplicarCfg(c) {
@@ -1367,6 +1361,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     if (error) { $('shInfo').textContent = 'Parâmetros/Topo compartilhados indisponíveis: ' + error.message; return; }
     const m = Object.fromEntries(data.map(d => [d.chave, d]));
     if (m.config && m.config.atualizado_em !== S.cfgVer) { S.cfgVer = m.config.atualizado_em; aplicarCfg(m.config.valor); S.cfgTxt = `Parâmetros: salvos por ${m.config.atualizado_por || '?'} em ${quando(m.config.atualizado_em)}`; }
+    if (m.contatos && !localStorage.getItem('vendas_contatos')) $('disContatos').value = m.contatos.valor;
     const t = m.topo; // não sobrescreve um Topo que o gestor subiu localmente e ainda não publicou
     if (t && t.atualizado_em !== S.topoVer && (!S.topo || S.topo === S.topoShared)) {
       S.topoVer = t.atualizado_em; S.topoShared = S.topo = await topoCorrigido(t.valor.rows); S.temDq = !!t.valor.temDq;
@@ -1400,20 +1395,13 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     S.cfgVer = S.topoVer = null; await atualizarTudo(); return true;
   }
   async function abrir() {
-    $('gate').hidden = true; document.querySelector('main').hidden = false;
+    document.querySelector('main').hidden = false;
     await atualizarTudo();
     document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - S.ultimo > 60000) atualizarTudo(); });
   }
   async function gateInit() {
     $('btnSb').addEventListener('click', atualizarTudo);
-    $('gForm').addEventListener('submit', ev => {
-      ev.preventDefault();
-      if ($('gSenha').value !== SENHA) { $('gErr').textContent = 'Senha incorreta. Tente novamente.'; $('gSenha').value = ''; $('gSenha').focus(); return; }
-      try { sessionStorage.setItem('dash_auth', '1'); if ($('gNome').value.trim()) sessionStorage.setItem('painel_nome', $('gNome').value.trim()); } catch (e) {}
-      $('gSenha').value = ''; abrir();
-    });
-    let logado = false; try { logado = sessionStorage.getItem('dash_auth') === '1'; } catch (e) {}
-    if (logado) abrir();
+    abrir(); // o acesso ja e controlado pelo login (auth.js)
   }
   document.addEventListener('DOMContentLoaded', gateInit);
 })();
