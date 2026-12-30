@@ -32,13 +32,15 @@ function calcula(){
     const ritmo=ult.length?soma(ate.filter(x=>x.d>=ult[0]),'t')/ult.length:0;
     m.proj=Math.round(m.t+ritmo*m.restam);
     m.nec=m.gap/m.taxa;m.proc=c.procBase+m.t;
+    m.diasConv=ate.filter(x=>x.conv).length;m.ult=L.at(-1).d;
     let ac=0,acE=0,ant=null;
     const semanas=[];
     for(const x of L){if(!semanas.length||dia(x.d).getUTCDay()===b.ini)semanas.push([]);semanas.at(-1).push(x)}
+    m.fim=semanas.filter(s=>s[0].d<=ref).map(s=>s.at(-1).d>ref?ref:s.at(-1).d);
     m.S=semanas.map(s=>{
       const futura=s[0].d>ref,meta=esp(s.map(x=>x.d).filter(d=>futura||d<=ref)),v=s.filter(x=>x.d<=ref),t=soma(v,'t');
       ac+=futura?0:t;acE+=meta;
-      const o={rot:br(s[0].d)+' a '+br(s.at(-1).d),meta,acE,futura,parcial:!futura&&s.at(-1).d>ref,t:futura?NaN:t,ac:futura?NaN:ac,conv:futura?NaN:soma(v,'conv'),taxa:futura?NaN:taxa(v),wow:!futura&&ant?t/ant-1:NaN};
+      const o={rot:br(s[0].d)+' a '+br(s.at(-1).d),meta,acE,futura,parcial:!futura&&s.at(-1).d>ref,t:futura?NaN:t,ac:futura?NaN:ac,conv:futura?NaN:soma(v,'conv'),hag:soma(v,'hag'),taxa:futura?NaN:taxa(v),wow:!futura&&ant?t/ant-1:NaN};
       if(!futura)ant=t;return o;
     });
   }
@@ -47,33 +49,11 @@ function calcula(){
   R.taxa=R.convs?M.reduce((a,m)=>a+(m.convs?m.taxa*m.convs:0),0)/R.convs:NaN;
 }
 
-function grafico(m){
-  const W=640,H=250,n=m.S.length,mx=Math.max(m.c.meta,m.proj,...m.S.map(s=>s.ac||0),1)*1.12,y=v=>H-28-v/mx*(H-48),x=i=>(i+.5)*W/n,bw=W/n*.55;
-  return`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Acumulado e esperado por semana, ${m.nome}">${m.S.map((s,i)=>{
-    const v=s.futura?(i===n-1?m.proj:NaN):s.ac;
-    return(Number.isFinite(v)?`<rect x="${x(i)-bw/2}" y="${y(v)}" width="${bw}" height="${H-28-y(v)}" ${s.futura?`fill="none" stroke="${m.b.cor}" stroke-dasharray="5 4"`:`fill="${m.b.cor}"`}/><text x="${x(i)}" y="${H-36}" text-anchor="middle" fill="${s.futura?m.b.cor:'#fff'}">${nf(v)}</text>`:'')+`<text x="${x(i)}" y="${H-8}" text-anchor="middle">${s.rot.replace(' a ','–')}</text>`}).join('')}
-  <polyline fill="none" stroke="${m.nome==='Uniasselvi'?'#C9A500':m.b.c2}" stroke-width="3" points="${m.S.map((s,i)=>x(i)+','+y(s.acE)).join(' ')}"/>
-  ${m.S.map((s,i)=>`<circle cx="${x(i)}" cy="${y(s.acE)}" r="4" fill="${m.nome==='Uniasselvi'?'#C9A500':m.b.c2}"/>`).join('')}</svg>
-  <p class="pv-leg">Barras: realizado acumulado · Linha: esperado · Tracejada: projeção</p>`;
-}
-
-const kpi=(r,v,s='')=>`<div class="pv-kpi"><span>${r}</span><b>${v}</b><small>${s}</small></div>`;
 function painel(){
   calcula();
-  const{M}=R;
-  $('#pv-saida').innerHTML=`<h2 class="pv-tit">Contact Sales · Sede + HAG · ${mes.slice(5)}/${mes.slice(0,4)} · até ${br(R.ref)}</h2>
-  <div class="pv-kpis">${kpi('Vitru no mês',nf(R.t),pc(R.t/R.meta)+' de '+nf(R.meta))}${kpi('Acumulado no processo',nf(R.proc))}${kpi('Conversas',nf(R.convs),'conversão '+pc(R.taxa))}${kpi('Tendência de fechamento','≈ '+nf(R.proj),pc(R.proj/R.meta)+' da meta')}</div>
-  <div class="pv-col">${M.map(m=>`<section class="pv-marca" style="--cor:${m.b.cor};--faixa:${m.nome==='Uniasselvi'?'#FFEA00':'#fff'}">
-    <h3><img src="logo-${m.nome.toLowerCase()}.svg" alt="${m.nome}"></h3>
-    <div class="pv-kpis">${kpi('Matrículas',nf(m.t),`sede ${nf(m.sede)} · HAG ${nf(m.hag)}`)}${kpi('Atingimento',pc(m.t/m.c.meta),'meta '+nf(m.c.meta))}${kpi('Esperado até aqui',nf(m.esp),pc(m.t/m.esp)+' do esperado')}${kpi('Gap',nf(m.gap),m.restam+' dia(s) úteis')}
-    ${kpi('Conversas',nf(m.convs),'conversão '+pc(m.taxa))}${kpi('Para fechar o gap','≈ '+nf(m.nec),'conversas')}${kpi('Tendência','≈ '+nf(m.proj),pc(m.proj/m.c.meta))}${kpi('Processo',nf(m.proc),pc(m.proc/m.c.procMeta)+' de '+nf(m.c.procMeta))}</div>
-    ${grafico(m)}
-    <div class="pv-rola"><table><tr><th>Semana</th><th>Meta</th><th>Real.</th><th>% sem.</th><th>% acum.</th><th>Conversas</th><th>Conv.</th><th>Var.</th></tr>${m.S.map(s=>`<tr><td>${s.rot.replace(' a ','–')}${s.parcial?' *':''}</td><td>${nf(s.meta)}</td><td>${nf(s.t)}</td><td>${pc(s.t/s.meta)}</td><td>${pc(s.ac/s.acE)}</td><td>${nf(s.conv)}</td><td>${pc(s.taxa)}</td><td>${pc(s.wow)}</td></tr>`).join('')}</table></div>
-    <h4>Diagnóstico</h4><p class="pv-txt">${h(m.c.diag)||'–'}</p><h4>Plano de ação</h4><p class="pv-txt">${h(m.c.plano)||'–'}</p>
-  </section>`).join('')}</div>
-  <p class="pv-leg">* Semana parcial. Tendência: realizado mais os dias úteis restantes no ritmo dos últimos 5. Conversão UniCesumar: só sede.</p>`;
+  const d=$('#pv-deck');d.innerHTML=SlidesVP(R,mes,doc.ed);ajusta();
 }
-
+const ajusta=()=>{const d=$('#pv-deck');if(d?.clientWidth)d.style.setProperty('--z',d.clientWidth/1100)};
 const campo=(id,rot,extra='')=>`<label>${rot}<input id="${id}" type="number" min="0" step="1" inputmode="numeric" ${extra}></label>`;
 function formulario(){
   const d=$('#pv-dia').value;
@@ -95,18 +75,18 @@ function lerCampos(alvo,d){
 const aviso=(t,er)=>{const m=$('#pv-msg');m.textContent=t;m.className='msg '+(er?'er':'ok');m.hidden=!t};
 
 async function abrir(){
-  aviso('');$('#pv-saida').textContent='Carregando…';
+  aviso('');$('#pv-saida').textContent='Carregando…';$('#pv-deck').textContent='';
   try{
     [doc,sp]=await Promise.all([io.load(mes).then(d=>d||{marcas:{}}),io.sede(mes)]);
     const ds=dias();$('#pv-dia').min=ds[0];$('#pv-dia').max=ds.at(-1);$('#pv-dia').value=hoje<ds[0]?ds[0]:hoje>ds.at(-1)?ds.at(-1):hoje;
-    formulario();painel();$('#pv-salvar').disabled=false;
+    $('#pv-saida').textContent='';formulario();painel();$('#pv-salvar').disabled=false;
   }catch(e){console.warn('painel vp',e);$('#pv-saida').textContent='';$('#pv-salvar').disabled=true;aviso('Painel indisponível: confira se a tabela painel_vp foi criada no Supabase.',1)}
 }
 async function salvar(){
   const d=$('#pv-dia').value;if(!d.startsWith(mes))return aviso('Escolha um dia do mês selecionado.',1);
   try{
     // relê antes de gravar para não apagar o que outro gestor lançou em outro dia
-    const atual=await io.load(mes)||{marcas:{}};lerCampos(atual,d);await io.save(mes,atual);
+    const atual=await io.load(mes)||{marcas:{}};lerCampos(atual,d);atual.ed=doc.ed||{};await io.save(mes,atual);
     doc=atual;painel();aviso('Salvo: '+br(d)+'.');
   }catch(e){console.warn(e);aviso('Não salvou. Tente de novo.',1)}
 }
@@ -135,41 +115,34 @@ el.innerHTML=`<style>
 #painel-vp{margin-top:28px;font-size:16px}
 #painel-vp label{font-size:15px;margin:0}#painel-vp input,#painel-vp textarea{font-size:18px;margin-top:4px}
 #painel-vp button{font-size:17px;padding:13px 22px}#painel-vp summary{font-size:16px;font-weight:600;cursor:pointer;padding:10px 0}
-#painel-vp h3{margin:0;padding:14px 18px;background:var(--faixa);border-bottom:4px solid var(--cor);margin:-18px -18px 14px}#painel-vp h3 img{height:28px}
-#painel-vp h4{margin:14px 0 4px;font-size:16px;color:var(--ink)}
-.pv-col{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:20px}
-.pv-marca,.pv-form{background:var(--surf);border:1px solid var(--line);border-radius:var(--r);padding:18px;overflow:hidden}
+.pv-form h4{margin:14px 0 4px;font-size:16px;color:var(--ink)}
+.pv-form{background:var(--surf);border:1px solid var(--line);border-radius:var(--r);padding:18px;overflow:hidden}
 .pv-campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
-.pv-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:14px}
-.pv-kpi{background:var(--surf);border:1px solid var(--line);border-left:4px solid var(--cor,var(--navy));border-radius:var(--r);padding:8px 10px}.pv-kpi span,.pv-kpi small{display:block;font-size:13px;color:var(--mut)}.pv-kpi b{font-size:24px}
-.pv-marca svg{width:100%;height:auto;font:12px var(--f)}.pv-leg{font-size:13px;color:var(--mut);margin:4px 0 10px}
-.pv-rola{overflow-x:auto}#painel-vp td,#painel-vp th{padding:6px 3px;font-size:13px;white-space:nowrap;text-transform:none;letter-spacing:0}
-.pv-txt{white-space:pre-line;margin:0}.pv-tit{font-size:18px!important;text-transform:none!important;letter-spacing:0!important;color:var(--ink)!important;margin:22px 0 12px!important}
+.pv-leg{font-size:13px;color:var(--mut)}
+.pv-tit{font-size:18px!important;text-transform:none!important;letter-spacing:0!important;color:var(--ink)!important;margin:22px 0 12px!important}
 .pv-botoes{display:flex;gap:12px;flex-wrap:wrap;margin-top:14px}
-@media print{
-  @page{size:A4 landscape;margin:8mm}
-  body:has(#inicio:not([hidden])){background:#fff;zoom:.68;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  body:has(#inicio:not([hidden])) :is(header,#inicio>:not(#painel-vp),.pv-form,#pv-msg){display:none!important}
-  #painel-vp *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  main:has(#painel-vp){padding:0!important}#painel-vp{margin:0}.pv-col{display:block}.pv-marca{break-before:page;border:0;padding:18px 18px 0}.pv-marca svg{max-height:230px}#painel-vp .pv-txt{font-size:14px}#painel-vp h4{margin:6px 0 2px}.pv-tit{margin-top:0!important}
-}
+${SlidesVP.css}
 </style>
-<div class="pv-form">
-  <h2 class="pv-tit" style="margin-top:0!important">Atualização diária · resultados para a VP</h2>
+<details class="pv-form">
+  <summary>Atualizar dados do dia</summary>
   <div class="pv-campos"><label>Mês<input id="pv-mes" type="month" value="${mes}"></label><label>Dia do lançamento<input id="pv-dia" type="date"></label></div>
   ${Object.entries(B).map(([n,b])=>`<h4>${n}</h4><div class="pv-campos">${campo(`pv-${n}-sede`,'Sede (matrículas)',b.sede==='portal'?'readonly title="Vem do portal"':'')}${campo(`pv-${n}-hag`,'HAG (matrículas)')}${campo(`pv-${n}-conv`,'Conversas do dia')}</div>`).join('')}
   <details><summary>Metas, dias sem meta, diagnóstico e plano de ação</summary>
   ${Object.keys(B).map(n=>`<h4>${n}</h4><div class="pv-campos">${campo(`pv-${n}-meta`,'Meta do mês')}${campo(`pv-${n}-procMeta`,'Meta do processo')}${campo(`pv-${n}-procBase`,'Processo antes do mês')}<label>Dias sem meta<input id="pv-${n}-folgas" placeholder="24, 25"></label></div>
   <div class="pv-campos" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr));margin-top:10px"><label>Diagnóstico<textarea id="pv-${n}-diag" rows="4" maxlength="2000"></textarea></label><label>Plano de ação<textarea id="pv-${n}-plano" rows="4" maxlength="2000"></textarea></label></div>`).join('')}
   </details>
-  <div class="pv-botoes"><button id="pv-salvar">Salvar</button><button id="pv-pdf" class="sec">Baixar PDF</button><button id="pv-ppt" class="sec">Baixar PowerPoint</button></div>
-</div>
+</details>
+  <div class="pv-botoes"><button id="pv-salvar">Salvar</button><button id="pv-pdf" class="sec">Baixar PDF</button><button id="pv-ppt" class="sec">Baixar PowerPoint</button><button id="pv-auto" class="sec">Voltar textos ao automático</button></div>
 <div id="pv-msg" class="msg" role="status" hidden></div>
-<div id="pv-saida"></div>`;
+<p class="pv-leg" style="margin-top:12px">Clique em qualquer texto ou valor dos slides para editar e depois em Salvar.</p>
+<div id="pv-saida" role="status"></div><div id="pv-deck"></div>`;
 $('#pv-mes').onchange=e=>{if(e.target.value){mes=e.target.value;abrir()}};
 $('#pv-dia').onchange=formulario;
 $('#pv-salvar').onclick=salvar;
 $('#pv-pdf').onclick=()=>window.print();
+$('#pv-auto').onclick=()=>{if(confirm('Descartar os textos editados neste mês? Vale depois de Salvar.')){doc.ed={};painel()}};
+$('#pv-deck').oninput=e=>{const x=e.target.closest('[data-id]');if(!x)return;doc.ed??={};const v=x.textContent;if(v===x.dataset.auto)delete doc.ed[x.dataset.id];else doc.ed[x.dataset.id]=v.slice(0,300)};
+new ResizeObserver(ajusta).observe($('#pv-deck'));
 $('#pv-ppt').onclick=async e=>{e.target.disabled=true;try{await carregaLib();await apresentacao()}catch(x){aviso(x.message,1)}e.target.disabled=false};
 abrir();
 }
